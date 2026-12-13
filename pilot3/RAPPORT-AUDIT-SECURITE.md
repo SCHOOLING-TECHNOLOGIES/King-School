@@ -25,4 +25,4 @@ La suite locale passe avec 19 contrôles. La syntaxe JavaScript de l’applicati
 
 ## Limites de cette validation
 
-PGlite exécute PostgreSQL avec `auth.uid()` simulé; ce n’est ni le projet Supabase réel ni un test complet de l’API PostgREST. Aucune migration n’a été appliquée au projet Supabase privé. L’installation actuelle est prévue pour une base de test vide. Le dépôt GitHub existant contient déjà un schéma applicatif distinct; il faut produire une migration additive isolée et la comparer au schéma réel avant synchronisation.
+PGlite exécute PostgreSQL avec `auth.uid()` simulé; ce n’est ni le projet Supabase réel ni un test complet de l’API PostgREST. Le schéma du pilote et ses fonctions sont préfixés `ks3_` afin d’éviter les collisions avec les objets existants. Aucune migration n’a encore été appliquée au projet Supabase privé et l’exposition des tables `ks3_` à l’API Supabase n’a pas été vérifiée sur ce projet.
