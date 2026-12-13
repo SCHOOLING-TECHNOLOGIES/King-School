@@ -12,9 +12,13 @@ L’application est en cours de développement. Les fonctionnalités sont prépa
 - Interface française, conçue d’abord pour les téléphones.
 - Les fonctions hors ligne et l’assistant de prise en main sont en cours de conception.
 
-## Technologies
+## Technologies et hébergement
 
-React, TypeScript, TanStack Start, Supabase et Bun.
+React, TypeScript, TanStack Start, Bun et Supabase.
+
+Vercel héberge l’interface et les fonctions serveur; Supabase reste la base de données et le service d’authentification. Les données scolaires ne sont pas déplacées dans une base Vercel. Le fichier `vercel.json` dirige actuellement la racine du domaine vers le pilote HTML. Ce pilote n’est pas encore l’application complète.
+
+Le déploiement Vercel doit utiliser le dépôt privé `SCHOOLING-TECHNOLOGIES/Schoolink-School`. Côté Vercel, seules l’URL Supabase et la clé publishable sont destinées au navigateur. Toute clé privilégiée doit rester côté serveur et ne doit jamais commencer par `VITE_`.
 
 ## Démarrage local
 
@@ -23,11 +27,13 @@ React, TypeScript, TanStack Start, Supabase et Bun.
 3. Installer les dépendances avec `bun install --frozen-lockfile`.
 4. Démarrer avec `bun run dev`.
 
-Ne commitez jamais `.env`, de mots de passe, de données réelles d’élèves, ni une clé Supabase privilégiée. La clé `SUPABASE_SERVICE_ROLE_KEY` doit rester exclusivement côté serveur.
+Ne commitez jamais `.env`, de mots de passe, de données réelles d’élèves, ni une clé Supabase privilégiée.
 
 ## Base de données
 
 Les migrations SQL de ce dépôt ne doivent être exécutées qu’après comparaison avec le schéma et l’historique du projet Supabase de développement. Ne pas appliquer de migration à une base contenant des données réelles sans revue et sauvegarde préalables.
+
+Le schéma Phase 4 des abonnements SaaS et ses droits RLS est dans `supabase/migrations/20261213_phase4_saas_subscriptions_quotas_flexmobile.sql`. Le titulaire établissement est le Préfet; la facturation est trimestrielle; l’historique Parent est cloisonné par compte. Le traitement Flex Mobile côté serveur reste à intégrer après configuration de son API.
 
 ## Organisation
 
@@ -36,4 +42,4 @@ Les migrations SQL de ce dépôt ne doivent être exécutées qu’après compar
 
 ## Module de discipline intégré
 
-Le pilote et le rapport d’audit sont dans [`pilot3/`](pilot3/). La page [`pilot3/application/discipline-live.html`](pilot3/application/discipline-live.html) vise le schéma français déjà présent dans Supabase. Les migrations `discipline_*` ci-dessous étendent les tables existantes sans créer de second registre élèves. Elles ont été testées localement et appliquées au projet Kin School le 13 décembre 2026; les paramètres initiaux sont configurés, sans importer de données d’élèves. Le parcours avec comptes authentifiés reste à valider.
+Le pilote et le rapport d’audit sont dans [`pilot3/`](pilot3/). La page [`pilot3/application/discipline-live.html`](pilot3/application/discipline-live.html) vise le schéma français déjà présent dans Supabase. Les migrations `discipline_*` étendent les tables existantes sans créer de second registre élèves. Elles ont été testées localement et appliquées au projet Kin School le 13 décembre 2026; les paramètres initiaux sont configurés, sans importer de données d’élèves. Le parcours avec comptes authentifiés reste à valider.
