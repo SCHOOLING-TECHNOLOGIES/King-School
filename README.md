@@ -33,7 +33,7 @@ Ne commitez jamais `.env`, de mots de passe, de données réelles d’élèves, 
 
 Les migrations SQL de ce dépôt ne doivent être exécutées qu’après comparaison avec le schéma et l’historique du projet Supabase de développement. Ne pas appliquer de migration à une base contenant des données réelles sans revue et sauvegarde préalables.
 
-Le schéma Phase 4 des abonnements SaaS et ses droits RLS est dans `supabase/migrations/20261213_phase4_saas_subscriptions_quotas_flexmobile.sql`. Le titulaire établissement est le Préfet; la facturation est trimestrielle; l’historique Parent est cloisonné par compte. Le traitement Flex Mobile côté serveur reste à intégrer après configuration de son API.
+Le schéma Phase 4 des abonnements SaaS et ses droits RLS est dans `supabase/migrations/20261213_phase4_saas_subscriptions_quotas_flexmobile.sql`. Le titulaire établissement est le Préfet; la facturation est trimestrielle; l’historique Parent est cloisonné par compte. Le RPC de consommation atomique des quotas et l’Edge Function `quota-gate` sont également déployés sur Supabase. Les quotas chiffrés, l’interface et l’intégration Flex Mobile restent à finaliser. Voir [`docs/PHASE4-STATUS-2026-12-13.md`](docs/PHASE4-STATUS-2026-12-13.md) pour l’état, les vérifications et le suivi.
 
 ## Organisation
 
