@@ -45,11 +45,14 @@ SÉCURITÉ ET LIMITES CONNUES
 - Discipline configurable par établissement : capital de points, seuil d’alerte, intervalles de mentions et catalogue des mesures. Les intervalles actifs sont sans chevauchement et compris dans le capital.
 - Un signalement ne retire aucun point. Seul le Directeur de Discipline enregistre une décision; la mesure, la période, l’auteur, le validateur et l’heure sont tracés. Une mesure exigeant une notification ne peut pas être masquée au parent.
 - Les retraits annuels ne peuvent pas dépasser le capital. Les parents ne voient que les décisions publiées de leurs propres enfants, jamais les signalements internes.
+- Le seuil d’alerte est configurable aussi pour le cumul des signalements validés dans une année scolaire. Les incidents sont comptés selon les dates des périodes scolaires configurées.
 - Les saisies hors ligne restent uniquement en mémoire tant que la page et la session sont ouvertes ; elles sont perdues si l’onglet est fermé ou rechargé avant synchronisation. Les paiements exigent le réseau.
-- Le projet n’a pas été connecté à un vrai compte Supabase ici. Utilisez uniquement des données fictives tant que l’installation et la revue de sécurité ne sont pas validées.
+- Les migrations `base-de-donnees/migrations/20261213_discipline_*.sql` sont appliquées au projet Supabase Kin School existant. L’installation `base-de-donnees/installation.sql` reste la base autonome de démonstration `ks3_` pour un projet de test.
+- `application/discipline-live.html` utilise le schéma français existant et les rôles `dir` (Préfet) et `disc` (Directeur de discipline). Aucun compte avec rôle n’est encore rattaché dans le projet Supabase; le parcours d’authentification par rôle reste à essayer avec les comptes de l’établissement.
+- N’utilisez que la clé publique anon/publishable dans cette page. Ne mettez jamais `service_role` dans le navigateur.
 
 ÉTAT DU PILOTE
-Présents : connexion par mot de passe, rôles explicites, inscriptions/validation, appel par classe, notes par période, publication, ks3_bulletins pondérés, conduite, paiements, ks3_messages, justificatifs, ks3_audit, import CSV et espace Parent.
+Présents dans le pilote autonome : connexion par mot de passe, rôles explicites, inscriptions/validation, appel par classe, notes par période, publication, bulletins pondérés, conduite, paiements, messages, justificatifs, audit, import CSV et espace Parent. Conduite live : migration Supabase appliquée et écran raccordé au schéma actuel.
 À poursuivre : abonnements et limites gratuites, espace Ministère, Kin Assistant, gestion des comptes dans l’application, import Excel et import par capture d’écran, véritable mode hors ligne avec reprise après rechargement.
 Tarifs scolaires : garder la valeur V5.2 dans la documentation, mais confirmer la période de facturation avant l’activation des abonnements.
 

@@ -10,11 +10,14 @@ Cette copie part du ZIP `Kin-School-V5-pilote-2-2026-12-13.zip` transmis par l�
 - Bulletins : années et périodes scolaires, coefficients par classe et matière, coefficient figé avec chaque note et moyenne pondérée calculée sur les notes publiées.
 - Discipline : réglages par école du capital, du seuil d’alerte, des intervalles de mentions et des mesures disponibles; les signalements ne sanctionnent pas automatiquement et seul le Directeur de Discipline prend la décision.
 - Discipline / sécurité : journalisation des signalements et sanctions, plafonnement des retraits au capital annuel, notification parent forcée pour les mesures qui l’exigent, accès parent limité aux décisions publiées de son enfant.
+- Intégration Supabase réelle : migrations additives sur le schéma français existant (`etablissements`, `students`, `periodes_scolaires`, `incidents`); configuration semée pour l’école actuelle sans créer d’élèves ni de sanctions.
+- Alertes discipline : seuil configurable sur les points retirés et sur le nombre de signalements validés; le rôle `disc` peut lire les périodes et prendre la décision, publication parent via mise à jour RLS d’une seule colonne.
+- Écran connecté `application/discipline-live.html` : rôle `dir` configure capital, alertes, mentions et mesures; rôle `disc` saisit et publie les décisions; parents voient uniquement leurs décisions visibles.
 - Guide : instructions de configuration des périodes et des coefficients ajoutées.
 
 « Autre » n’est supprimé que des rôles. La raison d’absence « Autre » de l’espace Parent reste un motif, pas un rôle.
 
-Validation locale : syntaxe JavaScript et suite PostgreSQL simulée réussies (19 contrôles, dont RLS parents/enseignants, coefficients figés, bulletins pondérés et décisions disciplinaires). Cette simulation n’est pas un test contre le projet Supabase réel.
+Validation locale : syntaxe JavaScript et 32 contrôles PostgreSQL simulés réussis (19 du pilote autonome et 13 du module live). Les migrations live sont appliquées au projet Supabase Kin School; RLS est activé sur les quatre tables de discipline. Le linter signale zéro problème critique et conserve sept avertissements préexistants sur des fonctions `SECURITY DEFINER` utilisées par les politiques existantes.
 
-Le projet Supabase réel n’a pas été modifié. L’installation complète actuelle vise un projet Supabase de test vide; ne l’exécutez pas sur le projet privé existant avant d’avoir comparé son schéma et préparé une migration additive isolée.
+Les parcours login/rôle n’ont pas encore été essayés sur Supabase : aucun compte n’est rattaché dans `user_roles`. L’installation autonome `installation.sql` avec préfixe `ks3_` reste destinée à un projet de test; utilisez les migrations ciblées pour la base Kin School réelle.
 

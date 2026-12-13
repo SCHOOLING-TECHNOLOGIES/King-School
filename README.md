@@ -33,3 +33,7 @@ Les migrations SQL de ce dépôt ne doivent être exécutées qu’après compar
 
 - Organisation : **SCHOOLING TECHNOLOGIES**
 - Produit : **KIN SCHOOL**
+
+## Module de discipline intégré
+
+Le pilote et le rapport d’audit sont dans [`pilot3/`](pilot3/). La page [`pilot3/application/discipline-live.html`](pilot3/application/discipline-live.html) vise le schéma français déjà présent dans Supabase. Les migrations `discipline_*` ci-dessous étendent les tables existantes sans créer de second registre élèves. Elles ont été testées localement et appliquées au projet Kin School le 13 décembre 2026; les paramètres initiaux sont configurés, sans importer de données d’élèves. Le parcours avec comptes authentifiés reste à valider.

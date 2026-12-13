@@ -2,7 +2,7 @@
 
 ## Résultat
 
-La suite locale passe avec 19 contrôles. La syntaxe JavaScript de l’application est valide et `base-de-donnees/installation.sql` s’exécute intégralement dans PGlite, un moteur PostgreSQL local en WebAssembly.
+Les suites locales passent avec 32 contrôles : 19 sur le pilote autonome et 13 sur les migrations discipline adaptées au schéma français du projet réel. La syntaxe JavaScript des deux écrans est valide. Les migrations live ont aussi été appliquées et vérifiées dans Supabase.
 
 ## Contrôles effectués
 
@@ -14,6 +14,7 @@ La suite locale passe avec 19 contrôles. La syntaxe JavaScript de l’applicati
 - Notification parent obligatoire lorsque la mesure l’exige.
 - Parent limité aux sanctions publiées concernant son enfant; aucun accès au signalement interne.
 - Total des retraits plafonné au capital annuel; affichage des points restants et de l’alerte.
+- Seuil d’alerte déclenché également par le nombre de signalements validés sur l’année.
 
 ## Corrections issues de l’audit
 
@@ -25,4 +26,6 @@ La suite locale passe avec 19 contrôles. La syntaxe JavaScript de l’applicati
 
 ## Limites de cette validation
 
-PGlite exécute PostgreSQL avec `auth.uid()` simulé; ce n’est ni le projet Supabase réel ni un test complet de l’API PostgREST. Le schéma du pilote et ses fonctions sont préfixés `ks3_` afin d’éviter les collisions avec les objets existants. Aucune migration n’a encore été appliquée au projet Supabase privé et l’exposition des tables `ks3_` à l’API Supabase n’a pas été vérifiée sur ce projet.
+PGlite simule `auth.uid()` pour les tests de scénarios; ce n’est pas un test complet de PostgREST avec les comptes réels. Dans Supabase, les migrations ont créé `discipline_settings`, `discipline_bands`, `discipline_measures` et `discipline_decisions`, avec RLS activé; les paramètres ont été semés pour l’école existante (capital 100, 5 mentions et 6 mesures). Aucune décision ni donnée d’élève n’a été ajoutée. L’interface `application/discipline-live.html` n’a pas encore été essayée avec un compte rôle réel, car aucun rôle n’est enregistré dans `user_roles`.
+
+Le linter Supabase ne signale aucun problème critique. Il laisse 7 avertissements sur des fonctions `SECURITY DEFINER` déjà présentes avant ces migrations (helpers utilisés par les politiques existantes); l’endpoint privilégié ajouté temporairement pour publier a été retiré et remplacé par un droit de mise à jour de colonne restreint par RLS.
