@@ -17,7 +17,7 @@ Catalogue des offres : `id`, `code` unique, `audience` (`school` ou `parent`), `
 
 ### `ks3_subscriptions`
 
-Abonnement d’un seul titulaire : `id`, `school_id` nullable, `parent_user_id` nullable, `plan_id`, `status` (`trial`, `active`, `past_due`, `cancelled`, `expired`), `current_period_start`, `current_period_end`, `cancel_at_period_end`, `provider`, `provider_customer_ref`, `provider_subscription_ref`, `created_at`, `updated_at`. Une contrainte impose exactement un titulaire — école ou parent — et des index uniques partiels empêchent deux abonnements actifs concurrents pour le même titulaire et la même audience.
+Abonnement d’un seul titulaire : `id`, `school_id` nullable, `school_subscriber_user_id` nullable, `parent_user_id` nullable, `plan_id`, `status` (`trial`, `active`, `past_due`, `cancelled`, `expired`), `current_period_start`, `current_period_end`, `cancel_at_period_end`, `provider`, `provider_customer_ref`, `provider_subscription_ref`, `created_at`, `updated_at`. Une contrainte impose exactement un titulaire — école ou parent. Pour une école, `school_subscriber_user_id` doit être un membre ayant le rôle `pref`; seul ce Préfet peut consulter ou gérer son abonnement. Pour un Parent, `parent_user_id` est le titulaire. Des index uniques partiels empêchent deux abonnements actifs concurrents pour le même titulaire et la même audience.
 
 ### `ks3_quota_definitions`
 
@@ -39,9 +39,9 @@ Protection anti-rejeu : `id`, `provider`, `provider_event_id`, `payload_hash`, `
 
 | Rôle / acteur | Offres | Abonnement | Quotas | Transactions FlexPay | Webhooks / paramètres |
 |---|---|---|---|---|---|
-| Préfet / titulaire Établissement | Lire les offres actives | Lire l’abonnement de son école; demander un changement via fonction serveur | Lire les quotas de son école | Historique assaini de son école en lecture seule | Aucun accès |
+| Préfet (titulaire exclusif de l’école) | Lire les offres actives | Lire l’abonnement de son école; demander un changement via fonction serveur | Lire les quotas de son école | Historique assaini de son école en lecture seule | Aucun accès |
+| Autres rôles de l’établissement | Lire les offres publiques seulement si nécessaire à l’écran | Aucun accès | Aucun accès | Aucun accès | Aucun accès |
 | Parent titulaire | Lire les offres actives | Lire son propre abonnement; demander un changement via fonction serveur | Lire ses propres quotas | Historique assaini de son compte en lecture seule | Aucun accès |
-| Enseignant, Directeur des Études, Directeur Administratif, Comptable, Directeur de Discipline | Lire les offres publiques seulement si nécessaire à l’écran | Aucun accès par défaut | Aucun accès par défaut | Aucun accès | Aucun accès |
 | Ministère | Aucun accès nominatif | Aucun accès | Aucune donnée nominative | Aucun accès | Aucun accès; statistiques agrégées/anonymisées seulement via vues dédiées |
 | Edge Function / serveur de confiance | Lire le catalogue | Créer et mettre à jour après authentification du titulaire | Consommer atomiquement et calculer les limites | Écrire les événements validés | Vérifier signature, horodatage et anti-rejeu; seul acteur autorisé |
 | Administrateur produit | Gérer par outil serveur dédié | Assistance tracée, sans accès client implicite | Gérer définitions et dérogations par outil serveur | Lecture d’audit selon politique interne | Gérer les secrets dans le gestionnaire de secrets, jamais dans les tables |
@@ -59,7 +59,7 @@ Protection anti-rejeu : `id`, `provider`, `provider_event_id`, `payload_hash`, `
 
 Valider ou corriger ces trois choix avant l’implémentation :
 
-1. **Titulaire payeur** : préfet/titulaire désigné pour l’école et chaque compte Parent individuellement.
+1. **Titulaire Établissement** : le Préfet uniquement. Confirmé par le propriétaire du projet.
 2. **Périodicité** : mensuelle ou trimestrielle par offre; les prix restent paramétrables.
 3. **Historique parent** : le titulaire Parent voit ses propres paiements SaaS; aucun autre membre de sa famille ne les voit.
 
