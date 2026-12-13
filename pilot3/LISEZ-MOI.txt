@@ -1,0 +1,58 @@
+KIN SCHOOL — PILOTE 3 (13 décembre 2026)
+
+CONTENU
+application/index.html + app.css     Application connectée à Supabase
+base-de-donnees/installation.sql     Schéma, rôles, règles RLS et opérations contrôlées
+ demo/                               Démonstration 8 (données fictives, référence produit)
+dossier/                             Dossier stratégique V5.2
+archives/                             Transfert et références fournis
+
+INSTALLATION
+1. Créez un projet Supabase de test.
+2. Dans SQL Editor, exécutez installation.sql une seule fois sur un projet vide.
+3. Dans Authentication > Users, créez les comptes nominatifs. Désactivez l’inscription publique.
+4. Dans SQL Editor, créez l’école et ses rôles (remplacez les valeurs) :
+   insert into public.schools(name) values ('Mon école') returning id;
+   insert into public.members(school_id,user_id,role)
+     select 'ID_ECOLE', id, 'pref' from auth.users where email='prefet@exemple.com';
+   Répétez members pour 'da', 'de', 'dd', 'ens', 'cpt' et 'parent' selon les comptes.
+   Pour un enseignant, attribuez classe ET matière :
+   insert into public.teacher_classes(school_id,user_id,class)
+     select 'ID_ECOLE', id, '5A' from auth.users where email='prof@exemple.com';
+   insert into public.teacher_subjects(school_id,user_id,class,subject)
+     select 'ID_ECOLE', id, '5A', 'Mathématiques' from auth.users where email='prof@exemple.com';
+   Pour un parent, reliez son compte à un élève :
+   insert into public.guardians(user_id,student_id)
+     select u.id,s.id from auth.users u join public.students s on s.matricule='MATRICULE'
+     where u.email='parent@exemple.com';
+5. Dans Project Settings > API, copiez l’URL et la clé publique anon dans la page d’accueil de l’application. N’utilisez jamais service_role dans le navigateur.
+6. Vérifiez l’accès avec des comptes fictifs distincts, un par rôle.
+   Configurez une année et une période avant la saisie des notes :
+   insert into public.school_years(school_id,label,starts_on,ends_on,active)
+     values('ID_ECOLE','2026-2027','2026-09-01','2027-06-30',true) returning id;
+   Avec l’ID retourné, créez les périodes dans academic_terms :
+   insert into public.academic_terms(school_id,year_id,label,sequence,starts_on,ends_on)
+     values('ID_ECOLE','ID_ANNEE','Trimestre 1',1,'2026-09-01','2026-12-31');
+   Répétez pour les autres périodes. Pour le coefficient :
+   insert into public.subject_weights(school_id,class,subject,weight) values('ID_ECOLE','5A','Mathématiques',2);
+   Définissez les coefficients par classe/matière dans subject_weights ; sans réglage, le coefficient vaut 1.
+   Les notes enregistrent leur coefficient à la saisie ; la moyenne du bulletin pondère les notes publiées.
+
+SÉCURITÉ ET LIMITES CONNUES
+- « Autre » n’est pas un rôle. Les rôles autorisés sont Préfet, Directeur des Études, Directeur Administratif, Directeur de Discipline, Enseignant, Comptable et Parent.
+- Les autorisations réelles sont appliquées par PostgreSQL RLS. L’enseignant est limité aux classes et matières qui lui sont attribuées. Le comptable ne consulte pas le registre des élèves. Le journal est lisible par le Préfet et n’est pas modifiable par les comptes applicatifs.
+- Les opérations d’appel et de paiement passent par des fonctions SQL à portée contrôlée.
+- Discipline configurable par établissement : capital de points, seuil d’alerte, intervalles de mentions et catalogue des mesures. Les intervalles actifs sont sans chevauchement et compris dans le capital.
+- Un signalement ne retire aucun point. Seul le Directeur de Discipline enregistre une décision; la mesure, la période, l’auteur, le validateur et l’heure sont tracés. Une mesure exigeant une notification ne peut pas être masquée au parent.
+- Les retraits annuels ne peuvent pas dépasser le capital. Les parents ne voient que les décisions publiées de leurs propres enfants, jamais les signalements internes.
+- Les saisies hors ligne restent uniquement en mémoire tant que la page et la session sont ouvertes ; elles sont perdues si l’onglet est fermé ou rechargé avant synchronisation. Les paiements exigent le réseau.
+- Le projet n’a pas été connecté à un vrai compte Supabase ici. Utilisez uniquement des données fictives tant que l’installation et la revue de sécurité ne sont pas validées.
+
+ÉTAT DU PILOTE
+Présents : connexion par mot de passe, rôles explicites, inscriptions/validation, appel par classe, notes par période, publication, bulletins pondérés, conduite, paiements, messages, justificatifs, audit, import CSV et espace Parent.
+À poursuivre : abonnements et limites gratuites, espace Ministère, Kin Assistant, gestion des comptes dans l’application, import Excel et import par capture d’écran, véritable mode hors ligne avec reprise après rechargement.
+Tarifs scolaires : garder la valeur V5.2 dans la documentation, mais confirmer la période de facturation avant l’activation des abonnements.
+
+
+
+
