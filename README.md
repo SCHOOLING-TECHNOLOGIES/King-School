@@ -1,45 +1,50 @@
 # KIN SCHOOL
 
-**KIN SCHOOL** est une plateforme de gestion scolaire développée par **SCHOOLING TECHNOLOGIES**, pour les établissements de la République démocratique du Congo.
+Application de gestion scolaire multi-écoles pour les établissements de la République démocratique du Congo. L'interface est en français et conçue pour les téléphones.
 
-L’application est en cours de développement. Les fonctionnalités sont préparées dans une copie de travail locale; ce dépôt est privé et son contenu sera complété après revue du code et validation de la sécurité.
+## Développement local
 
-## Périmètre produit
+Le projet utilise React, TypeScript, TanStack Start, Supabase et Bun. Le fichier `bun.lock` est le verrou des dépendances.
 
-- Gestion des établissements, classes, élèves et comptes par rôle.
-- Notes organisées en trois trimestres, avec validation par le Préfet avant publication.
-- Présences, discipline, justificatifs, finances, convocations et horaires.
-- Interface française, conçue d’abord pour les téléphones.
-- Les fonctions hors ligne et l’assistant de prise en main sont en cours de conception.
+1. Installer Bun et ouvrir le dossier du projet dans VS Code.
+2. Copier `.env.example` vers `.env` et compléter les paramètres Supabase de votre environnement de développement.
+3. Dans le terminal intégré de VS Code, exécuter `bun install --frozen-lockfile`.
+4. Démarrer l'application avec `bun run dev`.
 
-## Technologies et hébergement
-
-React, TypeScript, TanStack Start, Bun et Supabase.
-
-Supabase a l'integralité de l'hébèrgement. Les données scolaires ne sont pas déplacées dans une base Vercel. Le fichier `vercel.json` dirige actuellement la racine du domaine vers le pilote HTML. Ce pilote n’est pas encore l’application complète.
-
-Le déploiement Vercel doit utiliser le dépôt privé `SCHOOLING-TECHNOLOGIES/Kin-School`. Côté Vercel, seules l’URL Supabase et la clé publishable sont destinées au navigateur. Toute clé privilégiée doit rester côté serveur et ne doit jamais commencer par `VITE_`.
-
-## Démarrage local
-
-1. Installer Bun.
-2. Copier `.env.example` vers `.env` et renseigner les variables d’un projet Supabase de développement.
-3. Installer les dépendances avec `bun install --frozen-lockfile`.
-4. Démarrer avec `bun run dev`.
-
-Ne commitez jamais `.env`, de mots de passe, de données réelles d’élèves, ni une clé Supabase privilégiée.
+Ne partagez pas `.env` et ne publiez jamais `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur ou dans un dépôt. Les fichiers `.env` sont exclus de Git.
 
 ## Base de données
 
-Les migrations SQL de ce dépôt ne doivent être exécutées qu’après comparaison avec le schéma et l’historique du projet Supabase de développement. Ne pas appliquer de migration à une base contenant des données réelles sans revue et sauvegarde préalables.
+Les migrations locales `0000` à `0003` couvrent les comptes, élèves/classes, notes/évaluations, présences et discipline. Le mémo de reprise du 4 décembre indique que ces migrations ont déjà été exécutées dans le projet Supabase `movysiygwvockkgxamof` et que 19 tables publiques ont RLS activé. Cet état vient du mémo et reste à vérifier dans Supabase.
 
-Le schéma Phase 4 des abonnements SaaS et ses droits RLS est dans `supabase/migrations/20261213_phase4_saas_subscriptions_quotas_flexmobile.sql`. Le titulaire établissement est le Préfet; la facturation est trimestrielle; l’historique Parent est cloisonné par compte. Le RPC de consommation atomique des quotas et l’Edge Function `quota-gate` sont également déployés sur Supabase. Les quotas chiffrés, l’interface et l’intégration Flex Mobile restent à finaliser. Voir [`docs/PHASE4-STATUS-2026-12-13.md`](docs/PHASE4-STATUS-2026-12-13.md) pour l’état, les vérifications et le suivi.
+Les migrations `0004_finances.sql`, `0005_convocations.sql` et `0006_horaires.sql` ont été préparées ici et ne sont pas appliquées à Supabase.
 
-## Organisation
+Ne lancez pas `bun run db:migrate` avant d'avoir rapproché l'historique Drizzle de l'état réellement appliqué dans Supabase. L'application ne lance aucune migration au démarrage. Direction est en consultation seule; les écritures métier passent par des fonctions serveur qui vérifient le rôle et l'établissement.
 
-- Organisation : **SCHOOLING TECHNOLOGIES**
-- Produit : **KIN SCHOOL**
+Point de sécurité à examiner avec le gestionnaire de schéma du projet : la politique de `profiles` autorise la lecture des profils dont le rôle est visible par le compte connecté, ce qui inclut des numéros de téléphone (notamment ceux des membres de l'école visibles par le Préfet). Confirmer que cette portée est nécessaire; sinon, limiter l'accès direct à sa propre fiche et fournir les noms nécessaires par des fonctions/vues dédiées avec droits explicites. Aucune migration n'a été ajoutée ici : Lovable gère le schéma et l'état distant de Supabase doit d'abord être vérifié.
 
-## Module de discipline intégré
+Le pilote sécurisé du 13 décembre a été comparé au code React. Ses contrôles d'accès par classe/matière, parent-enfant et opérations financières confirment les règles déjà portées par les migrations et fonctions serveur. Son `installation.sql` utilise cependant un autre schéma (`schools`, `members`, etc.) et s'installe sur une base vide : ne pas l'exécuter sur le projet Supabase Kin School ni le fusionner aux migrations Drizzle.
 
-Le pilote et le rapport d’audit sont dans [`pilot3/`](pilot3/). La page [`pilot3/application/discipline-live.html`](pilot3/application/discipline-live.html) vise le schéma français déjà présent dans Supabase. Les migrations `discipline_*` étendent les tables existantes sans créer de second registre élèves. Elles ont été testées localement et appliquées au projet Kin School le 13 décembre 2026; les paramètres initiaux sont configurés, sans importer de données d’élèves. Le parcours avec comptes authentifiés reste à valider.
+## État des modules
+
+- Fondations, authentification par téléphone et gestion des comptes : présentes.
+- Élèves, classes, liens parents, historique de classe, notes, trimestres configurables, validation préfectorale, bulletins et bilan annuel : code présent.
+- Appels, présences, incidents, sanctions et justificatifs : code présent.
+- Reçus et suivi des frais scolaires : le code hérité existe, mais ces fonctions sont hors périmètre produit selon la dernière décision; désactiver les écrans et l'accès serveur avant lancement. La conservation ou suppression de ce code reste à arbitrer.
+- Convocations, horaires et tableau de bord : écrans et fonctions locaux préparés; migrations `0005` et `0006` à appliquer après rapprochement du suivi.
+- Finitions : exports, accessibilité, PWA et guide de déploiement à terminer.
+- Écarts produit à traiter avant lancement : rôles métier cumulables (le code reste mono-rôle), espace Ministère, Kin Assistant, abonnements V5.1, intégration réelle FlexPay et file hors ligne persistante avec synchronisation au retour du réseau.
+- Un contrat `PaymentProvider` et un mock FlexPay de simulation couvrent désormais uniquement les abonnements établissement/parent. Le minerval est exclu. La simulation ne fournit pas d'URL de paiement et ne peut pas valider un abonnement. Le fournisseur réel attend la documentation API et les clés; aucune clé ou dépense externe ne doit être engagée sans l'accord du fondateur.
+- Kin Assistant nécessite la documentation technique et le plan de maîtrise des coûts du fondateur; aucune clé ou dépense externe ne doit être engagée sans son accord.
+
+## Phase 4 SaaS
+
+- Les migrations `supabase/migrations/20261213_phase4_saas_*.sql` portent les offres, abonnements, quotas, transactions Flex Mobile et les règles RLS.
+- La RPC `ks3_consume_quota` applique atomiquement une consommation et refuse le dépassement.
+- L'onglet `Abonnement` affiche les offres actives, le titulaire, les quotas et l'historique. Il ne confirme aucun paiement réel.
+- Le webhook `supabase/functions/flexmobile-webhook` vérifie une signature HMAC SHA-256, déduplique les événements et conserve uniquement l'empreinte du payload.
+- Configurez `FLEXMOBILE_WEBHOOK_SECRET` côté serveur; ne placez ni ce secret ni `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur.
+
+KIN SCHOOL est le produit de SCHOOLING TECHNOLOGIES. Les fichiers `.env` ne sont pas inclus dans les sauvegardes; configurez des clés de développement localement et ne publiez jamais la clé `service_role`.
+
+Les décisions fonctionnelles partagées se trouvent dans [`BUSINESS_RULES.md`](BUSINESS_RULES.md).

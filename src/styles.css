@@ -1,0 +1,223 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Install an
+ *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
+ *   build resolves @import from the filesystem. Load those with a <link> in the head() of
+ *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The design lives in this file: oklch color tokens on the shadcn variables
+ * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
+ * new tokens as needed, font tokens, and custom styles and animations.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-sun: var(--sun);
+  --color-sun-foreground: var(--sun-foreground);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-mute: var(--mute);
+  --font-sans: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --shadow-card: var(--shadow-card-value);
+}
+
+:root {
+  /* KIN SCHOOL : primaire #153F94, accent #F6B90C */
+  --radius: 0.875rem;
+  --background: oklch(0.945 0.01 261.8);
+  --foreground: oklch(0.222 0.045 266);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.222 0.045 266);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.222 0.045 266);
+  --primary: oklch(0.395 0.148 262.2);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.97 0.006 264.5);
+  --secondary-foreground: oklch(0.395 0.148 262.2);
+  --muted: oklch(0.97 0.006 264.5);
+  --muted-foreground: oklch(0.493 0.053 270.9);
+  --accent: oklch(0.936 0.012 264.5);
+  --accent-foreground: oklch(0.222 0.045 266);
+  --destructive: oklch(0.54 0.193 23.8);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.918 0.012 264.5);
+  --input: oklch(0.918 0.012 264.5);
+  --ring: oklch(0.461 0.175 262.2);
+  --brand: oklch(0.395 0.148 262.2);
+  --brand-deep: oklch(0.308 0.11 262.3);
+  --sun: oklch(0.82 0.167 84.3);
+  --sun-foreground: oklch(0.252 0.052 92.1);
+  --ok: oklch(0.514 0.109 162.4);
+  --ok-soft: oklch(0.947 0.024 167.1);
+  --warn: oklch(0.508 0.108 73.3);
+  --warn-soft: oklch(0.953 0.051 91.4);
+  --bad: oklch(0.54 0.193 23.8);
+  --bad-soft: oklch(0.936 0.026 11.9);
+  --info: oklch(0.461 0.175 262.2);
+  --info-soft: oklch(0.936 0.025 265.6);
+  --mute: oklch(0.936 0.012 264.5);
+  --shadow-card-value: 0 1px 2px oklch(0.2 0.06 265 / 6%);
+  --chart-1: oklch(0.395 0.148 262.2);
+  --chart-2: oklch(0.82 0.167 84.3);
+  --chart-3: oklch(0.514 0.109 162.4);
+  --chart-4: oklch(0.54 0.193 23.8);
+  --chart-5: oklch(0.493 0.053 270.9);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.222 0.045 266);
+  --sidebar-primary: oklch(0.395 0.148 262.2);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.97 0.006 264.5);
+  --sidebar-accent-foreground: oklch(0.222 0.045 266);
+  --sidebar-border: oklch(0.918 0.012 264.5);
+  --sidebar-ring: oklch(0.461 0.175 262.2);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.161 0.029 266.8);
+  --foreground: oklch(0.943 0.014 268.5);
+  --card: oklch(0.221 0.041 266.5);
+  --card-foreground: oklch(0.943 0.014 268.5);
+  --popover: oklch(0.221 0.041 266.5);
+  --popover-foreground: oklch(0.943 0.014 268.5);
+  --primary: oklch(0.52 0.183 263.8);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.256 0.043 268.1);
+  --secondary-foreground: oklch(0.763 0.12 265.4);
+  --muted: oklch(0.256 0.043 268.1);
+  --muted-foreground: oklch(0.725 0.043 267);
+  --accent: oklch(0.293 0.046 267.8);
+  --accent-foreground: oklch(0.943 0.014 268.5);
+  --destructive: oklch(0.54 0.193 23.8);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.329 0.052 268.5);
+  --input: oklch(0.329 0.052 268.5);
+  --ring: oklch(0.662 0.179 264.6);
+  --brand: oklch(0.662 0.179 264.6);
+  --brand-deep: oklch(0.308 0.11 262.3);
+  --sun: oklch(0.82 0.167 84.3);
+  --sun-foreground: oklch(0.252 0.052 92.1);
+  --ok: oklch(0.776 0.135 164.7);
+  --ok-soft: oklch(0.315 0.053 167.5);
+  --warn: oklch(0.844 0.14 84.8);
+  --warn-soft: oklch(0.313 0.054 86.6);
+  --bad: oklch(0.737 0.162 17.3);
+  --bad-soft: oklch(0.263 0.063 17.9);
+  --info: oklch(0.763 0.12 265.4);
+  --info-soft: oklch(0.284 0.072 263.9);
+  --mute: oklch(0.293 0.046 267.8);
+  --shadow-card-value: none;
+  --chart-1: oklch(0.662 0.179 264.6);
+  --chart-2: oklch(0.82 0.167 84.3);
+  --chart-3: oklch(0.776 0.135 164.7);
+  --chart-4: oklch(0.737 0.162 17.3);
+  --chart-5: oklch(0.725 0.043 267);
+  --sidebar: oklch(0.221 0.041 266.5);
+  --sidebar-foreground: oklch(0.943 0.014 268.5);
+  --sidebar-primary: oklch(0.52 0.183 263.8);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.256 0.043 268.1);
+  --sidebar-accent-foreground: oklch(0.943 0.014 268.5);
+  --sidebar-border: oklch(0.329 0.052 268.5);
+  --sidebar-ring: oklch(0.662 0.179 264.6);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.4;
+    transition:
+      background-color 0.25s,
+      color 0.25s;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Barre d'onglets : défilement horizontal sans barre visible */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
