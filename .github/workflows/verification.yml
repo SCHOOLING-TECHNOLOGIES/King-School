@@ -1,0 +1,25 @@
+name: Vérifications
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Installer les dépendances
+        run: bun install --frozen-lockfile
+      - name: Lancer les tests
+        run: bun run test
+      - name: Vérifier la compilation
+        run: bun run build
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
