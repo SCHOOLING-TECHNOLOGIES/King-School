@@ -443,7 +443,7 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
       if (!d.nom || !d.prenom || !classe) return [];
       return [{ id: `temp-${action.id}`, matricule: "BROUILLON", nom: d.nom, postnom: d.postnom ?? "", prenom: d.prenom,
         dateNaissance: d.dateNaissance ?? null, sexe: d.sexe ?? null, adresse: d.adresse ?? "", classeId: classe.id,
-        classe: `${classe.niveau} ${classe.section}`, archive: false, parents: (d.parents ?? []).map((id) => ({ id, nom: "Parent li颬 lien: "Parent" })), historique: [] }];
+        classe: `${classe.niveau} ${classe.section}`, archive: false, parents: (d.parents ?? []).map((id) => ({ id, nom: "Parent lié", lien: "Parent" })), historique: [] }];
     });
   const identifiantsTemporaires = new Set(elevesTemporaires.map((eleve) => eleve.id));
   const eleves = [...elevesServeur, ...elevesTemporaires];
