@@ -109,11 +109,11 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
         {sessions.data.map((s) => <option key={s.id} value={s.id}>{new Intl.DateTimeFormat("fr-FR").format(new Date(`${s.date}T00:00:00`))} · {s.periode}{modeAcces.data?.mode === "abonne" ? ` · ${s.nombreSaisis} saisie(s)` : ""}</option>)}
       </ChampListe> : null}
       {session.data && <>
-        <Carte>
+        {modeAcces.data?.mode === "abonne" && <Carte>
           <TitreSection className="mt-0">Résumé de l'appel</TitreSection>
           <p className="text-sm">{session.data.session.nombreSaisis}/{session.data.eleves.length} renseignés</p>
-          {modeAcces.data?.mode === "abonne" && <p className="text-xs text-muted-foreground">P {session.data.session.presents} · R {session.data.session.retards} · J {session.data.session.justifies} · A {session.data.session.absents}</p>}
-        </Carte>
+          <p className="text-xs text-muted-foreground">P {session.data.session.presents} · R {session.data.session.retards} · J {session.data.session.justifies} · A {session.data.session.absents}</p>
+        </Carte>}
         <Carte flush>
           {peutAppeler && <Button type="button" variant="outline" className="m-2" onClick={() => setValeurs((avant) =>
             marquerNonRenseignesPresents(session.data!.eleves.map((e) => e.eleveId), avant),
