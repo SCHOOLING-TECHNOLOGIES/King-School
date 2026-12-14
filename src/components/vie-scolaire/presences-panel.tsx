@@ -8,7 +8,7 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire, type EspaceTemporaire } from "@/lib/mode-temporaire";
+import { actionsHorsLigneSynchronisables, enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire, type EspaceTemporaire } from "@/lib/mode-temporaire";
 import { listerEleves, listerClasses } from "@/lib/scolarite.functions";
 import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
 import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire.functions";
@@ -207,7 +207,7 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
       synchronisationEnCours.current = true;
       try {
         const actionsParSession = new Map<string, (typeof espaceAvantSync.actions)[number]>();
-        for (const action of espaceAvantSync.actions) {
+        for (const action of actionsHorsLigneSynchronisables(espaceAvantSync, "presence")) {
           if (action.type !== "presence") continue;
           const sessionBrouillon = (action.donnees as DonneesBrouillonPresence).sessionId;
           actionsParSession.set(sessionBrouillon, action);

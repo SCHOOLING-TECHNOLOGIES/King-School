@@ -13,7 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useEnLigne } from "@/hooks/use-en-ligne";
 import { comptesQueryOptions } from "@/lib/comptes-queries";
 import { type Contexte } from "@/lib/comptes.functions";
-import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire, type EspaceTemporaire } from "@/lib/mode-temporaire";
+import { actionsHorsLigneSynchronisables, enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire, type EspaceTemporaire } from "@/lib/mode-temporaire";
 import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import {
   creerClasse,
@@ -162,7 +162,9 @@ function NouvelEleve({
       if (!navigator.onLine || actif) return;
       actif = true;
       try {
-        const actions = lireEspaceTemporaire(userId)?.actions.filter((x) => x.type === "eleve") ?? [];
+        const espaceHorsLigne = lireEspaceTemporaire(userId);
+        if (espaceHorsLigne?.mode !== "hors_ligne_abonne") return;
+        const actions = actionsHorsLigneSynchronisables(espaceHorsLigne, "eleve");
         for (const action of actions) {
           const resultat = await creer({ data: action.donnees as { nom: string; postnom: string; prenom: string; classeId: string; dateNaissance: string | null; sexe: "F" | "M" | null; adresse: string; parents: string[] } });
           if (resultat.ok || resultat.erreur.startsWith("Doublon probable")) {
@@ -491,7 +493,7 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
                   {classe.archivee && <span className="rounded-full bg-muted px-2 py-1 text-xs">Archivée</span>}
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{modeAcces === "abonne" && <>{classe.nombreEleves} élève{classe.nombreEleves === 1 ? "" : "s"}</>}</span>
+                  {modeAcces === "abonne" && <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{classe.nombreEleves} élève{classe.nombreEleves === 1 ? "" : "s"}</span>}
                   <span>Frais de référence : {new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD" }).format(classe.fraisUsd)}</span>
                 </div>
                 {prefet && <div className="flex flex-wrap gap-2">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  actionsHorsLigneSynchronisables,
   ajouterActionTemporaire,
   DUREE_HORS_LIGNE_MS,
   DUREE_MODE_GRATUIT_MS,
@@ -25,6 +26,15 @@ describe("durée des données temporaires", () => {
     expect(suivant.expireLe).toBe(debut + DUREE_HORS_LIGNE_MS);
     expect(espaceTemporaireActif(suivant, debut + DUREE_HORS_LIGNE_MS - 1)).not.toBeNull();
     expect(espaceTemporaireActif(suivant, debut + DUREE_HORS_LIGNE_MS)).toBeNull();
+  });
+
+  it("ne synchronise que les actions des abonnés encore dans leur heure hors ligne", () => {
+    const debut = 3_000_000;
+    const gratuit = ajouterActionTemporaire(null, "gratuit", { type: "notes", donnees: {} }, debut);
+    const horsLigne = ajouterActionTemporaire(null, "hors_ligne_abonne", { type: "notes", donnees: {} }, debut);
+    expect(actionsHorsLigneSynchronisables(gratuit, "notes", debut)).toHaveLength(0);
+    expect(actionsHorsLigneSynchronisables(horsLigne, "notes", debut)).toHaveLength(1);
+    expect(actionsHorsLigneSynchronisables(horsLigne, "notes", debut + DUREE_HORS_LIGNE_MS)).toHaveLength(0);
   });
 
   it("redémarre une nouvelle période après l'expiration d'une ancienne", () => {

@@ -43,6 +43,15 @@ export function espaceTemporaireActif(espace: EspaceTemporaire | null, maintenan
   return espace && espace.version === 1 && espace.expireLe > maintenant ? espace : null;
 }
 
+export function actionsHorsLigneSynchronisables(
+  espace: EspaceTemporaire | null,
+  type: string,
+  maintenant = Date.now(),
+): ActionTemporaire[] {
+  const actif = espaceTemporaireActif(espace, maintenant);
+  return actif?.mode === "hors_ligne_abonne" ? actif.actions.filter((action) => action.type === type) : [];
+}
+
 function cleStockage(userId: string) {
   return `kin-school:actions-temporaires:${userId}`;
 }
