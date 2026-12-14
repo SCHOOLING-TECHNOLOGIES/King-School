@@ -16,9 +16,9 @@ L’application est en cours de développement. Les fonctionnalités sont prépa
 
 React, TypeScript, TanStack Start, Bun et Supabase.
 
-Vercel héberge l’interface et les fonctions serveur; Supabase reste la base de données et le service d’authentification. Les données scolaires ne sont pas déplacées dans une base Vercel. Le fichier `vercel.json` dirige actuellement la racine du domaine vers le pilote HTML. Ce pilote n’est pas encore l’application complète.
+Supabase a l'integralité de l'hébèrgement. Les données scolaires ne sont pas déplacées dans une base Vercel. Le fichier `vercel.json` dirige actuellement la racine du domaine vers le pilote HTML. Ce pilote n’est pas encore l’application complète.
 
-Le déploiement Vercel doit utiliser le dépôt privé `SCHOOLING-TECHNOLOGIES/Schoolink-School`. Côté Vercel, seules l’URL Supabase et la clé publishable sont destinées au navigateur. Toute clé privilégiée doit rester côté serveur et ne doit jamais commencer par `VITE_`.
+Le déploiement Vercel doit utiliser le dépôt privé `SCHOOLING-TECHNOLOGIES/Kin-School`. Côté Vercel, seules l’URL Supabase et la clé publishable sont destinées au navigateur. Toute clé privilégiée doit rester côté serveur et ne doit jamais commencer par `VITE_`.
 
 ## Démarrage local
 
