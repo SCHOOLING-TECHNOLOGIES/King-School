@@ -9,8 +9,9 @@ import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { listerEleves, listerClasses } from "@/lib/scolarite.functions";
-import { alerteAbsencesNonJustifiees, compterAbsencesNonJustifiees, marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
-import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerPresencesEleve, listerSessionsAppel } from "@/lib/vie-scolaire.functions";
+import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
+import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerSessionsAppel } from "@/lib/vie-scolaire.functions";
+import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const STATUTS = [
@@ -28,18 +29,16 @@ function dateLocale() {
 export function PresencesPanel({ compte }: { compte: Contexte }) {
   const parent = compte.role === "parent";
   const queryClient = useQueryClient();
+  const modeAcces = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
   const [classeId, setClasseId] = useState("");
-  const [eleveId, setEleveId] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [date, setDate] = useState(dateLocale());
   const [periode, setPeriode] = useState("Matin");
   const [valeurs, setValeurs] = useState<Record<string, { statut: string; heure: string; motif: string }>>({});
   const classes = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses(), enabled: !parent });
-  const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves() });
+  const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves(), enabled: !parent });
   useEffect(() => { if (!classeId && classes.data?.length) setClasseId(classes.data[0]?.id ?? ""); }, [classeId, classes.data]);
   const classe = classes.data?.find((x) => x.id === classeId);
-  const listeClasse = (eleves.data ?? []).filter((x) => !x.archive && (parent || x.classeId === classeId));
-  useEffect(() => { if (!eleveId && listeClasse.length) setEleveId(listeClasse[0]?.id ?? ""); }, [eleveId, listeClasse]);
   const sessions = useQuery({
     queryKey: ["vie-scolaire", "sessions", classeId],
     queryFn: () => listerSessionsAppel({ data: { classeId } }),
@@ -58,11 +57,6 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
       statut: e.statut ?? "", heure: e.heureRetard ?? "", motif: e.motif ?? "",
     }])));
   }, [session.data]);
-  const historique = useQuery({
-    queryKey: ["vie-scolaire", "eleve", eleveId],
-    queryFn: () => listerPresencesEleve({ data: { eleveId } }),
-    enabled: Boolean(eleveId && parent),
-  });
   const creer = useServerFn(creerSessionAppel);
   const enregistrer = useServerFn(enregistrerPresences);
   const mutationCreer = useMutation({
@@ -93,24 +87,11 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
     onError: () => toast.error("L'appel n'a pas été enregistré."),
   });
   const peutAppeler = ["dir", "prof", "surv"].includes(compte.role ?? "");
-  const lignes = parent ? historique.data ?? [] : session.data?.eleves ?? [];
-  const absencesNonJustifieesRecentes = parent ? compterAbsencesNonJustifiees(historique.data ?? []) : 0;
-
   if (parent) return (
-    <>
-      <h1 className="text-xl">Présences de mes enfants</h1>
-      <ChampListe label="Élève" value={eleveId} onChange={(e) => setEleveId(e.target.value)}>
-        <option value="">Choisir un enfant</option>
-        {(eleves.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.nom} {x.prenom} · {x.matricule}</option>)}
-      </ChampListe>
-      {alerteAbsencesNonJustifiees(historique.data ?? []) && <div role="status" className="rounded-[12px] border border-bad/30 bg-bad-soft p-3 text-sm font-semibold text-bad">
-        Attention : {absencesNonJustifieesRecentes} absences non justifiées parmi les 60 derniers appels enregistrés.
-      </div>}
-      {lignes.length ? <Carte flush>{lignes.map((x: any, i) => <div key={`${x.date}-${i}`} className="flex items-center justify-between gap-3 border-b border-border px-3 py-2.5 last:border-0">
-        <span><b className="block text-sm">{new Intl.DateTimeFormat("fr-FR").format(new Date(`${x.date}T00:00:00`))} · {x.periode}</b>{x.statut === "R" && <span className="text-xs text-muted-foreground">{x.heureRetard ?? "Retard"}{x.motif ? ` · ${x.motif}` : ""}</span>}</span>
-        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${x.statut === "P" ? "bg-ok-soft text-ok" : x.statut === "A" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}>{STATUTS.find((s) => s.id === x.statut)?.label ?? x.statut}</span>
-      </div>)}</Carte> : <EtatVide icone={<ClipboardCheck />} titre="Aucun appel enregistré"><p>Les présences saisies par l'école apparaîtront ici.</p></EtatVide>}
-    </>
+    <Carte>
+      <TitreSection className="mt-0">Signaler une absence</TitreSection>
+      <p className="text-sm text-muted-foreground">Le suivi des présences n’est pas affiché dans l’espace Parent. Utilisez « Justifier une absence » pour transmettre un signalement à l’école.</p>
+    </Carte>
   );
 
   return (
@@ -125,13 +106,13 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
         <Button disabled={!classeId || mutationCreer.isPending} onClick={() => mutationCreer.mutate()}><Plus /> Créer l'appel</Button>
       </Carte>}
       {sessions.data?.length ? <ChampListe label="Appel enregistré" value={sessionId} onChange={(e) => setSessionId(e.target.value)}>
-        {sessions.data.map((s) => <option key={s.id} value={s.id}>{new Intl.DateTimeFormat("fr-FR").format(new Date(`${s.date}T00:00:00`))} · {s.periode} · {s.nombreSaisis} saisie(s)</option>)}
+        {sessions.data.map((s) => <option key={s.id} value={s.id}>{new Intl.DateTimeFormat("fr-FR").format(new Date(`${s.date}T00:00:00`))} · {s.periode}{modeAcces.data?.mode === "abonne" ? ` · ${s.nombreSaisis} saisie(s)` : ""}</option>)}
       </ChampListe> : null}
       {session.data && <>
         <Carte>
           <TitreSection className="mt-0">Résumé de l'appel</TitreSection>
           <p className="text-sm">{session.data.session.nombreSaisis}/{session.data.eleves.length} renseignés</p>
-          <p className="text-xs text-muted-foreground">P {session.data.session.presents} · R {session.data.session.retards} · J {session.data.session.justifies} · A {session.data.session.absents}</p>
+          {modeAcces.data?.mode === "abonne" && <p className="text-xs text-muted-foreground">P {session.data.session.presents} · R {session.data.session.retards} · J {session.data.session.justifies} · A {session.data.session.absents}</p>}
         </Carte>
         <Carte flush>
           {peutAppeler && <Button type="button" variant="outline" className="m-2" onClick={() => setValeurs((avant) =>

@@ -40,10 +40,10 @@ const niveaux = [
   "6e Primaire",
   "7e CTEB",
   "8e CTEB",
-  "1re HumanitÃ©s",
-  "2e HumanitÃ©s",
-  "3e HumanitÃ©s",
-  "4e HumanitÃ©s",
+  "1re Humanités",
+  "2e Humanités",
+  "3e Humanités",
+  "4e Humanités",
 ] as const;
 
 function NouveauClasse({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
@@ -57,30 +57,30 @@ function NouveauClasse({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
     mutationFn: () => creer({ data: { niveau, section, fraisUsd: Number(frais) } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
-      toast.success("Classe crÃ©Ã©e.");
+      toast.success("Classe créée.");
       await queryClient.invalidateQueries({ queryKey: ["scolarite", "classes"] });
       onFermer();
     },
-    onError: () => setErreur("Le module n'est pas encore installÃ© sur la base. La migration locale doit Ãªtre appliquÃ©e.") ,
+    onError: () => setErreur("Le module n'est pas encore installé sur la base. La migration locale doit être appliquée.") ,
   });
   function soumettre(e: FormEvent) {
     e.preventDefault();
     if (!section.trim()) return setErreur("Indiquez une section.");
     const valeur = Number(frais);
-    if (!Number.isFinite(valeur) || valeur < 0) return setErreur("Les frais doivent Ãªtre un montant positif ou nul.");
+    if (!Number.isFinite(valeur) || valeur < 0) return setErreur("Les frais doivent être un montant positif ou nul.");
     setErreur(null);
     mutation.mutate();
   }
   return (
-    <BottomSheet ouvert={ouvert} onFermer={onFermer} titre="CrÃ©er une classe" description="Classe de l'annÃ©e scolaire active.">
+    <BottomSheet ouvert={ouvert} onFermer={onFermer} titre="Créer une classe" description="Classe de l'année scolaire active.">
       <form className="flex flex-col gap-3" onSubmit={soumettre} noValidate>
         <ChampListe label="Niveau" value={niveau} onChange={(e) => setNiveau(e.target.value as (typeof niveaux)[number])}>
           {niveaux.map((x) => <option key={x}>{x}</option>)}
         </ChampListe>
         <Champ label="Section" value={section} maxLength={8} onChange={(e) => setSection(e.target.value.toUpperCase())} />
-        <Champ label="Frais scolaires de rÃ©fÃ©rence (USD)" type="number" min="0" step="0.01" value={frais} onChange={(e) => setFrais(e.target.value)} aide="Le montant pourra Ãªtre ajustÃ© au niveau de l'Ã©lÃ¨ve." />
+        <Champ label="Frais scolaires de référence (USD)" type="number" min="0" step="0.01" value={frais} onChange={(e) => setFrais(e.target.value)} aide="Le montant pourra être ajusté au niveau de l'élève." />
         {erreur && <p role="alert" className="rounded-[10px] bg-bad-soft px-3 py-2 text-sm font-semibold text-bad">{erreur}</p>}
-        <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "CrÃ©ationâ€¦" : "CrÃ©er la classe"}</Button>
+        <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Création…" : "Créer la classe"}</Button>
       </form>
     </BottomSheet>
   );
@@ -127,7 +127,7 @@ function NouvelEleve({
         if (!espace) throw new Error("Le navigateur ne peut pas conserver le brouillon temporaire.");
         return { mode: "temporaire" as const, espace };
       }
-      if (modeAcces !== "abonne") throw new Error("VÃ©rification de l'abonnement en cours.");
+      if (modeAcces !== "abonne") throw new Error("Vérification de l'abonnement en cours.");
       if (!enLigne) {
         const espace = enregistrerActionTemporaire(userId, "hors_ligne_abonne", "eleve", data);
         if (!espace) throw new Error("Le navigateur ne peut pas conserver l'action hors ligne.");
@@ -139,14 +139,14 @@ function NouvelEleve({
       if (action.mode === "temporaire" || action.mode === "hors_ligne") {
         onEspaceTemporaire(action.espace);
         toast.warning(action.mode === "temporaire"
-          ? "Inscription gardÃ©e sur cet appareil, non synchronisÃ©e; effacement sous 72 heures."
+          ? "Inscription gardée sur cet appareil, non synchronisée; effacement sous 72 heures."
           : "Inscription en attente; synchronisation requise dans l'heure.");
         onFermer();
         return;
       }
       const r = action.resultat;
       if (!r.ok) return setErreur(r.erreur);
-      toast.success(`Ã‰lÃ¨ve inscrit Â· ${r.matricule}`);
+      toast.success(`Élève inscrit · ${r.matricule}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["scolarite", "eleves"] }),
         queryClient.invalidateQueries({ queryKey: ["scolarite", "classes"] }),
@@ -171,7 +171,7 @@ function NouvelEleve({
             onEspaceTemporaire(lireEspaceTemporaire(userId));
           } else break;
         }
-      } catch { /* L'action reste dans la file jusqu'Ã  la prochaine connexion ou expiration. */ }
+      } catch { /* L'action reste dans la file jusqu'à la prochaine connexion ou expiration. */ }
       finally { actif = false; }
     };
     window.addEventListener("online", synchroniser);
@@ -183,18 +183,18 @@ function NouvelEleve({
   }
   function soumettre(e: FormEvent) {
     e.preventDefault();
-    if (nom.trim().length < 2 || prenom.trim().length < 2) return setErreur("Indiquez le nom et le prÃ©nom de l'Ã©lÃ¨ve.");
+    if (nom.trim().length < 2 || prenom.trim().length < 2) return setErreur("Indiquez le nom et le prénom de l'élève.");
     if (!classeId) return setErreur("Choisissez une classe.");
     if (dateNaissance && !/^\d{4}-\d{2}-\d{2}$/.test(dateNaissance)) return setErreur("La date de naissance est invalide.");
     setErreur(null);
     mutation.mutate();
   }
   return (
-    <BottomSheet ouvert={ouvert} onFermer={onFermer} titre="Inscrire un Ã©lÃ¨ve" description="Le matricule sera crÃ©Ã© automatiquement.">
+    <BottomSheet ouvert={ouvert} onFermer={onFermer} titre="Inscrire un élève" description="Le matricule sera créé automatiquement.">
       <form className="flex flex-col gap-3" onSubmit={soumettre} noValidate>
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Nom" autoComplete="off" value={nom} onChange={(e) => setNom(e.target.value)} />
-          <Champ label="PrÃ©nom" autoComplete="off" value={prenom} onChange={(e) => setPrenom(e.target.value)} />
+          <Champ label="Prénom" autoComplete="off" value={prenom} onChange={(e) => setPrenom(e.target.value)} />
         </div>
         <Champ label="Postnom (facultatif)" autoComplete="off" value={postnom} onChange={(e) => setPostnom(e.target.value)} />
         <ChampListe label="Classe" value={classeId} onChange={(e) => setClasseId(e.target.value)}>
@@ -204,13 +204,13 @@ function NouvelEleve({
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Date de naissance" type="date" value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} />
           <ChampListe label="Sexe" value={sexe} onChange={(e) => setSexe(e.target.value)}>
-            <option value="">Non indiquÃ©</option><option value="F">FÃ©minin</option><option value="M">Masculin</option>
+            <option value="">Non indiqué</option><option value="F">Féminin</option><option value="M">Masculin</option>
           </ChampListe>
         </div>
         <Champ label="Adresse (facultatif)" autoComplete="street-address" value={adresse} onChange={(e) => setAdresse(e.target.value)} />
         {parents.length > 0 && (
           <fieldset className="flex flex-col gap-2 rounded-[12px] border border-border p-3">
-            <legend className="px-1 text-[13px] font-semibold text-muted-foreground">Parent(s) ayant dÃ©jÃ  un compte</legend>
+            <legend className="px-1 text-[13px] font-semibold text-muted-foreground">Parent(s) ayant déjà un compte</legend>
             {parents.map((parent) => (
               <label key={parent.id} className="flex cursor-pointer items-center gap-2 text-sm">
                 <Checkbox checked={parentsIds.includes(parent.id)} onCheckedChange={(v) => basculerParent(parent.id, v === true)} />
@@ -220,14 +220,14 @@ function NouvelEleve({
           </fieldset>
         )}
         {erreur && <p role="alert" className="rounded-[10px] bg-bad-soft px-3 py-2 text-sm font-semibold text-bad">{erreur}</p>}
-        <Button type="submit" disabled={mutation.isPending || classes.every((c) => c.archivee)}>{mutation.isPending ? "Inscriptionâ€¦" : "Inscrire l'Ã©lÃ¨ve"}</Button>
+        <Button type="submit" disabled={mutation.isPending || classes.every((c) => c.archivee)}>{mutation.isPending ? "Inscription…" : "Inscrire l'élève"}</Button>
       </form>
     </BottomSheet>
   );
 }
 
 function AffichageErreur({ reessayer }: { reessayer: () => void }) {
-  return <EtatVide icone={<BookOpen />} titre="DonnÃ©es indisponibles"><p>La migration locale de la phase 2 doit Ãªtre appliquÃ©e Ã  la base Supabase avant d'utiliser ce module.</p><Button variant="outline" size="sm" onClick={reessayer}>RÃ©essayer</Button></EtatVide>;
+  return <EtatVide icone={<BookOpen />} titre="Données indisponibles"><p>La migration locale de la phase 2 doit être appliquée à la base Supabase avant d'utiliser ce module.</p><Button variant="outline" size="sm" onClick={reessayer}>Réessayer</Button></EtatVide>;
 }
 
 function GestionMatieres({ classe, onFermer }: { classe: ClasseListe | null; onFermer: () => void }) {
@@ -249,43 +249,43 @@ function GestionMatieres({ classe, onFermer }: { classe: ClasseListe | null; onF
     mutationFn: () => creer({ data: { classeId: classe!.id, nom, coefficient: Number(coefficient), professeurId: professeurId || null } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
-      toast.success("MatiÃ¨re ajoutÃ©e.");
+      toast.success("Matière ajoutée.");
       setNom("");
       setCoefficient("1");
       setProfesseurId("");
       await queryClient.invalidateQueries({ queryKey });
     },
-    onError: () => setErreur("La matiÃ¨re n'a pas pu Ãªtre ajoutÃ©e."),
+    onError: () => setErreur("La matière n'a pas pu être ajoutée."),
   });
   function soumettre(e: FormEvent) {
     e.preventDefault();
-    if (nom.trim().length < 2) return setErreur("Indiquez le nom de la matiÃ¨re.");
-    if (!Number.isFinite(Number(coefficient)) || Number(coefficient) <= 0) return setErreur("Le coefficient doit Ãªtre supÃ©rieur Ã  zÃ©ro.");
+    if (nom.trim().length < 2) return setErreur("Indiquez le nom de la matière.");
+    if (!Number.isFinite(Number(coefficient)) || Number(coefficient) <= 0) return setErreur("Le coefficient doit être supérieur à zéro.");
     setErreur(null);
     mutation.mutate();
   }
   return (
-    <BottomSheet ouvert={Boolean(classe)} onFermer={onFermer} titre={`MatiÃ¨res Â· ${classe?.niveau ?? ""} ${classe?.section ?? ""}`} description="Ajoutez les matiÃ¨res, coefficients et professeurs de cette classe.">
-      {matieres.isPending ? <p className="py-3 text-sm text-muted-foreground">Chargementâ€¦</p> : matieres.isError ? <p role="alert" className="text-sm text-bad">Impossible de charger les matiÃ¨res.</p> : matieres.data?.length ? (
+    <BottomSheet ouvert={Boolean(classe)} onFermer={onFermer} titre={`Matières · ${classe?.niveau ?? ""} ${classe?.section ?? ""}`} description="Ajoutez les matières, coefficients et professeurs de cette classe.">
+      {matieres.isPending ? <p className="py-3 text-sm text-muted-foreground">Chargement…</p> : matieres.isError ? <p role="alert" className="text-sm text-bad">Impossible de charger les matières.</p> : matieres.data?.length ? (
         <Carte flush>
           {matieres.data.map((matiere) => <div key={matiere.id} className="flex items-center justify-between gap-3 border-b border-border px-3 py-2.5 last:border-b-0">
-            <span className="min-w-0"><b className="block truncate text-sm">{matiere.nom}</b><span className="text-xs text-muted-foreground">Enseignant : {matiere.professeurNom ?? "Ã€ attribuer"}</span></span>
+            <span className="min-w-0"><b className="block truncate text-sm">{matiere.nom}</b><span className="text-xs text-muted-foreground">Enseignant : {matiere.professeurNom ?? "À attribuer"}</span></span>
             <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs">Coef. {matiere.coefficient}</span>
           </div>)}
         </Carte>
-      ) : <p className="rounded-[12px] bg-muted p-3 text-sm text-muted-foreground">Aucune matiÃ¨re pour l'instant. Vous pourrez les ajouter progressivement.</p>}
+      ) : <p className="rounded-[12px] bg-muted p-3 text-sm text-muted-foreground">Aucune matière pour l'instant. Vous pourrez les ajouter progressivement.</p>}
       <form className="flex flex-col gap-3 border-t border-border pt-3" onSubmit={soumettre} noValidate>
-        <TitreSection className="mt-0">Ajouter une matiÃ¨re</TitreSection>
-        <Champ label="Nom de la matiÃ¨re" value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="off" />
+        <TitreSection className="mt-0">Ajouter une matière</TitreSection>
+        <Champ label="Nom de la matière" value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="off" />
         <div className="grid grid-cols-2 gap-2">
           <Champ label="Coefficient" type="number" min="0.01" step="0.01" value={coefficient} onChange={(e) => setCoefficient(e.target.value)} />
           <ChampListe label="Professeur" value={professeurId} onChange={(e) => setProfesseurId(e.target.value)}>
-            <option value="">Ã€ attribuer</option>
+            <option value="">À attribuer</option>
             {professeurs.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
           </ChampListe>
         </div>
         {erreur && <p role="alert" className="rounded-[10px] bg-bad-soft px-3 py-2 text-sm font-semibold text-bad">{erreur}</p>}
-        <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Ajoutâ€¦" : "Ajouter"}</Button>
+        <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Ajout…" : "Ajouter"}</Button>
       </form>
     </BottomSheet>
   );
@@ -326,7 +326,7 @@ function GestionEleve({ eleve, classes, onFermer }: {
     mutationFn: () => changer({ data: { eleveId: eleve!.id, nouvelleClasseId: nouvelleClasse, motif } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
-      toast.success("Changement de classe enregistrÃ©.");
+      toast.success("Changement de classe enregistré.");
       setErreur(null);
       setMotif("");
       setNouvelleClasse("");
@@ -338,12 +338,12 @@ function GestionEleve({ eleve, classes, onFermer }: {
     mutationFn: () => definirArchive({ data: { eleveId: eleve!.id, archive: !eleve!.archive } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
-      toast.success(eleve?.archive ? "Ã‰lÃ¨ve rÃ©activÃ©." : "Ã‰lÃ¨ve archivÃ©.");
+      toast.success(eleve?.archive ? "Élève réactivé." : "Élève archivé.");
       setErreur(null);
       await invalider();
       onFermer();
     },
-    onError: () => setErreur("La mise Ã  jour n'a pas abouti."),
+    onError: () => setErreur("La mise à jour n'a pas abouti."),
   });
   const mutationFiche = useMutation({
     mutationFn: () => modifier({ data: {
@@ -352,43 +352,43 @@ function GestionEleve({ eleve, classes, onFermer }: {
     } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
-      toast.success("Fiche mise Ã  jour.");
+      toast.success("Fiche mise à jour.");
       setErreur(null);
       await invalider();
       onFermer();
     },
-    onError: () => setErreur("La fiche n'a pas Ã©tÃ© mise Ã  jour."),
+    onError: () => setErreur("La fiche n'a pas été mise à jour."),
   });
   return (
-    <BottomSheet ouvert={Boolean(eleve)} onFermer={onFermer} titre="Fiche Ã©lÃ¨ve" description="Consultez les informations et gÃ©rez la classe ou l'archivage.">
+    <BottomSheet ouvert={Boolean(eleve)} onFermer={onFermer} titre="Fiche élève" description="Consultez les informations et gérez la classe ou l'archivage.">
       {eleve && <>
         <Carte>
           <b>{[eleve.nom, eleve.postnom, eleve.prenom].filter(Boolean).join(" ")}</b>
-          <span className="text-sm text-muted-foreground">{eleve.matricule} Â· {eleve.classe}</span>
+          <span className="text-sm text-muted-foreground">{eleve.matricule} · {eleve.classe}</span>
           {eleve.parents.map((p) => <span key={p.id} className="text-sm text-muted-foreground">{p.lien} : {p.nom}</span>)}
         </Carte>
         {eleve.historique.length > 0 && <Carte>
           <TitreSection className="mt-0">Historique des changements de classe</TitreSection>
           {eleve.historique.map((m, index) => <div key={`${m.date}-${index}`} className="border-t border-border pt-2 text-sm">
-            <b>{m.ancienneClasse} â†’ {m.nouvelleClasse}</b>
-            <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(m.date))}{m.motif ? ` Â· ${m.motif}` : ""}</p>
+            <b>{m.ancienneClasse} → {m.nouvelleClasse}</b>
+            <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(m.date))}{m.motif ? ` · ${m.motif}` : ""}</p>
           </div>)}
         </Carte>}
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (nom.trim().length < 2 || prenom.trim().length < 2) return setErreur("Indiquez le nom et le prÃ©nom."); mutationFiche.mutate(); }}>
-          <TitreSection className="mt-0">Informations de l'Ã©lÃ¨ve</TitreSection>
+        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (nom.trim().length < 2 || prenom.trim().length < 2) return setErreur("Indiquez le nom et le prénom."); mutationFiche.mutate(); }}>
+          <TitreSection className="mt-0">Informations de l'élève</TitreSection>
           <div className="grid grid-cols-2 gap-2">
             <Champ label="Nom" value={nom} onChange={(e) => setNom(e.target.value)} />
-            <Champ label="PrÃ©nom" value={prenom} onChange={(e) => setPrenom(e.target.value)} />
+            <Champ label="Prénom" value={prenom} onChange={(e) => setPrenom(e.target.value)} />
           </div>
           <Champ label="Postnom" value={postnom} onChange={(e) => setPostnom(e.target.value)} />
           <div className="grid grid-cols-2 gap-2">
             <Champ label="Date de naissance" type="date" value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} />
             <ChampListe label="Sexe" value={sexe} onChange={(e) => setSexe(e.target.value)}>
-              <option value="">Non indiquÃ©</option><option value="F">FÃ©minin</option><option value="M">Masculin</option>
+              <option value="">Non indiqué</option><option value="F">Féminin</option><option value="M">Masculin</option>
             </ChampListe>
           </div>
           <Champ label="Adresse" value={adresse} onChange={(e) => setAdresse(e.target.value)} />
-          <Button type="submit" variant="outline" disabled={mutationFiche.isPending || eleve.archive}>{mutationFiche.isPending ? "Enregistrementâ€¦" : "Enregistrer la fiche"}</Button>
+          <Button type="submit" variant="outline" disabled={mutationFiche.isPending || eleve.archive}>{mutationFiche.isPending ? "Enregistrement…" : "Enregistrer la fiche"}</Button>
         </form>
         {!eleve.archive && <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!nouvelleClasse) return setErreur("Choisissez une classe."); mutationClasse.mutate(); }}>
           <TitreSection className="mt-0">Changer de classe</TitreSection>
@@ -397,12 +397,12 @@ function GestionEleve({ eleve, classes, onFermer }: {
             {classes.filter((c) => !c.archivee && c.id !== eleve.classeId).map((c) => <option key={c.id} value={c.id}>{c.niveau} {c.section}</option>)}
           </ChampListe>
           <Champ label="Motif (facultatif)" value={motif} maxLength={240} onChange={(e) => setMotif(e.target.value)} />
-          <Button type="submit" variant="outline" disabled={mutationClasse.isPending || !nouvelleClasse}>{mutationClasse.isPending ? "Enregistrementâ€¦" : "Enregistrer le changement"}</Button>
+          <Button type="submit" variant="outline" disabled={mutationClasse.isPending || !nouvelleClasse}>{mutationClasse.isPending ? "Enregistrement…" : "Enregistrer le changement"}</Button>
         </form>}
-        {eleve.archive && <p className="rounded-[12px] bg-muted p-3 text-sm text-muted-foreground">Cet Ã©lÃ¨ve est archivÃ© et ne figure plus dans les effectifs actifs.</p>}
+        {eleve.archive && <p className="rounded-[12px] bg-muted p-3 text-sm text-muted-foreground">Cet élève est archivé et ne figure plus dans les effectifs actifs.</p>}
         {erreur && <p role="alert" className="rounded-[10px] bg-bad-soft px-3 py-2 text-sm font-semibold text-bad">{erreur}</p>}
         <Button variant={eleve.archive ? "outline" : "destructive"} disabled={mutationArchive.isPending} onClick={() => mutationArchive.mutate()}>
-          {mutationArchive.isPending ? "Mise Ã  jourâ€¦" : eleve.archive ? "RÃ©activer l'Ã©lÃ¨ve" : "Archiver l'Ã©lÃ¨ve"}
+          {mutationArchive.isPending ? "Mise à jour…" : eleve.archive ? "Réactiver l'élève" : "Archiver l'élève"}
         </Button>
       </>}
     </BottomSheet>
@@ -443,7 +443,7 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
       if (!d.nom || !d.prenom || !classe) return [];
       return [{ id: `temp-${action.id}`, matricule: "BROUILLON", nom: d.nom, postnom: d.postnom ?? "", prenom: d.prenom,
         dateNaissance: d.dateNaissance ?? null, sexe: d.sexe ?? null, adresse: d.adresse ?? "", classeId: classe.id,
-        classe: `${classe.niveau} ${classe.section}`, archive: false, parents: (d.parents ?? []).map((id) => ({ id, nom: "Parent lié", lien: "Parent" })), historique: [] }];
+        classe: `${classe.niveau} ${classe.section}`, archive: false, parents: (d.parents ?? []).map((id) => ({ id, nom: "Parent li颬 lien: "Parent" })), historique: [] }];
     });
   const identifiantsTemporaires = new Set(elevesTemporaires.map((eleve) => eleve.id));
   const eleves = [...elevesServeur, ...elevesTemporaires];
@@ -451,10 +451,10 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
     mutationFn: (valeurs: { classeId: string; archivee: boolean }) => archiverClasse({ data: valeurs }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
-      toast.success("Ã‰tat de la classe mis Ã  jour.");
+      toast.success("État de la classe mis à jour.");
       await queryClient.invalidateQueries({ queryKey: ["scolarite", "classes"] });
     },
-    onError: () => toast.error("La classe n'a pas pu Ãªtre mise Ã  jour."),
+    onError: () => toast.error("La classe n'a pas pu être mise à jour."),
   });
   const elevesVisibles = useMemo(() => eleves.filter((e) => {
     const q = recherche.trim().toLocaleLowerCase("fr");
@@ -469,11 +469,11 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
     <>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <div>
-          <h1 className="text-xl">{onglet === "classes" ? "Classes" : "Ã‰lÃ¨ves"}</h1>
-          <p className="text-xs text-muted-foreground">{compte.etablissement?.anneeScolaire ?? "AnnÃ©e scolaire"}</p>
+          <h1 className="text-xl">{onglet === "classes" ? "Classes" : "Élèves"}</h1>
+          <p className="text-xs text-muted-foreground">{compte.etablissement?.anneeScolaire ?? "Année scolaire"}</p>
         </div>
         {(onglet === "classes" ? prefet : peutInscrire) && <Button size="sm" onClick={() => onglet === "classes" ? setCreationClasse(true) : setCreationEleve(true)}>
-          <Plus /> {onglet === "classes" ? "CrÃ©er" : "Inscrire"}
+          <Plus /> {onglet === "classes" ? "Créer" : "Inscrire"}
         </Button>}
       </div>
 
@@ -481,33 +481,33 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
         <>
           <Carte>
             <TitreSection className="mt-0">Organisation</TitreSection>
-            <p className="text-sm text-muted-foreground">Les classes sont crÃ©Ã©es par le PrÃ©fet. La Direction dispose d'un accÃ¨s en consultation.</p>
+            <p className="text-sm text-muted-foreground">Les classes sont créées par le Préfet. La Direction dispose d'un accès en consultation.</p>
           </Carte>
-          {classesQuery.isPending ? <p className="py-8 text-center text-sm text-muted-foreground">Chargement des classesâ€¦</p> : classes.length ? (
+          {classesQuery.isPending ? <p className="py-8 text-center text-sm text-muted-foreground">Chargement des classes…</p> : classes.length ? (
             <div className="flex flex-col gap-2">
               {classes.map((classe) => <Carte key={classe.id} className={classe.archivee ? "opacity-60" : ""}>
                 <div className="flex items-start justify-between gap-2">
-                  <div><p className="font-semibold">{classe.niveau} Â· Section {classe.section}</p><p className="text-xs text-muted-foreground">AnnÃ©e {classe.anneeScolaire}</p></div>
-                  {classe.archivee && <span className="rounded-full bg-muted px-2 py-1 text-xs">ArchivÃ©e</span>}
+                  <div><p className="font-semibold">{classe.niveau} · Section {classe.section}</p><p className="text-xs text-muted-foreground">Année {classe.anneeScolaire}</p></div>
+                  {classe.archivee && <span className="rounded-full bg-muted px-2 py-1 text-xs">Archivée</span>}
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{classe.nombreEleves} Ã©lÃ¨ve{classe.nombreEleves === 1 ? "" : "s"}</span>
-                  <span>Frais de rÃ©fÃ©rence : {new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD" }).format(classe.fraisUsd)}</span>
+                  <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{modeAcces === "abonne" && <>{classe.nombreEleves} élève{classe.nombreEleves === 1 ? "" : "s"}</>}</span>
+                  <span>Frais de référence : {new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD" }).format(classe.fraisUsd)}</span>
                 </div>
                 {prefet && <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" className="mt-1 self-start" onClick={() => setClasseMatieres(classe)}><BookOpen /> MatiÃ¨res et enseignants</Button>
+                  <Button variant="outline" size="sm" className="mt-1 self-start" onClick={() => setClasseMatieres(classe)}><BookOpen /> Matières et enseignants</Button>
                   <Button variant="ghost" size="sm" className="mt-1 self-start" disabled={mutationClasseArchive.isPending} onClick={() => mutationClasseArchive.mutate({ classeId: classe.id, archivee: !classe.archivee })}>
-                    {classe.archivee ? "RÃ©activer" : "Archiver"}
+                    {classe.archivee ? "Réactiver" : "Archiver"}
                   </Button>
                 </div>}
               </Carte>)}
             </div>
-          ) : <EtatVide icone={<BookOpen />} titre="Aucune classe"><p>CrÃ©ez les premiÃ¨res classes pour commencer les inscriptions.</p></EtatVide>}
+          ) : <EtatVide icone={<BookOpen />} titre="Aucune classe"><p>Créez les premières classes pour commencer les inscriptions.</p></EtatVide>}
         </>
       ) : (
         <>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <Champ label="Rechercher" aria-label="Rechercher un Ã©lÃ¨ve" placeholder="Nom ou matricule" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+            <Champ label="Rechercher" aria-label="Rechercher un élève" placeholder="Nom ou matricule" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
             <ChampListe label="Classe" className="max-w-36" value={filtreClasse} onChange={(e) => setFiltreClasse(e.target.value)}>
               <option value="toutes">Toutes</option>
               {classes.filter((c) => !c.archivee).map((c) => <option key={c.id} value={c.id}>{c.niveau} {c.section}</option>)}
@@ -515,13 +515,13 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <Checkbox checked={inclureArchives} onCheckedChange={(v) => setInclureArchives(v === true)} />
-            Inclure les Ã©lÃ¨ves archivÃ©s
+            Inclure les élèves archivés
           </label>
-          {elevesQuery.isPending ? <p className="py-8 text-center text-sm text-muted-foreground">Chargement des Ã©lÃ¨vesâ€¦</p> : elevesVisibles.length ? (
+          {elevesQuery.isPending ? <p className="py-8 text-center text-sm text-muted-foreground">Chargement des élèves…</p> : elevesVisibles.length ? (
             <Carte flush>
               {elevesVisibles.map((eleve) => <LigneEleve key={eleve.id} eleve={eleve} administrable={peutGererFiche && !identifiantsTemporaires.has(eleve.id)} temporaire={identifiantsTemporaires.has(eleve.id)} onClick={() => setEleveSelectionne(eleve)} />)}
             </Carte>
-          ) : <EtatVide icone={<GraduationCap />} titre={recherche ? "Aucun rÃ©sultat" : "Aucun Ã©lÃ¨ve"}><p>{recherche ? "Essayez un autre nom ou matricule." : "Les Ã©lÃ¨ves inscrits apparaÃ®tront ici."}</p></EtatVide>}
+          ) : <EtatVide icone={<GraduationCap />} titre={recherche ? "Aucun résultat" : "Aucun élève"}><p>{recherche ? "Essayez un autre nom ou matricule." : "Les élèves inscrits apparaîtront ici."}</p></EtatVide>}
         </>
       )}
       {prefet && <NouveauClasse ouvert={creationClasse} onFermer={() => setCreationClasse(false)} />}
@@ -538,10 +538,10 @@ function LigneEleve({ eleve, administrable, temporaire, onClick }: { eleve: Elev
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-info-soft text-info"><GraduationCap className="size-5" /></span>
       <button type="button" className="flex min-w-0 flex-1 flex-col gap-0.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" onClick={administrable ? onClick : undefined}>
         <b className="truncate text-sm">{[eleve.nom, eleve.postnom, eleve.prenom].filter(Boolean).join(" ")}</b>
-        <span className="truncate text-xs text-muted-foreground">{eleve.matricule} Â· {eleve.classe}</span>
+        <span className="truncate text-xs text-muted-foreground">{eleve.matricule} · {eleve.classe}</span>
         {eleve.parents.length > 0 && <span className="truncate text-xs text-muted-foreground">Parent : {eleve.parents.map((p) => p.nom).join(", ")}</span>}
       </button>
-      {eleve.archive && <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">ArchivÃ©</span>}
+      {eleve.archive && <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">Archivé</span>}
     </article>
   );
 }
