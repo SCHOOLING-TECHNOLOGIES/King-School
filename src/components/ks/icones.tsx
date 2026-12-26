@@ -1,10 +1,13 @@
 import {
+  BarChart3,
   Bell,
   BookOpen,
   CheckCheck,
+  ClipboardPen,
   Clock,
   FileText,
   Home,
+  MessageCircleQuestion,
   Pencil,
   School,
   ShieldCheck,
@@ -29,4 +32,7 @@ export const ICONES: Record<Icone, LucideIcon> = {
   crayon: Pencil,
   alerte: TriangleAlert,
   ecole: School,
+  inscription: ClipboardPen,
+  statistiques: BarChart3,
+  assistant: MessageCircleQuestion,
 };

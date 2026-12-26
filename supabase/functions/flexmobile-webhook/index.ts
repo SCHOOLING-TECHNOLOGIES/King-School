@@ -19,7 +19,11 @@ async function validSignature(rawBody: string, signature: string | null, secret:
     ["sign"],
   );
   const calculated = hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody)));
-  return supplied.toLowerCase() === calculated;
+  const recue = supplied.toLowerCase();
+  // Durée de comparaison constante : ne révèle pas à quel caractère la signature diffère.
+  let ecart = recue.length ^ calculated.length;
+  for (let i = 0; i < calculated.length; i++) ecart |= calculated.charCodeAt(i) ^ (recue.charCodeAt(i) || 0);
+  return ecart === 0;
 }
 
 Deno.serve(async (request) => {
@@ -35,7 +39,9 @@ Deno.serve(async (request) => {
     return new Response("Invalid signature", { status: 401 });
   }
 
-  let event: { id?: string; event_id?: string; type?: string };
+  // Format provisoire, à ajuster à la documentation du fournisseur dès sa réception.
+  // `reference` est la clé d'idempotence de la transaction créée par l'application.
+  let event: { id?: string; event_id?: string; reference?: string; status?: string; amount_minor?: number; currency?: string };
   try {
     event = JSON.parse(rawBody);
   } catch {
@@ -43,6 +49,10 @@ Deno.serve(async (request) => {
   }
   const eventId = event.id ?? event.event_id;
   if (!eventId) return new Response("Missing event id", { status: 400 });
+  const { reference, status, amount_minor: montant, currency } = event;
+  if (!reference || !status || !Number.isSafeInteger(montant) || !currency) {
+    return new Response("Missing payment fields", { status: 400 });
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -50,20 +60,19 @@ Deno.serve(async (request) => {
 
   const supabase = createClient(supabaseUrl, serviceRole);
   const payloadHash = await sha256(rawBody);
-  const { error: receiptError } = await supabase
-    .from("ks3_flexmobile_webhook_receipts")
-    .insert({
-      provider: "flexmobile",
-      provider_event_id: eventId,
-      payload_hash: payloadHash,
-      result: "received",
-    });
-  if (receiptError) {
-    if (receiptError.code === "23505") return new Response("Event already received", { status: 200 });
-    return new Response("Receipt could not be saved", { status: 500 });
-  }
+  // Reçu, transaction, abonnement et journal sont mis à jour dans une seule transaction, une seule fois.
+  const { data, error } = await supabase.rpc("ks3_traiter_evenement_paiement", {
+    _evenement_id: eventId,
+    _empreinte: payloadHash,
+    _reference: reference,
+    _statut: status,
+    _montant: montant,
+    _devise: currency,
+  });
+  // Une erreur passagère laisse le fournisseur renvoyer la notification.
+  if (error) return new Response("Event could not be processed", { status: 500 });
 
-  return new Response(JSON.stringify({ received: true }), {
+  return new Response(JSON.stringify(data), {
     status: 200,
     headers: { "content-type": "application/json" },
   });

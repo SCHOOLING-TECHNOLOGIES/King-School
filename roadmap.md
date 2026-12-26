@@ -13,14 +13,14 @@
 
 ## Phases du projet
 
-### Phase 1 — Fondations : base présente, cumul des rôles à terminer
+### Phase 1 — Fondations : code présent, base en ligne à mettre à jour
 
 - Authentification par téléphone et mot de passe.
 - Écoles, comptes, rôles, journal d'audit et règles d'accès.
 - Espace Plateforme et espace Préfet.
 - Habillage KIN SCHOOL, navigation par rôle et composants de base.
 - Essai local sur `localhost`.
-- [ ] Un compte établissement doit pouvoir porter plusieurs rôles métier. Le schéma courant impose `user_roles.user_id UNIQUE`; il faut une migration coordonnée qui adapte aussi `has_role()`, `current_etablissement_id()`, le contexte serveur, les politiques RLS, la gestion de comptes et les routes.
+- [x] Rôles métier cumulables, avec un seul rôle actif à la fois. Schéma à appliquer : `docs/propositions-schema/`.
 - [ ] Valider les refus d'accès par rôle et l'isolation entre deux écoles sur Supabase avec des comptes dédiés.
 
 ### Phase 2 — Élèves et classes : code présent
@@ -42,8 +42,9 @@
 4. Présences, discipline et justificatifs : fonctions et écrans raccordés; seules les sanctions issues d'incidents validés peuvent compter; présence configurable, journal et alertes parent. Tests de code présents, mais E2E des accès RLS et des notifications sur Supabase à faire.
 5. Finances : écrans et fonctions serveur ajoutés localement, avec tarif hérité de la classe, ajustement individuel audité, paiement manuel USD/CDF plafonné atomiquement au solde, taux historique par paiement, reçus imprimables et permissions Préfet/Caisse/Direction/Parent séparées. Correction locale : le Préfet peut saisir le premier taux lorsque celui-ci est encore NULL. **Vérifié localement** : 20 tests, TypeScript et build réussis. **Pas encore active sur Supabase** : `0004_finances.sql` doit être rapprochée du schéma distant puis appliquée; le navigateur Supabase et le CLI n'étaient pas accessibles dans cette session.
 6. Tableau de bord, convocations, horaires et administration : tableau de bord, convocations et horaires ajoutés localement; migrations `0005_convocations.sql` et `0006_horaires.sql` non appliquées.
-7. Abonnements SaaS : tarifs V5.1 du dossier stratégique mis à jour reportés dans la Démo 7; paiement encore simulé.
-8. Finitions : PWA, accessibilité, responsive, documentation et déploiement.
+7. Abonnements SaaS : offres V5.1, plafonds et simulation présents; traitement des notifications de paiement écrit et testé localement. Paiement réel en attente de la documentation et des clés FlexPay.
+8. Espace Ministère, Kin Assistant sans IA externe, envoi automatique des saisies hors ligne : code présent.
+9. Finitions : application installable, affichage adapté et exports présents; accessibilité et déploiement à terminer.
 
 ## Règles métier déjà convenues
 
@@ -58,4 +59,4 @@
 
 ## Prochaine étape
 
-Priorités avant mise en service : migration coordonnée pour les rôles cumulés, prévention des doublons atomique, stockage privé des photos/documents, puis tests E2E sur Supabase avec plusieurs comptes et écoles. Les migrations locales `0004` à `0006` restent à rapprocher du schéma distant. Le clone contient des changements non publiés et est en retard sur `origin/main`; aucun push n'a été effectué dans ce travail. Vercel reste exclu.
+Priorités avant mise en service : application ordonnée de `0004` à `0006` puis de `docs/propositions-schema/`, prévention des doublons atomique, stockage privé des photos/documents, puis tests E2E sur Supabase avec plusieurs comptes et écoles. Les migrations locales `0004` à `0006` restent à rapprocher du schéma distant. Le clone contient des changements non publiés et est en retard sur `origin/main`; aucun push n'a été effectué dans ce travail. Vercel reste exclu.

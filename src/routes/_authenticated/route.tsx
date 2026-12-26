@@ -8,13 +8,23 @@ import { MotDePasseForm } from "@/components/ks/mot-de-passe-form";
 import { Button } from "@/components/ui/button";
 import { useDeconnexion } from "@/hooks/use-deconnexion";
 import { supabase } from "@/integrations/supabase/client";
+import { restaurerCacheHorsLigne } from "@/lib/cache-hors-ligne";
 import { contexteQueryOptions } from "@/lib/comptes-queries";
 
 // La session vit dans le navigateur : ce garde ne peut pas s'exécuter côté serveur.
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ context }) => {
-    const { data } = await supabase.auth.getUser();
+    if (!navigator.onLine) {
+      const compte = restaurerCacheHorsLigne(context.queryClient);
+      if (compte) return { compte };
+    }
+    const { data, error } = await supabase.auth.getUser();
+    // Réseau présent mais Internet absent : même repli que hors ligne.
+    if (!data.user && error?.name === "AuthRetryableFetchError") {
+      const compte = restaurerCacheHorsLigne(context.queryClient);
+      if (compte) return { compte };
+    }
     if (!data.user) throw redirect({ to: "/auth" });
     const compte = await context.queryClient.fetchQuery(contexteQueryOptions(data.user.id));
     return { compte };

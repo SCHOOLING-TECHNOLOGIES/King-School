@@ -7,6 +7,12 @@ export interface ActionTemporaire {
   type: string;
   donnees: unknown;
   creeeLe: number;
+  /** Rôle actif au moment de la saisie : elle n'est envoyée que sous ce rôle. */
+  role?: string;
+  /** Un premier envoi a commencé ; sa réponse a pu se perdre. */
+  essayee?: boolean;
+  /** Motif du refus par le serveur ; la saisie attend une décision. */
+  refus?: string | undefined;
 }
 export interface EspaceTemporaire {
   version: 1;
@@ -56,6 +62,21 @@ function cleStockage(userId: string) {
   return `kin-school:actions-temporaires:${userId}`;
 }
 
+/** Émis après chaque changement de la file, pour que tous les écrans affichent le même état. */
+export const EVENEMENT_FILE = "kin-school:file";
+const signaler = () => window.dispatchEvent(new Event(EVENEMENT_FILE));
+
+/** Saisies d'abonné perdues parce que le délai s'est écoulé application fermée. À lire avant la file. */
+export function compterSaisiesExpirees(userId: string, maintenant = Date.now()): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const espace = JSON.parse(window.localStorage.getItem(cleStockage(userId)) ?? "null") as EspaceTemporaire | null;
+    return espace?.mode === "hors_ligne_abonne" && espace.expireLe <= maintenant ? espace.actions.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function lireEspaceTemporaire(userId: string, maintenant = Date.now()): EspaceTemporaire | null {
   if (typeof window === "undefined") return null;
   try {
@@ -75,12 +96,14 @@ export function enregistrerActionTemporaire(
   mode: AccesTemporaire,
   type: string,
   donnees: unknown,
+  role?: string | null,
   maintenant = Date.now(),
 ): EspaceTemporaire | null {
   if (typeof window === "undefined") return null;
-  const prochaine = ajouterActionTemporaire(lireEspaceTemporaire(userId, maintenant), mode, { type, donnees }, maintenant);
+  const prochaine = ajouterActionTemporaire(lireEspaceTemporaire(userId, maintenant), mode, { type, donnees, ...(role ? { role } : {}) }, maintenant);
   try {
     window.localStorage.setItem(cleStockage(userId), JSON.stringify(prochaine));
+    signaler();
     return prochaine;
   } catch {
     return null;
@@ -93,6 +116,15 @@ export function supprimerActionTemporaire(userId: string, actionId: string): voi
   const actions = espace.actions.filter((action) => action.id !== actionId);
   if (!actions.length) window.localStorage.removeItem(cleStockage(userId));
   else window.localStorage.setItem(cleStockage(userId), JSON.stringify({ ...espace, actions }));
+  signaler();
+}
+
+export function modifierActionTemporaire(userId: string, actionId: string, changements: Pick<ActionTemporaire, "essayee" | "refus">): void {
+  const espace = lireEspaceTemporaire(userId);
+  if (!espace) return;
+  const actions = espace.actions.map((a) => (a.id === actionId ? { ...a, ...changements } : a));
+  window.localStorage.setItem(cleStockage(userId), JSON.stringify({ ...espace, actions }));
+  signaler();
 }
 
 export function viderEspaceTemporaire(userId: string): void {

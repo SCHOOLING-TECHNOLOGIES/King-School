@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Printer, ReceiptText, Wallet } from "lucide-react";
+import { Download, Printer, ReceiptText, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +8,8 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { telechargerCsv } from "@/lib/export-csv";
 import { enregistrerPaiement, listerFinances, modifierFraisEleve, modifierTauxFinancier } from "@/lib/finances.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
@@ -159,11 +161,17 @@ export function FinancesPanel({ compte, onglet }: { compte: Contexte; onglet: st
   const elevesFiltres = eleves.filter((e) => `${e.nom} ${e.matricule} ${e.classe}`.toLowerCase().includes(recherche.toLowerCase()));
   const titre = estParent ? "Frais scolaires" : onglet === "historique" ? "Historique des paiements" : onglet === "soldes" ? "Soldes des élèves" : "Finances";
 
+  function exporterSoldes() {
+    telechargerCsv("soldes", ["Matricule", "Élève", "Classe", "Année scolaire", "Frais attendus (USD)", "Payé (USD)", "Reste (USD)"],
+      elevesFiltres.map((e) => [e.matricule, e.nom, e.classe, e.anneeScolaire, e.fraisUsd, e.payeUsd, e.soldeUsd]));
+    toast.success("Liste des soldes préparée.");
+  }
+
   if (query.isPending) return <p className="text-sm text-muted-foreground">Chargement des informations financières…</p>;
   if (query.isError) return <EtatVide icone={<Wallet />} titre="Finances indisponibles"><p>Le module Caisse attend la mise à jour de la base de l'école. Aucun paiement n'a été enregistré.</p></EtatVide>;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3 md:gap-4", (estPrefet || lectureSeule) && "tab:grid tab:grid-cols-2 tab:items-start tab:[&>*]:col-span-full")}>
       <div><h1 className="text-xl">{titre}</h1><p className="text-xs text-muted-foreground">Frais, paiements manuels et reçus de l'année scolaire.</p></div>
 
       {recu && <>
@@ -195,7 +203,7 @@ export function FinancesPanel({ compte, onglet }: { compte: Contexte; onglet: st
         </div>
       </Carte>}
 
-      {estCaisse && onglet === "encaisser" && <Carte>
+      {estCaisse && onglet === "encaisser" && <Carte className="md:max-w-2xl md:p-5">
         <TitreSection className="mt-0">Enregistrer un paiement</TitreSection>
         <form className="flex flex-col gap-3" onSubmit={soumettrePaiement} noValidate>
           <ChampListe label="Élève" value={eleveId} onChange={(e) => setEleveId(e.target.value)}><option value="">Choisir un élève</option>{eleves.filter((x) => !x.archive).map((x) => <option key={x.id} value={x.id}>{x.nom} · {x.classe} · solde {montant(x.soldeUsd)}</option>)}</ChampListe>
@@ -214,14 +222,15 @@ export function FinancesPanel({ compte, onglet }: { compte: Contexte; onglet: st
         <TitreSection className="mt-0">Ajuster les frais d'un élève</TitreSection>
         <ChampListe label="Élève" value={eleveId} onChange={(e) => setEleveId(e.target.value)}>{eleves.map((x) => <option key={x.id} value={x.id}>{x.nom} · {x.classe}</option>)}</ChampListe>
         <p className="mt-2 text-xs text-muted-foreground">Tarif de classe : {montant(eleve.tarifClasseUsd)}{eleve.fraisAjuste ? " · ajustement individuel actif" : " · appliqué à cet élève"}</p>
-        <div className="mt-2 flex flex-col gap-2"><Champ label="Frais attendus (USD)" type="number" min="0" step="0.01" value={fraisAjuste} onChange={(e) => setFraisAjuste(e.target.value)} /><Champ label="Motif de l'ajustement" maxLength={500} value={motifAjuste} onChange={(e) => setMotifAjuste(e.target.value)} />
+        <div className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)_auto] lg:items-end lg:gap-3"><Champ label="Frais attendus (USD)" type="number" min="0" step="0.01" value={fraisAjuste} onChange={(e) => setFraisAjuste(e.target.value)} /><Champ label="Motif de l'ajustement" maxLength={500} value={motifAjuste} onChange={(e) => setMotifAjuste(e.target.value)} />
           <div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={!eleve.fraisAjuste || mutationFrais.isPending} onClick={() => mutationFrais.mutate(null)}>Reprendre le tarif de classe</Button><Button disabled={mutationFrais.isPending || !Number.isFinite(Number(fraisAjuste)) || Number(fraisAjuste) < 0 || motifAjuste.trim().length < 3} onClick={() => mutationFrais.mutate(Number(fraisAjuste))}>Enregistrer l'ajustement</Button></div></div>
       </Carte>}
 
-      {!estParent && (estPrefet || lectureSeule || onglet === "soldes") && <Carte className="flex flex-col gap-2">
-        <div className="flex items-center justify-between"><TitreSection className="mt-0">Soldes scolaires</TitreSection><span className="text-xs text-muted-foreground">{eleves.length} élève(s)</span></div>
-        {elevesFiltres.length ? <>
+      {!estParent && (estPrefet || lectureSeule || onglet === "soldes") && <Carte className={cn("flex flex-col gap-2", (estPrefet || lectureSeule) && "tab:col-span-1!")}>
+        <div className="flex items-center justify-between"><TitreSection className="mt-0">Soldes scolaires</TitreSection>{eleves.length > 0 && <Button size="sm" variant="outline" onClick={exporterSoldes}><Download /> Exporter</Button>}</div>
+        {eleves.length ? <>
           <Champ label="Rechercher" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+          {!elevesFiltres.length && <p className="text-sm text-muted-foreground">Aucun élève ne correspond à cette recherche.</p>}
           {elevesFiltres.map((e) => <div key={e.id} className="flex items-center justify-between gap-3 border-t border-border py-2"><div className="min-w-0"><b className="block truncate text-sm">{e.nom}</b><span className="text-xs text-muted-foreground">{e.matricule} · {e.classe} · {e.anneeScolaire ?? "sans année"}</span></div><div className="shrink-0 text-right"><b className={`text-sm ${e.soldeUsd <= 0 ? "text-ok" : "text-foreground"}`}>{e.soldeUsd <= 0 ? "Soldé" : montant(e.soldeUsd)}</b><p className="text-[11px] text-muted-foreground">sur {montant(e.fraisUsd)}</p></div></div>)}
         </> : <p className="text-sm text-muted-foreground">Aucun élève à afficher.</p>}
       </Carte>}
@@ -232,7 +241,7 @@ export function FinancesPanel({ compte, onglet }: { compte: Contexte; onglet: st
         {e.paiements.map((p) => <PaiementLigne key={p.id} paiement={p} eleve={e} onRecu={setRecu} />)}
       </Carte>)}
 
-      {!estParent && (estCaisse || estPrefet || lectureSeule) && (onglet === "historique" || estPrefet || lectureSeule) && <Carte className="flex flex-col gap-2">
+      {!estParent && (estCaisse || estPrefet || lectureSeule) && (onglet === "historique" || estPrefet || lectureSeule) && <Carte className={cn("flex flex-col gap-2", (estPrefet || lectureSeule) && "tab:col-span-1!")}>
         <TitreSection className="mt-0">Historique des paiements</TitreSection>
         {tousLesPaiements.length ? tousLesPaiements.slice(0, onglet === "historique" ? 200 : 12).map(({ paiement, eleve: e }) => <PaiementLigne key={paiement.id} paiement={paiement} eleve={e} onRecu={setRecu} />) : <EtatVide icone={<ReceiptText />} titre="Aucun paiement"><p>Les paiements saisis apparaîtront ici.</p></EtatVide>}
       </Carte>}

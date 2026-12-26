@@ -9,7 +9,7 @@ Ces règles viennent des décisions de l'utilisateur et du cahier des charges. L
 - Signature : « La gestion scolaire, simplement et intelligemment. »
 - Créer la classe d'abord; compléter ensuite ses matières, enseignants et autres éléments.
 - Le Préfet est le gestionnaire de l'école. La Direction consulte sans modifier.
-- Les rôles métier d'un compte établissement sont cumulables si nécessaire; le compte Parent et le compte Ministère restent des espaces distincts.
+- Les rôles métier d'un compte établissement sont cumulables : Direction, Directeur administratif, Directeur de discipline, Professeur, Caisse, Surveillant. Un seul rôle est actif à la fois. Préfet, Parent, Ministère et Plateforme ne se cumulent pas.
 
 ## Scolarité et résultats
 
@@ -20,12 +20,17 @@ Ces règles viennent des décisions de l'utilisateur et du cahier des charges. L
 - Les élèves ayant la même moyenne partagent le même rang; le rang suivant est sauté (1, 1, 3).
 - Une note manquante n'est jamais zéro. Le rang attend que les notes requises de la classe soient présentes.
 - Les impayés ne bloquent jamais l'accès aux notes ou bulletins.
+- Une famille peut demander une inscription sans compte. Le Préfet, la Direction ou le Directeur administratif accepte ou refuse avec un motif ; le matricule est attribué à l'acceptation.
+- La photo de l'élève est facultative ; une silhouette la remplace. La photo d'une demande refusée est effacée.
+- La fiche d'inscription en PDF est rangée dans le dossier de la classe et suit l'élève quand il change de classe. Un bulletin reste dans la classe où il a été établi. Le Directeur administratif voit les fiches, jamais les bulletins.
+- Points du bulletin : par branche, une période vaut 10 points par coefficient, un examen le double. Seules les évaluations validées comptent. Trois trimestres de deux périodes à la maternelle et au primaire, deux semestres de deux périodes ensuite.
+- Les résultats sans compte exigent le matricule et le code personnel de l'élève, et ne montrent que les trimestres publiés. Seuls le Préfet et la Direction créent un code.
 
 ## Paiements et frais
 
 - Les frais attendus sont hérités de la classe et peuvent être ajustés individuellement par le Préfet.
 - La plateforme ne gère pas le minerval ni les frais scolaires : aucun encaissement, suivi de solde ou reversement aux écoles.
-- FlexPay (FlexPaie RDC) ne traite que les abonnements SaaS des établissements et des parents.
+- FlexPay (FlexPaie RDC) ne traite que les abonnements SaaS des établissements.
 - En attendant la documentation API et les clés, seul un fournisseur abstrait avec mock FlexPay en mode simulation est autorisé; aucun paiement réel ni activation d'abonnement ne peut être confirmé par la simulation.
 - Le Préfet fixe le taux USD/CDF courant; la Caisse l'applique automatiquement.
 - Chaque paiement en CDF conserve son taux et la date de ce taux. Aucun recalcul rétrospectif.
@@ -35,9 +40,9 @@ Ces règles viennent des décisions de l'utilisateur et du cahier des charges. L
 ## Offres et intelligence artificielle
 
 - Tarifs établissement V5.1 : Gratuit (1 classe active, 30 élèves, 5 reçus/mois), Essentiel 25 USD/mois ou 250 USD/an (400 élèves), Pro 50 USD/mois ou 500 USD/an (1 200 élèves), Premium 100 USD/mois ou 1 000 USD/an (3 500 élèves, usage équitable).
-- Offre Parent : 3 USD/mois ou 25 USD/an par enfant; réduction fratrie de 20 % dès trois enfants du même établissement.
+- Aucun abonnement Parent : l'ancienne offre (3 USD/mois) est retirée par décision produit.
 - À l'expiration, conserver les données et alertes critiques; restreindre uniquement les créations et modifications jusqu'au renouvellement.
-- Kin Assistant est inclus sans quota visible dans les offres payantes et désactivé dans l'offre gratuite. Sa mémoire locale doit rester isolée par établissement, rôle et enfant autorisé.
+- Kin Assistant est inclus sans quota visible dans les offres payantes et désactivé dans l'offre gratuite. Sa mémoire locale est isolée par établissement, rôle et compte, et effacée à la déconnexion.
 - Le fondateur transmettra le plan de mise en œuvre et de maîtrise des coûts IA; aucune clé ni dépense externe ne doit être engagée avant validation.
 
 ## Vie scolaire, confidentialité et audit
@@ -49,7 +54,7 @@ Ces règles viennent des décisions de l'utilisateur et du cahier des charges. L
 - Les convocations sont visibles dans l'application; aucun SMS ou courriel externe n'est envoyé automatiquement.
 - Toute action sensible écrit l'auteur, l'action et les valeurs utiles dans le journal d'audit.
 - Toute action dans l'interface affiche une confirmation ou une erreur compréhensible.
-- Les opérations hors ligne autorisées sont conservées dans une outbox locale idempotente et synchronisées automatiquement au retour du réseau; aucune donnée ne quitte l'appareil pendant la coupure.
+- Les saisies hors ligne des abonnés (inscriptions, appels, notes) sont gardées une heure au maximum sur l'appareil, puis envoyées automatiquement au retour du réseau sous le rôle qui les a faites. Un refus ou une expiration est toujours signalé.
 
 ## Sécurité et mise en service
 

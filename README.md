@@ -29,13 +29,16 @@ Le pilote sécurisé du 13 décembre a été comparé au code React. Ses contrô
 
 - Fondations, authentification par téléphone et gestion des comptes : présentes.
 - Élèves, classes, liens parents, historique de classe, notes, trimestres configurables, validation préfectorale, bulletins et bilan annuel : code présent.
+- Inscription en ligne (`/inscription`), fiche imprimable, validation par l'école et résultats publics par matricule et code (`/resultat`) : code présent, dépend de la proposition `06`.
+- Dossier complet de l'élève avec photo, fiche PDF, dossier de classe, points par période et bulletins PDF selon la présentation en usage en RDC : code présent, dépend de la proposition `07`. Le modèle exact du ministère reste à confirmer.
 - Appels, présences, incidents, sanctions et justificatifs : code présent.
 - Reçus et suivi des frais scolaires : le code hérité existe, mais ces fonctions sont hors périmètre produit selon la dernière décision; désactiver les écrans et l'accès serveur avant lancement. La conservation ou suppression de ce code reste à arbitrer.
 - Convocations, horaires et tableau de bord : écrans et fonctions locaux préparés; migrations `0005` et `0006` à appliquer après rapprochement du suivi.
-- Finitions : exports, accessibilité, PWA et guide de déploiement à terminer.
-- Écarts produit à traiter avant lancement : rôles métier cumulables (le code reste mono-rôle), espace Ministère, Kin Assistant, abonnements V5.1, intégration réelle FlexPay et file hors ligne persistante avec synchronisation au retour du réseau.
-- Un contrat `PaymentProvider` et un mock FlexPay de simulation couvrent désormais uniquement les abonnements établissement/parent. Le minerval est exclu. La simulation ne fournit pas d'URL de paiement et ne peut pas valider un abonnement. Le fournisseur réel attend la documentation API et les clés; aucune clé ou dépense externe ne doit être engagée sans l'accord du fondateur.
-- Kin Assistant nécessite la documentation technique et le plan de maîtrise des coûts du fondateur; aucune clé ou dépense externe ne doit être engagée sans son accord.
+- Finitions : application installable (manifeste, `public/sw.js`), exports CSV des élèves, des soldes et des statistiques : présents. Audit complet d'accessibilité et guide de déploiement à terminer.
+- Rôles métier cumulables avec choix du rôle actif, Directeur administratif, espace Ministère, Kin Assistant, offres V5.1 avec plafonds et envoi automatique des saisies hors ligne : code présent. La base doit d'abord recevoir `docs/propositions-schema/`, non appliqué à Supabase.
+- Reste à traiter avant lancement : intégration réelle FlexPay, verrous de modification des fiches, doublons simultanés, mise en place en ligne du stockage privé des photos et documents (proposition `07`).
+- Un contrat `PaymentProvider` et un mock FlexPay de simulation couvrent désormais uniquement les abonnements des établissements. Le minerval est exclu. La simulation ne fournit pas d'URL de paiement et ne peut pas valider un abonnement. Le fournisseur réel attend la documentation API et les clés; aucune clé ou dépense externe ne doit être engagée sans l'accord du fondateur.
+- Kin Assistant répond par règles à partir des données du rôle actif, sans IA externe, sans clé et sans coût. Une IA externe nécessite la documentation et le plan de coûts du fondateur.
 
 ## Phase 4 SaaS
 

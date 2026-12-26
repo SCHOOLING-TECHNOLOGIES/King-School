@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { peutGererCompte, type Acteur } from "@/lib/permissions";
+import { peutGererCompte, rolesCompatibles, type Acteur } from "@/lib/permissions";
 import { ONGLETS, ongletAutorise } from "@/lib/roles";
 
 const ECOLE_A = "ecole-a";
@@ -40,7 +40,38 @@ describe("Gestion des comptes", () => {
   });
 });
 
+describe("Rôles cumulés", () => {
+  it("réunit les rôles métier, jamais Parent, Ministère, Plateforme ou Préfet", () => {
+    expect(rolesCompatibles(["prof", "caisse", "admin"])).toBe(true);
+    for (const seul of ["parent", "ministere", "plateforme", "dir"] as const) {
+      expect(rolesCompatibles([seul])).toBe(true);
+      expect(rolesCompatibles([seul, "prof"])).toBe(false);
+    }
+    expect(rolesCompatibles([])).toBe(false);
+    expect(rolesCompatibles(["prof", "prof"])).toBe(false);
+  });
+
+  it("le Préfet gère un compte seulement si tous ses rôles sont de son ressort", () => {
+    expect(peutGererCompte(prefetA, { role: "prof", roles: ["prof", "caisse"], etablissementId: ECOLE_A })).toBe(true);
+    expect(peutGererCompte(prefetA, { role: "prof", roles: ["prof", "dir"], etablissementId: ECOLE_A })).toBe(false);
+  });
+
+  it("seule la Plateforme gère les comptes du Ministère", () => {
+    expect(peutGererCompte(plateforme, { role: "ministere", etablissementId: null })).toBe(true);
+    expect(peutGererCompte(prefetA, { role: "ministere", etablissementId: null })).toBe(false);
+    expect(peutGererCompte(prefetA, { role: "ministere", etablissementId: ECOLE_A })).toBe(false);
+  });
+});
+
 describe("Onglets par rôle", () => {
+  it("le Directeur administratif n'a ni notes, ni discipline, ni caisse", () => {
+    expect(ONGLETS.admin.map((x) => x.id)).toEqual(["eleves", "inscriptions", "classes", "assistant"]);
+  });
+
+  it("le Ministère ne voit que les statistiques", () => {
+    expect(ONGLETS.ministere.map((x) => x.id)).toEqual(["statistiques"]);
+  });
+
   it("le Parent n'a accès qu'à l'accueil et au signalement d'absence", () => {
     expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "justifier"]);
     for (const id of ["notes", "resultats", "presences", "frais", "convocations", "abonnement", "horaire"]) {
@@ -50,7 +81,7 @@ describe("Onglets par rôle", () => {
 
   it("la caisse n'a aucun onglet de notes ni de discipline", () => {
     const ids = ONGLETS.caisse.map((x) => x.id);
-    expect(ids).toEqual(["encaisser", "soldes", "historique"]);
+    expect(ids).toEqual(["encaisser", "soldes", "historique", "assistant"]);
     expect(ongletAutorise("caisse", "resultats")).toBe(false);
     expect(ongletAutorise("caisse", "discipline")).toBe(false);
   });

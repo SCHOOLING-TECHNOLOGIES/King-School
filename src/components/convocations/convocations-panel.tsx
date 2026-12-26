@@ -71,6 +71,7 @@ export function ConvocationsPanel({ compte }: { compte: Contexte }) {
   const lignes = liste.data ?? [];
   return <div className="flex flex-col gap-3">
     <div><h1 className="text-xl">Convocations</h1><p className="text-xs text-muted-foreground">Consultation et suivi dans KIN SCHOOL.</p></div>
+    <div className={equipe ? "contents tab:grid tab:grid-cols-[18rem_minmax(0,1fr)] tab:[&>*:only-child]:col-span-full tab:items-start tab:gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" : "contents"}>
     {equipe && <Carte>
       <TitreSection className="mt-0">Créer une convocation</TitreSection>
       <form className="flex flex-col gap-3" onSubmit={soumettre} noValidate>
@@ -91,5 +92,6 @@ export function ConvocationsPanel({ compte }: { compte: Contexte }) {
       {parent && c.statut === "nouvelle" && <Button size="sm" variant="outline" disabled={consulterMutation.isPending} onClick={() => consulterMutation.mutate(c.id)}><CheckCheck /> Marquer comme consultée</Button>}
       {equipe && c.statut !== "cloturee" && <Button size="sm" variant="outline" disabled={cloturerMutation.isPending} onClick={() => cloturerMutation.mutate(c.id)}>Clôturer</Button>}
     </div>)}</Carte> : <EtatVide icone={<Bell />} titre="Aucune convocation"><p>Les convocations créées par l'école apparaîtront ici.</p></EtatVide>}
+    </div>
   </div>;
 }

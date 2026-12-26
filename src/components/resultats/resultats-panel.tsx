@@ -10,10 +10,13 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
+import { PointsClasse } from "@/components/resultats/points-classe";
+import { colonneProposee, colonnesDe, libelleCle, type Colonne } from "@/lib/bulletin-rdc";
 import { listerClasses } from "@/lib/scolarite.functions";
 import { listerMatieres } from "@/lib/scolarite.functions";
 import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats.functions";
-import { actionsHorsLigneSynchronisables, enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
+import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
+import { enregistrerActionTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
 import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
@@ -30,12 +33,14 @@ function FormulaireEvaluation({
   ouvert,
   onFermer,
   classeId,
+  niveau,
   periode,
   onCree,
 }: {
   ouvert: boolean;
   onFermer: () => void;
   classeId: string;
+  niveau: string;
   periode: PeriodeListe | undefined;
   onCree: (id: string) => void;
 }) {
@@ -51,15 +56,18 @@ function FormulaireEvaluation({
   const [type, setType] = useState("interrogation");
   const [bareme, setBareme] = useState("20");
   const [date, setDate] = useState(periode?.dateDebut ?? "");
+  const [choixColonne, setChoixColonne] = useState<Colonne | "">("");
+  const colonne = choixColonne || (periode?.dateDebut && periode.dateFin && date ? colonneProposee(niveau, periode.trimestre, type, date, periode.dateDebut, periode.dateFin) : "P1");
   const [erreur, setErreur] = useState<string | null>(null);
   useEffect(() => {
     setDate(periode?.dateDebut ?? "");
     setMatiereId("");
-  }, [periode?.id, ouvert]);
+    setChoixColonne("");
+  }, [periode?.id, ouvert, niveau]);
   const mutation = useMutation({
     mutationFn: () => creer({ data: {
       classeId, periodeId: periode!.id, matiereId, titre, type: type as keyof typeof TYPES,
-      bareme: Number(bareme), date,
+      bareme: Number(bareme), date, colonne,
     } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
@@ -94,6 +102,9 @@ function FormulaireEvaluation({
           <Champ label="Barème" type="number" min="0.01" step="0.01" value={bareme} onChange={(e) => setBareme(e.target.value)} />
         </div>
         <Champ label="Date" type="date" min={periode?.dateDebut ?? undefined} max={periode?.dateFin ?? undefined} value={date} onChange={(e) => setDate(e.target.value)} />
+        <ChampListe label="Période du bulletin" value={colonne} onChange={(e) => setChoixColonne(e.target.value as Colonne)}>
+          {colonnesDe(niveau).map((c) => <option key={c} value={c}>{libelleCle(c, niveau)}</option>)}
+        </ChampListe>
         {erreur && <p role="alert" className="rounded-[10px] bg-bad-soft px-3 py-2 text-sm font-semibold text-bad">{erreur}</p>}
         <Button type="submit" disabled={mutation.isPending || !periode?.dateDebut || !periode.dateFin}>{mutation.isPending ? "Création…" : "Créer l'évaluation"}</Button>
       </form>
@@ -125,14 +136,14 @@ function CalendrierTrimestres({ periodes }: { periodes: PeriodeListe[] }) {
     <Carte>
       <TitreSection className="mt-0">Calendrier scolaire · {periodes[0]?.anneeScolaire}</TitreSection>
       <p className="text-xs text-muted-foreground">Les dates sont configurables. Les trimestres ne se chevauchent pas.</p>
-      {periodes.map((p) => <div key={p.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-border pt-2">
-        <span className="col-span-3 text-sm font-semibold">Trimestre {p.trimestre}{p.publiee ? " · publié" : ""}</span>
+      <div className="contents lg:grid lg:grid-cols-3 lg:gap-6">{periodes.map((p) => <div key={p.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-border pt-2 lg:grid-cols-2">
+        <span className="col-span-3 text-sm font-semibold lg:col-span-2">Trimestre {p.trimestre}{p.publiee ? " · publié" : ""}</span>
         <Champ label="Début" type="date" disabled={p.publiee} value={dates[p.trimestre]?.debut ?? ""}
           onChange={(e) => setDates((v) => ({ ...v, [p.trimestre]: { debut: e.target.value, fin: v[p.trimestre]?.fin ?? "" } }))} />
         <Champ label="Fin" type="date" disabled={p.publiee} value={dates[p.trimestre]?.fin ?? ""}
           onChange={(e) => setDates((v) => ({ ...v, [p.trimestre]: { debut: v[p.trimestre]?.debut ?? "", fin: e.target.value } }))} />
-        <Button size="sm" variant="outline" disabled={p.publiee || mutation.isPending} onClick={() => mutation.mutate(p.trimestre)}>Enregistrer</Button>
-      </div>)}
+        <Button size="sm" variant="outline" className="lg:col-span-2" disabled={p.publiee || mutation.isPending} onClick={() => mutation.mutate(p.trimestre)}>Enregistrer</Button>
+      </div>)}</div>
       {erreur && <p role="alert" className="text-sm text-bad">{erreur}</p>}
     </Carte>
   );
@@ -164,20 +175,23 @@ function NotesEvaluation({
   const [valeurs, setValeurs] = useState<Record<string, string>>({});
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
-  const [expirationBrouillon, setExpirationBrouillon] = useState<number | null>(null);
+  const espace = useEspaceTemporaire(userId);
+  const brouillons = (espace?.actions ?? []).filter((action) => action.type === "notes" && (!action.role || action.role === role) &&
+    (action.donnees as { evaluationId?: string }).evaluationId === evaluationId);
+  const brouillon = brouillons.at(-1);
+  const idBrouillon = brouillon?.id;
+  const expirationBrouillon = brouillon ? espace?.expireLe ?? null : null;
   useEffect(() => {
     if (!notesQuery.data?.eleves) return;
     const base = Object.fromEntries(notesQuery.data.eleves.map((e) => [e.eleveId, e.valeur === null ? "" : String(e.valeur)]));
-    const espace = lireEspaceTemporaire(userId);
-    const brouillon = [...(espace?.actions ?? [])].reverse().find((action) => action.type === "notes" &&
-      (action.donnees as { evaluationId?: string }).evaluationId === evaluationId);
     if (brouillon) {
       const notes = (brouillon.donnees as { notes: { eleveId: string; valeur: number | null }[] }).notes;
       for (const note of notes) base[note.eleveId] = note.valeur === null ? "" : String(note.valeur);
-      setExpirationBrouillon(espace?.expireLe ?? null);
     }
     setValeurs(base);
-  }, [notesQuery.data, evaluationId, userId]);
+    // Le contenu d'un brouillon ne change jamais : son identifiant suffit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesQuery.data, evaluationId, idBrouillon]);
   const evaluation = notesQuery.data?.evaluation;
   const peutModifier = Boolean(evaluation && !evaluation.periodePubliee && (role === "dir" || (role === "prof" && ["saisie", "a_corriger"].includes(evaluation.statut))));
   const mutationNotes = useMutation({
@@ -188,25 +202,22 @@ function NotesEvaluation({
       };
       if (modeAcces === "gratuit") {
         if (!enLigne) throw new Error("Le mode gratuit ne permet pas les actions hors ligne.");
-        const espace = enregistrerActionTemporaire(userId, "gratuit", "notes", data);
+        const espace = enregistrerActionTemporaire(userId, "gratuit", "notes", data, role);
         if (!espace) throw new Error("Le navigateur ne peut pas conserver le brouillon temporaire.");
-        setExpirationBrouillon(espace.expireLe);
         return { mode: "temporaire" as const };
       }
       if (modeAcces !== "abonne") throw new Error("Vérification de l'abonnement en cours.");
       if (typeof navigator !== "undefined" && !navigator.onLine) {
-        const espace = enregistrerActionTemporaire(userId, "hors_ligne_abonne", "notes", data);
+        const espace = enregistrerActionTemporaire(userId, "hors_ligne_abonne", "notes", data, role);
         if (!espace) throw new Error("Le navigateur ne peut pas conserver l'action hors ligne.");
-        setExpirationBrouillon(espace.expireLe);
         return { mode: "hors_ligne" as const };
       }
       try {
         return { mode: "serveur" as const, resultat: await enregistrer({ data }) };
       } catch (error) {
         if (modeAcces !== "abonne") throw error;
-        const espace = enregistrerActionTemporaire(userId, "hors_ligne_abonne", "notes", data);
+        const espace = enregistrerActionTemporaire(userId, "hors_ligne_abonne", "notes", data, role);
         if (!espace) throw error;
-        setExpirationBrouillon(espace.expireLe);
         return { mode: "hors_ligne" as const };
       }
     },
@@ -223,6 +234,7 @@ function NotesEvaluation({
       }
       const r = action.resultat;
       if (!r.ok) return setErreur(r.erreur);
+      for (const ancien of brouillons) supprimerActionTemporaire(userId, ancien.id);
       toast.success(r.nombre ? `${r.nombre} note(s) enregistrée(s).` : "Aucune modification.");
       setErreur(null);
       await queryClient.invalidateQueries({ queryKey: ["resultats", "notes", evaluationId] });
@@ -231,31 +243,6 @@ function NotesEvaluation({
     },
     onError: () => setErreur("Les notes n'ont pas été enregistrées."),
   });
-  useEffect(() => {
-    if (modeAcces !== "abonne" || typeof window === "undefined") return;
-    let envoiActif = false;
-    const synchroniser = async () => {
-      if (!navigator.onLine || envoiActif) return;
-      envoiActif = true;
-      try {
-        const espaceHorsLigne = lireEspaceTemporaire(userId);
-        if (espaceHorsLigne?.mode !== "hors_ligne_abonne") return;
-        const actions = actionsHorsLigneSynchronisables(espaceHorsLigne, "notes");
-        for (const action of actions) {
-          const resultat = await enregistrer({ data: action.donnees as { evaluationId: string; notes: { eleveId: string; valeur: number | null }[] } });
-          if (!resultat.ok) break;
-          supprimerActionTemporaire(userId, action.id);
-          await queryClient.invalidateQueries({ queryKey: ["resultats", "notes"] });
-          setExpirationBrouillon(lireEspaceTemporaire(userId)?.expireLe ?? null);
-        }
-      } catch { /* La file reste locale jusqu'à la prochaine tentative ou son expiration. */ }
-      finally { envoiActif = false; }
-    };
-    window.addEventListener("online", synchroniser);
-    void synchroniser();
-    const minuterie = window.setInterval(() => setExpirationBrouillon(lireEspaceTemporaire(userId)?.expireLe ?? null), 30_000);
-    return () => { window.removeEventListener("online", synchroniser); window.clearInterval(minuterie); };
-  }, [modeAcces, userId, enregistrer, queryClient]);
   const mutationSoumettre = useMutation({
     mutationFn: () => soumettre({ data: { evaluationId } }),
     onSuccess: async (r) => {
@@ -362,6 +349,7 @@ export function ResultatsPanel({ compte }: { compte: Contexte }) {
   const [periodeId, setPeriodeId] = useState("");
   const [evaluationId, setEvaluationId] = useState("");
   const [creerOuvert, setCreerOuvert] = useState(false);
+  const [vue, setVue] = useState<"notes" | "points">("notes");
   const classes = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses() });
   const periodes = useQuery({ queryKey: ["resultats", "periodes"], queryFn: () => listerPeriodes() });
   useEffect(() => { if (!classeId && classes.data?.length) setClasseId(classes.data[0]?.id ?? ""); }, [classeId, classes.data]);
@@ -400,13 +388,33 @@ export function ResultatsPanel({ compte }: { compte: Contexte }) {
   const toutesValidees = Boolean(evaluations.data?.length && evaluations.data.every((e) => e.statut === "validee"));
   const peutCreer = compte.role === "dir" || compte.role === "prof";
   const publierPossible = compte.role === "dir" && Boolean(periode && !periode.publiee && toutesValidees);
+  const voitPoints = modeAcces.data?.mode === "abonne" && (compte.role === "dir" || compte.role === "direction");
   const evaluationsQueryKey = useMemo(() => ["resultats", "evaluations", classeId, periodeId], [classeId, periodeId]);
 
+  const onglets = voitPoints && (
+    <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-muted p-1 md:max-w-md">
+      {([["notes", "Notes"], ["points", "Points et bulletins"]] as const).map(([v, libelle]) => (
+        <button key={v} type="button" aria-pressed={vue === v} onClick={() => setVue(v)}
+          className={`min-h-10 rounded-[9px] px-2 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden ${vue === v ? "bg-card text-foreground shadow-card" : "text-muted-foreground"}`}>{libelle}</button>
+      ))}
+    </div>
+  );
+  if (voitPoints && vue === "points") return (
+    <>
+      <div><h1 className="text-xl">Points et bulletins</h1><p className="text-xs text-muted-foreground">Seules les évaluations validées sont comptées.</p></div>
+      {onglets}
+      <div className="md:max-w-xs"><ChampListe label="Classe" value={classeId} onChange={(e) => { setClasseId(e.target.value); setEvaluationId(""); }}>
+        <option value="">Choisir</option>{(classes.data ?? []).filter((c) => !c.archivee).map((c) => <option key={c.id} value={c.id}>{c.niveau} {c.section}</option>)}
+      </ChampListe></div>
+      <PointsClasse key={classeId} classeId={classeId} prefet={compte.role === "dir"} />
+    </>
+  );
   return (
     <>
       <div className="flex items-start justify-between gap-2"><div><h1 className="text-xl">Notes et évaluations</h1><p className="text-xs text-muted-foreground">{classe?.anneeScolaire ?? ""} · Validation par le Préfet avant publication</p></div>
         {peutCreer && <Button size="sm" disabled={!classeId || !periode?.dateDebut || !periode.dateFin || periode.publiee} onClick={() => setCreerOuvert(true)}><Plus /> Nouvelle</Button>}
       </div>
+      {onglets}
       {modeAcces.data?.mode === "gratuit" && <p className="rounded-[10px] bg-muted px-3 py-2 text-sm text-muted-foreground">Les moyennes, rangs et bilans sont masqués en mode gratuit. La saisie des notes reste disponible.</p>}
       {compte.role === "dir" && periodes.data && <CalendrierTrimestres periodes={periodes.data} />}
       <div className="grid grid-cols-2 gap-2">
@@ -422,12 +430,14 @@ export function ResultatsPanel({ compte }: { compte: Contexte }) {
       {compte.role === "dir" && periode?.publiee && <p className="rounded-[10px] bg-ok-soft p-2 text-sm text-ok">Les résultats de ce trimestre sont publiés.</p>}
       {evaluations.isPending && <p className="py-5 text-center text-sm text-muted-foreground">Chargement des évaluations…</p>}
       {evaluations.isError && <EtatVide icone={<ClipboardList />} titre="Données indisponibles"><p>La migration des notes doit être appliquée à Supabase avant d'utiliser ce module.</p></EtatVide>}
-      {evaluations.data && evaluations.data.length > 0 && <>
+      <div className="contents tab:grid tab:grid-cols-2 tab:items-start tab:gap-4">
+      <div className="contents tab:flex tab:min-w-0 tab:flex-col tab:gap-3 tab:empty:hidden">{evaluations.data && evaluations.data.length > 0 && <>
         <ChampListe label="Évaluation" value={evaluationId} onChange={(e) => setEvaluationId(e.target.value)}>
           {evaluations.data.map((e) => <option key={e.id} value={e.id}>{e.matiere} · {e.titre} · {e.statut === "validee" ? "Validée" : e.statut === "a_valider" ? "À valider" : e.statut === "a_corriger" ? "À corriger" : "Saisie"}</option>)}
         </ChampListe>
         {evaluationId && <NotesEvaluation key={evaluationId} evaluationId={evaluationId} role={compte.role ?? ""} userId={compte.userId} modeAcces={modeAcces.data?.mode} onActualise={async () => { await queryClient.invalidateQueries({ queryKey: evaluationsQueryKey }); }} />}
-      </>}
+      </>}</div>
+      <div className="contents tab:flex tab:min-w-0 tab:flex-col tab:gap-3 tab:empty:hidden">
       {modeAcces.data?.mode === "abonne" && bulletin.data && <AfficherBulletin
         titre={`Bulletin du trimestre ${bulletin.data.trimestre}`}
         complet={bulletin.data.completClasse}
@@ -442,10 +452,11 @@ export function ResultatsPanel({ compte }: { compte: Contexte }) {
         rangsDisponibles={annuel.data.rangsDisponibles}
         lignes={annuel.data.lignes}
         messageVide="Aucun résultat annuel à afficher."
-      />}
+      />}</div>
+      </div>
       {evaluations.data?.length === 0 && <EtatVide icone={<ClipboardList />} titre="Aucune évaluation"><p>{periode?.dateDebut ? "Créez une évaluation pour cette classe et ce trimestre." : "Configurez les dates du trimestre avant la première évaluation."}</p></EtatVide>}
       {compte.role === "dir" && evaluations.data?.length ? <p className="text-xs text-muted-foreground">Publication possible après validation de toutes les évaluations du trimestre.</p> : null}
-      <FormulaireEvaluation ouvert={creerOuvert} onFermer={() => setCreerOuvert(false)} classeId={classeId} periode={periode} onCree={(id) => setEvaluationId(id)} />
+      <FormulaireEvaluation ouvert={creerOuvert} onFermer={() => setCreerOuvert(false)} classeId={classeId} niveau={classe?.niveau ?? ""} periode={periode} onCree={(id) => setEvaluationId(id)} />
     </>
   );
 }

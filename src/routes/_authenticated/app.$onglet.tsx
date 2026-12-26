@@ -1,9 +1,14 @@
+import type { FetchQueryOptions, QueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 
+import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { ComptesPanel } from "@/components/comptes/comptes-panel";
 import { EcolesPanel } from "@/components/comptes/ecoles-panel";
+import { MinistereComptesPanel } from "@/components/comptes/ministere-comptes-panel";
+import { InscriptionsPanel } from "@/components/inscriptions/inscriptions-panel";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { ICONES } from "@/components/ks/icones";
+import { StatistiquesPanel } from "@/components/ministere/statistiques-panel";
 import { ScolaritePanel } from "@/components/scolarite/scolarite-panel";
 import { ResultatsPanel } from "@/components/resultats/resultats-panel";
 import { PresencesPanel } from "@/components/vie-scolaire/presences-panel";
@@ -16,8 +21,14 @@ import { AbonnementPanel } from "@/components/saas/abonnement-panel";
 import { DashboardPanel } from "@/components/dashboard/dashboard-panel";
 import { ParentAccueilPanel } from "@/components/dashboard/parent-accueil-panel";
 import { Button } from "@/components/ui/button";
-import { comptesQueryOptions, ecolesQueryOptions } from "@/lib/comptes-queries";
+import { comptesMinistereQueryOptions, comptesQueryOptions, ecolesQueryOptions } from "@/lib/comptes-queries";
 import { ongletAutorise, ongletsDe, premierOnglet } from "@/lib/roles";
+
+/** Hors ligne, un écran jamais ouvert affiche une erreur claire au lieu d'attendre sans fin. */
+function charger<T, K extends readonly unknown[]>(queryClient: QueryClient, options: FetchQueryOptions<T, Error, T, K>) {
+  if (!navigator.onLine && queryClient.getQueryData(options.queryKey) === undefined) throw new Error("Hors ligne");
+  return queryClient.ensureQueryData(options);
+}
 
 export const Route = createFileRoute("/_authenticated/app/$onglet")({
   // Un onglet qui n'appartient pas au rôle connecté n'est jamais affiché.
@@ -31,10 +42,13 @@ export const Route = createFileRoute("/_authenticated/app/$onglet")({
     const { compte, queryClient } = context;
     if (compte.statut !== "actif" || compte.doitChangerMdp) return;
     if (compte.role === "dir" && params.onglet === "plus") {
-      await queryClient.ensureQueryData(comptesQueryOptions);
+      await charger(queryClient, comptesQueryOptions);
     }
     if (compte.role === "plateforme" && params.onglet === "ecoles") {
-      await queryClient.ensureQueryData(ecolesQueryOptions);
+      await charger(queryClient, ecolesQueryOptions);
+    }
+    if (compte.role === "plateforme" && params.onglet === "comptes-ministere") {
+      await charger(queryClient, comptesMinistereQueryOptions);
     }
   },
   head: () => ({ meta: [{ title: "KIN SCHOOL" }, { name: "robots", content: "noindex" }] }),
@@ -47,7 +61,7 @@ function ErreurOnglet({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-bad-soft p-4">
-      <p className="text-sm font-semibold text-bad">Cet écran ne s'est pas chargé.</p>
+      <p className="text-sm font-semibold text-bad">Cet écran ne s'est pas chargé. Vérifiez votre connexion Internet.</p>
       <Button
         variant="outline"
         onClick={() => {
@@ -69,6 +83,10 @@ function PageOnglet() {
 
   if (role === "dir" && id === "plus") return <ComptesPanel compte={compte} />;
   if (role === "plateforme" && id === "ecoles") return <EcolesPanel />;
+  if (role === "plateforme" && id === "comptes-ministere") return <MinistereComptesPanel />;
+  if (role === "ministere" && id === "statistiques") return <StatistiquesPanel />;
+  // La clé vide l'écran quand le rôle change : une conversation n'est jamais reprise par un autre rôle.
+  if (id === "assistant") return <AssistantPanel key={role} compte={compte} role={role} />;
   if (id === "accueil" && (role === "dir" || role === "direction")) return <DashboardPanel compte={compte} />;
   if (id === "accueil" && role === "parent") return <ParentAccueilPanel compte={compte} />;
   if (["evaluations", "resultats", "notes"].includes(id)) return <ResultatsPanel compte={compte} />;
@@ -76,8 +94,9 @@ function PageOnglet() {
   if (["discipline", "rapports", "sanctions", "vie-scolaire"].includes(id)) return <DisciplinePanel compte={compte} onglet={id} />;
   if (["justificatifs", "justifier"].includes(id)) return <JustificatifsPanel compte={compte} />;
   if (["finances", "encaisser", "soldes", "historique", "frais"].includes(id)) return <FinancesPanel compte={compte} onglet={id} />;
+  if (id === "inscriptions") return <InscriptionsPanel compte={compte} />;
   if (id === "convocations") return <ConvocationsPanel compte={compte} />;
-  if (id === "abonnement" && (role === "dir" || role === "parent")) return <AbonnementPanel />;
+  if (id === "abonnement" && role === "dir") return <AbonnementPanel />;
   if (["horaire", "horaires"].includes(id)) return <HorairesPanel compte={compte} />;
   if ((id === "eleves" || id === "classes") && compte.etablissement) {
     return <ScolaritePanel compte={compte} onglet={id} />;

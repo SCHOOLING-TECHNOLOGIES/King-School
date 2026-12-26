@@ -46,7 +46,7 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
   if (mode.data?.mode !== "abonne") return <div className="flex flex-col gap-3">
     <div><h1 className="text-xl">Accueil</h1><p className="text-xs text-muted-foreground">Vue d’ensemble de {compte.etablissement?.nom ?? "votre école"}.</p></div>
     <Carte className="flex flex-col gap-2"><b className="text-sm">Mode gratuit</b><p className="text-sm text-muted-foreground">Les statistiques d’ensemble et les indicateurs en temps réel sont masqués dans ce mode.</p></Carte>
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-2 gap-2 tab:grid-cols-4 tab:gap-3">
       <Link to="/app/$onglet" params={{ onglet: "eleves" }}><Carte className="h-full text-sm font-semibold">Élèves</Carte></Link>
       <Link to="/app/$onglet" params={{ onglet: "classes" }}><Carte className="h-full text-sm font-semibold">Classes</Carte></Link>
       <Link to="/app/$onglet" params={{ onglet: "presences" }}><Carte className="h-full text-sm font-semibold">Présences</Carte></Link>
@@ -58,9 +58,9 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
   if (enChargement) return <p className="text-sm text-muted-foreground">Préparation du tableau de bord…</p>;
   if (eleves.isError || classes.isError) return <EtatVide icone={<BookOpenCheck />} titre="Tableau de bord indisponible"><p>Les indicateurs de l'école n'ont pas pu être chargés.</p></EtatVide>;
 
-  return <div className="flex flex-col gap-3">
-    <div><h1 className="text-xl">Accueil</h1><p className="text-xs text-muted-foreground">Vue d'ensemble de {compte.etablissement?.nom ?? "votre école"}.</p></div>
-    <div className="grid grid-cols-2 gap-2">
+  return <div className="flex flex-col gap-3 md:gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+    <div className="xl:col-span-full"><h1 className="text-xl">Accueil</h1><p className="text-xs text-muted-foreground">Vue d'ensemble de {compte.etablissement?.nom ?? "votre école"}.</p></div>
+    <div className="grid grid-cols-2 gap-2 md:gap-3 tab:grid-cols-3">
       <Indicateur titre="Élèves actifs" valeur={elevesActifs.length} icone={BookOpenCheck} onglet="eleves" detail="Ouvrir les fiches élèves" />
       <Indicateur titre="Classes actives" valeur={classesActives.length} icone={ClipboardList} onglet="classes" detail="Voir les classes" />
       <Indicateur titre="Incidents à valider" valeur={incidents.isError ? "—" : incidentsEnAttente.length} icone={AlertTriangle} onglet="rapports" detail="Signalements en attente" />
@@ -70,7 +70,7 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
     </div>
     <Carte>
       <TitreSection className="mt-0">À suivre</TitreSection>
-      {incidentsEnAttente.length || justificatifsEnAttente.length || convocationsNouvelles.length ? <div className="flex flex-col gap-2">
+      {incidentsEnAttente.length || justificatifsEnAttente.length || convocationsNouvelles.length ? <div className="flex flex-col gap-2 md:grid md:grid-cols-2 xl:flex">
         {incidentsEnAttente.slice(0, 3).map((i: any) => <Link key={i.id} to="/app/$onglet" params={{ onglet: "rapports" }} className="rounded-lg border border-border p-2 text-sm hover:bg-muted"><b>Incident à valider</b><p className="text-xs text-muted-foreground">{noms.get(i.student_id) ?? "Élève"} · {i.type}</p></Link>)}
         {justificatifsEnAttente.slice(0, 3).map((j: any) => <Link key={j.id} to="/app/$onglet" params={{ onglet: "justificatifs" }} className="rounded-lg border border-border p-2 text-sm hover:bg-muted"><b>Justificatif à examiner</b><p className="text-xs text-muted-foreground">{noms.get(j.student_id) ?? "Élève"} · {j.date_absence}</p></Link>)}
         {convocationsNouvelles.slice(0, 2).map((c: any) => <Link key={c.id} to="/app/$onglet" params={{ onglet: "convocations" }} className="rounded-lg border border-border p-2 text-sm hover:bg-muted"><b>Convocation nouvelle</b><p className="text-xs text-muted-foreground">{noms.get(c.student_id) ?? "Élève"} · {c.date_convocation}</p></Link>)}

@@ -126,6 +126,7 @@ export function DisciplinePanel({ compte, onglet }: { compte: Contexte; onglet: 
   return (
     <>
       <div><h1 className="text-xl">{titre}</h1><p className="text-xs text-muted-foreground">Les signalements restent en attente jusqu'à validation.</p></div>
+      <div className={onglet === "sanctions" ? "contents" : "contents tab:grid tab:grid-cols-[18rem_minmax(0,1fr)] tab:[&>*:only-child]:col-span-full tab:items-start tab:gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]"}>
       {onglet !== "sanctions" && <FormulaireIncident compte={compte} onCree={recharger} />}
       {onglet === "sanctions" ? sanctions.length ? <Carte flush>{sanctions.map((s: any) => <div key={s.id} className="border-b border-border px-3 py-2.5 last:border-0"><b className="text-sm">{noms.get(s.student_id) ?? "Élève"}</b><p className="text-xs text-muted-foreground">{SANCTIONS[s.type] ?? s.type} · {new Intl.DateTimeFormat("fr-FR").format(new Date(`${s.date_sanction}T00:00:00`))}</p>{s.motif && <p className="mt-1 text-sm">{s.motif}</p>}</div>)}</Carte> : <EtatVide icone={<ShieldCheck />} titre="Aucune sanction"><p>Les sanctions liées à des incidents validés apparaîtront ici.</p></EtatVide> : incidents.length ? (
         <Carte flush>{incidents.map((i: any) => <div key={i.id} className="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-0">
@@ -133,13 +134,14 @@ export function DisciplinePanel({ compte, onglet }: { compte: Contexte; onglet: 
             <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] ${i.statut === "valide" ? "bg-ok-soft text-ok" : i.statut === "rejete" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}>{i.statut === "valide" ? "Validé" : i.statut === "rejete" ? "Rejeté" : "À valider"}</span>
           </div>
           <p className="text-sm">{i.motif}</p>
-          {(["dir", "disc"].includes(compte.role ?? "") && i.statut === "a_valider") && <div className="grid grid-cols-2 gap-2">
+          {(["dir", "disc"].includes(compte.role ?? "") && i.statut === "a_valider") && <div className="grid grid-cols-2 gap-2 md:max-w-sm">
             <Button variant="outline" size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate({ incidentId: i.id, decision: "rejete" })}>Rejeter</Button>
             <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate({ incidentId: i.id, decision: "valide" })}><CheckCheck /> Valider</Button>
           </div>}
           {(["dir", "disc"].includes(compte.role ?? "") && i.statut === "valide") && <SanctionForm incidentId={i.id} eleveNom={noms.get(i.student_id) ?? "Élève"} onCree={recharger} />}
         </div>)}</Carte>
       ) : <EtatVide icone={<AlertTriangle />} titre="Aucun signalement"><p>Les incidents signalés apparaîtront ici.</p></EtatVide>}
+      </div>
     </>
   );
 }

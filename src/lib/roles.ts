@@ -2,11 +2,13 @@ export const ROLES = [
   "plateforme",
   "dir",
   "direction",
+  "admin",
   "disc",
   "prof",
   "caisse",
   "surv",
   "parent",
+  "ministere",
 ] as const;
 
 export type Role = (typeof ROLES)[number];
@@ -15,11 +17,13 @@ export const LIBELLE_ROLE: Record<Role, string> = {
   plateforme: "Plateforme",
   dir: "Préfet",
   direction: "Direction",
+  admin: "Directeur administratif",
   disc: "Directeur de discipline",
   prof: "Professeur",
   caisse: "Caisse",
   surv: "Surveillant",
   parent: "Parent",
+  ministere: "Ministère",
 };
 
 export type Icone =
@@ -34,7 +38,10 @@ export type Icone =
   | "bouclier"
   | "crayon"
   | "alerte"
-  | "ecole";
+  | "ecole"
+  | "statistiques"
+  | "assistant"
+  | "inscription";
 
 export interface Onglet {
   id: string;
@@ -60,12 +67,19 @@ const R = {
   convocations: "Convocations des parents et leur suivi.",
 };
 
+const INSCRIPTIONS = o("inscriptions", "Inscriptions", "inscription", 2, "Demandes d'inscription reçues en ligne.");
+const ASSISTANT = o("assistant", "Kin Assistant", "assistant", 5, "Réponses sur les données de votre rôle.");
+
 /** Onglets du bas par rôle. Un rôle ne voit et n'ouvre que les onglets listés ici. */
 export const ONGLETS: Record<Role, readonly Onglet[]> = {
-  plateforme: [o("ecoles", "Écoles", "ecole", 1, "Écoles inscrites et leur Préfet.")],
+  plateforme: [
+    o("ecoles", "Écoles", "ecole", 1, "Écoles inscrites et leur Préfet."),
+    o("comptes-ministere", "Ministère", "bouclier", 5, "Comptes de l'espace Ministère."),
+  ],
   dir: [
     o("accueil", "Accueil", "accueil", 6, "Vue d'ensemble : statistiques, alertes et élèves à surveiller."),
     o("eleves", "Élèves", "eleves", 2, R.eleves),
+    INSCRIPTIONS,
     o("classes", "Classes", "classes", 2, "Classes, matières, coefficients et professeurs."),
     o("horaires", "Horaires", "horloge", 6, R.horaires),
     o("presences", "Présences", "presence", 4, R.presences),
@@ -76,12 +90,14 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("justificatifs", "Justificatifs", "document", 4, "Justificatifs d'absence à consulter."),
     o("finances", "Finances", "finances", 5, "Paiements, soldes et reçus."),
     o("convocations", "Convocations", "cloche", 6, R.convocations),
+    ASSISTANT,
     o("abonnement", "Abonnement", "finances", 4, "Offres, quotas et historique SaaS."),
     o("plus", "Plus", "bouclier", 1, "Comptes de l'école et réglages."),
   ],
   direction: [
     o("accueil", "Accueil", "accueil", 6, "Vue d'ensemble en consultation."),
     o("eleves", "Élèves", "eleves", 2, R.eleves),
+    INSCRIPTIONS,
     o("classes", "Classes", "classes", 2, "Classes, matières, coefficients et professeurs."),
     o("resultats", "Résultats", "document", 3, "Moyennes, rangs et bulletins par classe."),
     o("discipline", "Discipline", "alerte", 4, "Incidents et sanctions de l'école."),
@@ -92,6 +108,13 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("horaires", "Horaires", "horloge", 6, R.horaires),
     o("presences", "Présences", "presence", 4, R.presences),
     o("convocations", "Convocations", "cloche", 6, R.convocations),
+    ASSISTANT,
+  ],
+  admin: [
+    o("eleves", "Élèves", "eleves", 2, R.eleves),
+    INSCRIPTIONS,
+    o("classes", "Classes", "classes", 2, "Classes de l'école en consultation."),
+    ASSISTANT,
   ],
   disc: [
     o("discipline", "Discipline", "accueil", 4, "Tableau de bord de la discipline."),
@@ -101,6 +124,7 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("presences", "Présences", "presence", 4, R.presences),
     o("convocations", "Convocations", "cloche", 6, R.convocations),
     o("sanctions", "Sanctions", "alerte", 4, "Observations, avertissements, retenues et exclusions."),
+    ASSISTANT,
   ],
   prof: [
     o("horaire", "Mon horaire", "horloge", 6, "Vos cours de la semaine."),
@@ -108,22 +132,26 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("evaluations", "Évaluations", "crayon", 3, "Évaluations et saisie des notes de vos matières."),
     o("eleves", "Élèves", "eleves", 2, "Élèves de vos classes."),
     o("vie-scolaire", "Vie scolaire", "alerte", 4, "Signalement d'incidents dans vos classes."),
+    ASSISTANT,
   ],
   caisse: [
     o("encaisser", "Encaisser", "finances", 5, "Saisie d'un paiement en USD ou CDF et reçu."),
     o("soldes", "Soldes", "classes", 5, "Soldes restants par classe et par élève."),
     o("historique", "Historique", "horloge", 5, "Paiements enregistrés."),
+    ASSISTANT,
   ],
   surv: [
     o("eleves", "Élèves", "eleves", 2, R.eleves),
     o("horaires", "Horaires", "horloge", 6, R.horaires),
     o("discipline", "Discipline", "alerte", 4, "Incidents et sanctions."),
     o("justificatifs", "Justificatifs", "document", 4, "Justificatifs d'absence à valider."),
+    ASSISTANT,
   ],
   parent: [
     o("accueil", "Accueil", "accueil", 6, "Résumé de la scolarité de vos enfants."),
     o("justifier", "Signaler une absence", "document", 4, "Transmettre un signalement d'absence à l'école."),
   ],
+  ministere: [o("statistiques", "Statistiques", "statistiques", 5, "Chiffres d'ensemble anonymes.")],
 };
 
 export function estRole(valeur: unknown): valeur is Role {

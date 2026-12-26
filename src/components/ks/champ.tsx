@@ -36,10 +36,11 @@ export function Champ({
 
 export function ChampListe({
   label,
+  erreur,
   className,
   children,
   ...props
-}: ComponentProps<"select"> & { label: string }) {
+}: ComponentProps<"select"> & { label: string; erreur?: string | null }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
@@ -48,14 +49,18 @@ export function ChampListe({
       </label>
       <select
         id={id}
+        aria-invalid={erreur ? true : undefined}
+        aria-describedby={erreur ? `${id}-aide` : undefined}
         className={cn(
-          "h-11 w-full rounded-[10px] border border-input bg-muted px-3 text-[15px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+          "h-11 w-full rounded-[10px] border border-input bg-muted px-3 text-[15px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:opacity-60",
+          erreur && "border-bad",
           className,
         )}
         {...props}
       >
         {children}
       </select>
+      {erreur && <p id={`${id}-aide`} className="text-xs text-bad">{erreur}</p>}
     </div>
   );
 }

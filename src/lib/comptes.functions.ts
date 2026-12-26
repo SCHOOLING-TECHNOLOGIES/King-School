@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+import { accesValide } from "./acces-compte";
 import {
   ErreurMetier,
   chargerActeur,
@@ -11,14 +13,19 @@ import {
   definirActif,
   definirMotDePasse,
   ecrireJournal,
+  erreurCompte,
   executer,
   exigerGestion,
   motDePasseValide,
+  rolesAttribues,
   supabaseAdmin,
 } from "./comptes.server";
-import { ROLES_GERES_PAR_PREFET } from "./permissions";
-import { LIBELLE_ROLE, estRole, type Role } from "./roles";
-import { normaliserTelephone } from "./telephone";
+import { ROLES_GERES_PAR_PREFET, rolesCompatibles } from "./permissions";
+import { LIBELLE_ROLE, ROLES, estRole, type Role } from "./roles";
+import { masquerTelephone, normaliserTelephone } from "./telephone";
+
+const db = supabaseAdmin as unknown as SupabaseClient<any>;
+const libelles = (roles: readonly Role[]) => roles.map((r) => LIBELLE_ROLE[r]).join(", ");
 
 const nomSchema = z.string().trim().min(2, "Nom trop court").max(120);
 const motDePasseSchema = z.string().min(8, "8 caractères au minimum").max(72);
@@ -34,13 +41,20 @@ const telephoneSchema = z
     return telephone;
   });
 const idSchema = z.string().uuid();
+const rolesSchema = z
+  .array(z.enum(ROLES_GERES_PAR_PREFET as [Role, ...Role[]]))
+  .min(1, "Choisissez au moins un rôle")
+  .refine(rolesCompatibles, "Ces rôles ne peuvent pas être réunis sur un même compte");
 
 export interface Contexte {
   userId: string;
   statut: "actif" | "desactive" | "non_configure";
   nom: string;
   telephone: string;
+  /** Rôle actif : le seul utilisé pour les écrans et les contrôles d'accès. */
   role: Role | null;
+  /** Rôles entre lesquels le compte peut choisir. */
+  roles: Role[];
   doitChangerMdp: boolean;
   etablissement: { id: string; nom: string; ville: string; anneeScolaire: string } | null;
 }
@@ -65,11 +79,11 @@ export const obtenirContexte = createServerFn({ method: "GET" })
       doitChangerMdp: p?.doit_changer_mdp ?? false,
     };
     if (!p || !r || !estRole(r.role)) {
-      return { ...base, statut: "non_configure", role: null, etablissement: null };
+      return { ...base, statut: "non_configure", role: null, roles: [], etablissement: null };
     }
-    const { data: valide } = await supabase.rpc("has_role", { _user_id: userId, _role: r.role });
-    if (valide !== true) {
-      return { ...base, statut: "desactive", role: r.role, etablissement: null };
+    const valide = await accesValide(supabase, { role: r.role, actif: p.actif, etablissementId: r.etablissement_id });
+    if (!valide) {
+      return { ...base, statut: "desactive", role: r.role, roles: [r.role], etablissement: null };
     }
     let etablissement: Contexte["etablissement"] = null;
     if (r.etablissement_id) {
@@ -82,14 +96,30 @@ export const obtenirContexte = createServerFn({ method: "GET" })
         etablissement = { id: e.id, nom: e.nom, ville: e.ville, anneeScolaire: e.annee_scolaire };
       }
     }
-    return { ...base, statut: "actif", role: r.role, etablissement };
+    const roles = (await rolesAttribues([userId])).get(userId) ?? [r.role];
+    return { ...base, statut: "actif", role: r.role, roles, etablissement };
   });
+
+/** Change le rôle actif du compte connecté, parmi ceux que le Préfet lui a attribués. */
+export const choisirRoleActif = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ role: z.enum(ROLES) }).parse(d))
+  .handler(({ context, data }) =>
+    executer(async () => {
+      await chargerActeur(context.supabase, context.userId);
+      const { error } = await db.rpc("choisir_role_actif", { _user_id: context.userId, _role: data.role });
+      if (error) erreurCompte(error);
+      return {};
+    }),
+  );
 
 export interface CompteListe {
   id: string;
   nom: string;
+  /** Numéro masqué ; le numéro complet se demande avec voirTelephoneCompte. */
   telephone: string;
   role: Role;
+  roles: Role[];
   actif: boolean;
   doitChangerMdp: boolean;
   estMoi: boolean;
@@ -109,12 +139,14 @@ export const listerComptes = createServerFn({ method: "GET" })
     if (error) throw error;
     const ids = roles.map((x) => x.user_id);
     if (ids.length === 0) return [];
-    const { data: profils, error: erreurProfils } = await supabase
+    // La base ne laisse chacun lire que sa propre fiche : rôle et école sont vérifiés ci-dessus.
+    const { data: profils, error: erreurProfils } = await supabaseAdmin
       .from("profiles")
       .select("id, nom, telephone, actif, doit_changer_mdp")
       .in("id", ids);
     if (erreurProfils) throw erreurProfils;
     const roleDe = new Map(roles.map((x) => [x.user_id, x.role]));
+    const attribues = await rolesAttribues(ids);
     return profils
       .flatMap((p): CompteListe[] => {
         const role = roleDe.get(p.id);
@@ -123,8 +155,9 @@ export const listerComptes = createServerFn({ method: "GET" })
           {
             id: p.id,
             nom: p.nom,
-            telephone: p.telephone,
+            telephone: masquerTelephone(p.telephone),
             role,
+            roles: attribues.get(p.id) ?? [role],
             actif: p.actif,
             doitChangerMdp: p.doit_changer_mdp,
             estMoi: p.id === userId,
@@ -134,6 +167,9 @@ export const listerComptes = createServerFn({ method: "GET" })
       .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   });
 
+/** Tableau d'énumération PostgreSQL, tel que l'API l'attend. */
+const listeSql = (roles: readonly Role[]) => `{${roles.join(",")}}`;
+
 /** Le Préfet crée un compte dans sa propre école. */
 export const creerCompte = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -142,7 +178,7 @@ export const creerCompte = createServerFn({ method: "POST" })
       .object({
         nom: nomSchema,
         telephone: telephoneSchema,
-        role: z.enum(ROLES_GERES_PAR_PREFET as [Role, ...Role[]]),
+        roles: rolesSchema,
         motDePasse: motDePasseSchema,
       })
       .parse(d),
@@ -150,17 +186,59 @@ export const creerCompte = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
-      const cible = { role: data.role, etablissementId: acteur.etablissementId };
-      exigerGestion(acteur, cible);
-      const id = await creerCompteInterne({ ...data, etablissementId: acteur.etablissementId });
+      const role = data.roles[0]!;
+      exigerGestion(acteur, { role, roles: data.roles, etablissementId: acteur.etablissementId });
+      const id = await creerCompteInterne({ ...data, role, etablissementId: acteur.etablissementId });
+      if (data.roles.length > 1) {
+        const { error } = await db.rpc("definir_roles_compte", { _acteur_id: acteur.userId, _cible_id: id, _roles: listeSql(data.roles) });
+        if (error) {
+          await supabaseAdmin.auth.admin.deleteUser(id);
+          erreurCompte(error);
+        }
+      }
       await ecrireJournal({
         etablissementId: acteur.etablissementId,
         acteur,
         action: "Compte créé",
-        cible: `${data.nom} · ${LIBELLE_ROLE[data.role]}`,
-        apres: { nom: data.nom, telephone: data.telephone, role: data.role },
+        cible: `${data.nom} · ${libelles(data.roles)}`,
+        apres: { nom: data.nom, telephone: masquerTelephone(data.telephone), roles: data.roles },
       });
       return { id };
+    }),
+  );
+
+/** Le Préfet définit les rôles métier d'un compte de son école. */
+export const definirRolesCompte = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: idSchema, roles: rolesSchema }).parse(d))
+  .handler(({ context, data }) =>
+    executer(async () => {
+      const acteur = await chargerActeur(context.supabase, context.userId);
+      exigerGestion(acteur, await chargerCible(data.userId));
+      const { error } = await db.rpc("definir_roles_compte", {
+        _acteur_id: acteur.userId, _cible_id: data.userId, _roles: listeSql(data.roles),
+      });
+      if (error) erreurCompte(error);
+      return {};
+    }),
+  );
+
+/** Numéro complet d'un compte géré. Chaque consultation est inscrite au journal. */
+export const voirTelephoneCompte = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: idSchema }).parse(d))
+  .handler(({ context, data }) =>
+    executer(async () => {
+      const acteur = await chargerActeur(context.supabase, context.userId);
+      const cible = await chargerCible(data.userId);
+      exigerGestion(acteur, cible);
+      await ecrireJournal({
+        etablissementId: cible.etablissementId,
+        acteur,
+        action: "Numéro de téléphone consulté",
+        cible: cible.nom,
+      });
+      return { telephone: cible.telephone };
     }),
   );
 
@@ -178,7 +256,7 @@ export const definirCompteActif = createServerFn({ method: "POST" })
         etablissementId: cible.etablissementId,
         acteur,
         action: data.actif ? "Compte réactivé" : "Compte désactivé",
-        cible: `${cible.nom} · ${LIBELLE_ROLE[cible.role]}`,
+        cible: `${cible.nom} · ${libelles(cible.roles)}`,
         avant: { actif: cible.actif },
         apres: { actif: data.actif },
       });
@@ -200,7 +278,7 @@ export const reinitialiserMotDePasse = createServerFn({ method: "POST" })
         etablissementId: cible.etablissementId,
         acteur,
         action: "Mot de passe réinitialisé",
-        cible: `${cible.nom} · ${LIBELLE_ROLE[cible.role]}`,
+        cible: `${cible.nom} · ${libelles(cible.roles)}`,
       });
       return {};
     }),
@@ -255,7 +333,7 @@ export const listerEcoles = createServerFn({ method: "GET" })
     if (erreurRoles) throw erreurRoles;
     const ids = roles.map((x) => x.user_id);
     const { data: profils, error: erreurProfils } = ids.length
-      ? await supabase
+      ? await supabaseAdmin
           .from("profiles")
           .select("id, nom, telephone, actif, doit_changer_mdp")
           .in("id", ids)
@@ -273,7 +351,7 @@ export const listerEcoles = createServerFn({ method: "GET" })
         .map((p) => ({
           id: p.id,
           nom: p.nom,
-          telephone: p.telephone,
+          telephone: masquerTelephone(p.telephone),
           actif: p.actif,
           doitChangerMdp: p.doit_changer_mdp,
         })),
@@ -328,5 +406,53 @@ export const creerEcole = createServerFn({ method: "POST" })
         apres: { nom: data.nom, ville: data.ville, prefet: data.prefetNom },
       });
       return { id: ecole.id };
+    }),
+  );
+
+export type CompteMinistere = Pick<CompteListe, "id" | "nom" | "telephone" | "actif" | "doitChangerMdp">;
+
+/** Comptes de l'espace Ministère, pour la Plateforme. */
+export const listerComptesMinistere = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<CompteMinistere[]> => {
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role !== "plateforme") return [];
+    const { data: roles, error } = await db.from("user_roles").select("user_id").eq("role", "ministere");
+    if (error) throw error;
+    const ids = (roles ?? []).map((x) => x.user_id as string);
+    if (!ids.length) return [];
+    const { data: profils, error: erreurProfils } = await supabaseAdmin
+      .from("profiles")
+      .select("id, nom, telephone, actif, doit_changer_mdp")
+      .in("id", ids)
+      .order("nom");
+    if (erreurProfils) throw erreurProfils;
+    return profils.map((p) => ({
+      id: p.id,
+      nom: p.nom,
+      telephone: masquerTelephone(p.telephone),
+      actif: p.actif,
+      doitChangerMdp: p.doit_changer_mdp,
+    }));
+  });
+
+export const creerCompteMinistere = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ nom: nomSchema, telephone: telephoneSchema, motDePasse: motDePasseSchema }).parse(d),
+  )
+  .handler(({ context, data }) =>
+    executer(async () => {
+      const acteur = await chargerActeur(context.supabase, context.userId);
+      exigerGestion(acteur, { role: "ministere", etablissementId: null });
+      const id = await creerCompteInterne({ ...data, role: "ministere", etablissementId: null });
+      await ecrireJournal({
+        etablissementId: null,
+        acteur,
+        action: "Compte créé",
+        cible: `${data.nom} · ${LIBELLE_ROLE.ministere}`,
+        apres: { nom: data.nom, telephone: masquerTelephone(data.telephone), roles: ["ministere"] },
+      });
+      return { id };
     }),
   );

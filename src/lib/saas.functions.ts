@@ -1,11 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-import { ErreurMetier, chargerActeur, executer } from "./comptes.server";
+import { ErreurMetier, chargerActeur, ecrireJournal, etablissementAbonne, executer } from "./comptes.server";
+import type { Plafond } from "./offres";
 import { FlexPayMock } from "./paiements-provider.server";
+import { lirePlafonds } from "./plafonds.server";
+
+// Table absente des types générés.
+const db = supabaseAdmin as unknown as SupabaseClient<any>;
 
 export interface OffreSaas {
   id: string;
@@ -15,6 +21,7 @@ export interface OffreSaas {
   priceMinor: number;
   currency: string;
   billingPeriodMonths: number;
+  maxEleves: number | null;
 }
 
 export interface AbonnementSaas {
@@ -32,13 +39,16 @@ export interface HistoriqueSaas {
   amountMinor: number;
   currency: string;
   createdAt: string;
+  simulation: boolean;
 }
 
 export interface EspaceSaas {
   offres: OffreSaas[];
   abonnement: AbonnementSaas | null;
   historique: HistoriqueSaas[];
-  quotas: { code: string; used: number; limit: number | null }[];
+  quotas: Plafond[];
+  /** Abonnement payé et en cours, établi côté serveur. */
+  abonne: boolean;
 }
 
 export type ModeAccesProduit = { mode: "gratuit" | "abonne" };
@@ -48,34 +58,8 @@ export const obtenirModeAccesProduit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ModeAccesProduit> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    let requete = supabaseAdmin.from("ks3_subscriptions")
-      .select("id, status, current_period_end, provider")
-      .order("created_at", { ascending: false })
-      .limit(1);
-    if (acteur.role === "parent") {
-      requete = requete.eq("parent_user_id", acteur.userId);
-    } else if (acteur.etablissementId) {
-      requete = requete.eq("school_id", acteur.etablissementId);
-    } else {
-      return { mode: "gratuit" };
-    }
-    const { data: abonnement, error } = await requete.maybeSingle();
-    if (error) throw error;
-    if (!abonnement || abonnement.status !== "active" || abonnement.provider !== "flexmobile" ||
-      new Date(abonnement.current_period_end).getTime() <= Date.now()) {
-      return { mode: "gratuit" };
-    }
-    const { data: paiement, error: erreurPaiement } = await supabaseAdmin
-      .from("ks3_flexmobile_transactions")
-      .select("id")
-      .eq("subscription_id", abonnement.id)
-      .eq("provider", "flexmobile")
-      .eq("status", "succeeded")
-      .eq("signature_verified", true)
-      .limit(1)
-      .maybeSingle();
-    if (erreurPaiement) throw erreurPaiement;
-    return { mode: paiement ? "abonne" : "gratuit" };
+    if (acteur.role === "parent" || !acteur.etablissementId) return { mode: "gratuit" };
+    return { mode: (await etablissementAbonne(acteur.etablissementId)) ? "abonne" : "gratuit" };
   });
 
 export const obtenirEspaceSaas = createServerFn({ method: "GET" })
@@ -84,8 +68,8 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const acteur = await chargerActeur(supabase, userId);
 
-    if (acteur.role !== "dir") {
-      return { offres: [], abonnement: null, historique: [], quotas: [] };
+    if (acteur.role !== "dir" || !acteur.etablissementId) {
+      return { offres: [], abonnement: null, historique: [], quotas: [], abonne: false };
     }
 
     const audience = "school";
@@ -124,36 +108,35 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
         }
       : null;
 
-    const [{ data: definitions, error: erreurDefinitions }, { data: usage, error: erreurUsage }] =
-      await Promise.all([
-        supabase
-          .from("ks3_quota_definitions")
-          .select("id, code, free_limit")
-          .eq("audience", audience)
-          .eq("active", true)
-          .order("code"),
-        supabase
-          .from("ks3_quota_usage")
-          .select("quota_id, used")
-          .order("period_start", { ascending: false })
-          .limit(100),
-      ]);
-    if (erreurDefinitions) throw erreurDefinitions;
-    if (erreurUsage) throw erreurUsage;
-    const usedByQuota = new Map<string, number>();
-    for (const row of usage ?? []) {
-      usedByQuota.set(row.quota_id, (usedByQuota.get(row.quota_id) ?? 0) + row.used);
-    }
+    const etablissementId = acteur.etablissementId;
+    const offresIds = (plans ?? []).map((p) => p.id);
+    const [quotas, abonne, { data: limites, error: erreurLimites }] = await Promise.all([
+      lirePlafonds(etablissementId),
+      etablissementAbonne(etablissementId),
+      offresIds.length
+        ? db.from("ks3_subscription_plan_quotas").select("plan_id, limit_count, quota_id").in("plan_id", offresIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (erreurLimites) throw erreurLimites;
+    const { data: quotaEleves, error: erreurQuota } = await db.from("ks3_quota_definitions")
+      .select("id").eq("audience", "school").eq("code", "eleves_actifs").maybeSingle();
+    if (erreurQuota) throw erreurQuota;
+    const maxEleves = new Map((limites ?? []).filter((x) => x.quota_id === quotaEleves?.id)
+      .map((x) => [x.plan_id as string, x.limit_count as number | null]));
 
     let transactions: {
-      data: { id: string; status: HistoriqueSaas["status"]; amount_minor: number; currency: string; created_at: string }[] | null;
+      data: { id: string; provider: string; status: HistoriqueSaas["status"]; amount_minor: number; currency: string; created_at: string }[] | null;
       error: { message: string } | null;
     } = { data: [], error: null };
-    if (abonnement) {
+    // Tous les abonnements de l'école : un renouvellement ne masque pas les paiements précédents.
+    const { data: tous, error: erreurTous } = await supabase
+      .from("ks3_subscriptions").select("id").eq("school_id", etablissementId);
+    if (erreurTous) throw erreurTous;
+    if (tous.length) {
       transactions = await supabase
         .from("ks3_flexmobile_transactions")
-        .select("id, status, amount_minor, currency, created_at")
-        .eq("subscription_id", abonnement.id)
+        .select("id, provider, status, amount_minor, currency, created_at")
+        .in("subscription_id", tous.map((x) => x.id))
         .order("created_at", { ascending: false })
         .limit(50);
     }
@@ -168,6 +151,7 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
         priceMinor: p.price_minor,
         currency: p.currency,
         billingPeriodMonths: p.billing_period_months,
+        maxEleves: maxEleves.get(p.id) ?? null,
       })),
       abonnement,
       historique: (transactions.data ?? []).map((t) => ({
@@ -176,12 +160,10 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
         amountMinor: t.amount_minor,
         currency: t.currency,
         createdAt: t.created_at,
+        simulation: t.provider === "mock",
       })),
-      quotas: (definitions ?? []).map((d) => ({
-        code: d.code,
-        used: usedByQuota.get(d.id) ?? 0,
-        limit: d.free_limit,
-      })),
+      quotas,
+      abonne,
     };
   });
 
@@ -194,13 +176,12 @@ export const simulerSouscriptionSaas = createServerFn({ method: "POST" })
       if (acteur.role !== "dir") {
         throw new ErreurMetier("Seul le Préfet peut gérer l'abonnement de l'école.");
       }
-      if (acteur.role === "dir" && !acteur.etablissementId) {
-        throw new ErreurMetier("Aucun établissement n'est associé à ce compte.");
-      }
+      const etablissementId = acteur.etablissementId;
+      if (!etablissementId) throw new ErreurMetier("Aucun établissement n'est associé à ce compte.");
 
       const { data: plan, error } = await supabaseAdmin
         .from("ks3_subscription_plans")
-        .select("id, audience, price_minor, currency, billing_period_months")
+        .select("id, name, audience, price_minor, currency, billing_period_months")
         .eq("id", data.planId)
         .eq("active", true)
         .maybeSingle();
@@ -210,10 +191,22 @@ export const simulerSouscriptionSaas = createServerFn({ method: "POST" })
         throw new ErreurMetier("Cette offre ne correspond pas à votre profil.");
       }
 
+      if (await etablissementAbonne(etablissementId)) {
+        throw new ErreurMetier("L'école a déjà un abonnement en cours.");
+      }
+      // Une nouvelle simulation remplace la précédente ; un abonnement réel n'est jamais touché.
+      const { error: erreurAnciennes } = await supabaseAdmin.from("ks3_subscriptions").update({ status: "cancelled" })
+        .eq("school_id", etablissementId).eq("provider", "mock").eq("status", "trial");
+      if (erreurAnciennes) throw erreurAnciennes;
+      // Un abonnement réel arrivé à échéance libère la place ; ses données restent en base.
+      const { error: erreurEchues } = await supabaseAdmin.from("ks3_subscriptions").update({ status: "expired" })
+        .eq("school_id", etablissementId).eq("status", "active").lte("current_period_end", new Date().toISOString());
+      if (erreurEchues) throw erreurEchues;
+
       const now = new Date();
       const end = new Date(now);
       end.setUTCMonth(end.getUTCMonth() + plan.billing_period_months);
-      const owner = { school_id: acteur.etablissementId, school_subscriber_user_id: context.userId, parent_user_id: null };
+      const owner = { school_id: etablissementId, school_subscriber_user_id: context.userId, parent_user_id: null };
 
       const { data: subscription, error: erreurSubscription } = await supabaseAdmin
         .from("ks3_subscriptions")
@@ -248,8 +241,10 @@ export const simulerSouscriptionSaas = createServerFn({ method: "POST" })
         });
       if (erreurTransaction) throw erreurTransaction;
 
+      await ecrireJournal({ etablissementId, acteur, action: "Souscription simulée", cible: plan.name,
+        apres: { reference: checkout.reference, montant: plan.price_minor, devise: plan.currency } });
       return {
-        message: "Simulation enregistrée. Aucun paiement réel ni activation d'abonnement.",
+        message: "Simulation enregistrée. Rien n'a été débité et l'abonnement n'est pas activé.",
         reference: checkout.reference,
       };
     }),

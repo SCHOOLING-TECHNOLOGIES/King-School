@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chargerActeur, ErreurMetier, executer, supabaseAdmin } from "@/lib/comptes.server";
+import { exigerCapacite } from "@/lib/plafonds.server";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 const uuid = z.string().uuid();
@@ -28,7 +29,7 @@ export const listerFinances = createServerFn({ method: "GET" })
       .select("taux_usd_cdf, taux_date").eq("id", acteur.etablissementId).maybeSingle();
     if (erreurEcole) throw erreurEcole;
 
-    let requeteEleves = db.from("students")
+    const requeteEleves = db.from("students")
       .select("id, matricule, nom, postnom, prenom, classe_id, archive")
       .eq("etablissement_id", acteur.etablissementId).order("nom").order("prenom");
     const { data: eleves, error: erreurEleves } = await requeteEleves;
@@ -136,6 +137,7 @@ export const enregistrerPaiement = createServerFn({ method: "POST" })
     if (!acteur.etablissementId || !["dir", "caisse"].includes(acteur.role)) {
       throw new ErreurMetier("L'enregistrement d'un paiement est réservé à la Caisse et au Préfet.");
     }
+    await exigerCapacite(acteur.etablissementId, "recus_mois");
     const { data: resultat, error } = await db.rpc("enregistrer_paiement", {
       _acteur_id: acteur.userId,
       _eleve_id: data.eleveId,

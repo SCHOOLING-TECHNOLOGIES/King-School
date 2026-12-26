@@ -8,7 +8,8 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import { actionsHorsLigneSynchronisables, enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire, type EspaceTemporaire } from "@/lib/mode-temporaire";
+import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
+import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
 import { listerEleves, listerClasses } from "@/lib/scolarite.functions";
 import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
 import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire.functions";
@@ -50,21 +51,20 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
   const [date, setDate] = useState(dateLocale());
   const [periode, setPeriode] = useState("Matin");
   const [valeurs, setValeurs] = useState<Record<string, { statut: string; heure: string; motif: string }>>({});
-  const [espaceTemporaire, setEspaceTemporaire] = useState<EspaceTemporaire | null>(null);
+  const espaceTemporaire = useEspaceTemporaire(compte.userId);
   const [horloge, setHorloge] = useState(0);
-  const synchronisationEnCours = useRef(false);
   useEffect(() => {
-    const actualiser = () => { setEspaceTemporaire(lireEspaceTemporaire(compte.userId)); setHorloge(Date.now()); };
+    const actualiser = () => setHorloge(Date.now());
     actualiser();
     const timer = window.setInterval(actualiser, 15_000);
     return () => window.clearInterval(timer);
-  }, [compte.userId]);
+  }, []);
 
   const classes = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses(), enabled: !parent });
   const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves(), enabled: !parent });
   useEffect(() => { if (!classeId && classes.data?.length) setClasseId(classes.data[0]?.id ?? ""); }, [classeId, classes.data]);
   const classe = classes.data?.find((x) => x.id === classeId);
-  const actionsPresence = useMemo(() => espaceTemporaire?.actions.filter((a) => a.type === "presence") ?? [], [espaceTemporaire]);
+  const actionsPresence = useMemo(() => espaceTemporaire?.actions.filter((a) => a.type === "presence" && (!a.role || a.role === compte.role)) ?? [], [espaceTemporaire, compte.role]);
   const brouillons = actionsPresence.map((a) => ({ action: a, donnees: a.donnees as DonneesBrouillonPresence }));
   const brouillonActuel = [...brouillons].reverse().find((x) => x.donnees.sessionId === sessionId);
   const sessions = useQuery({
@@ -75,6 +75,15 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
   useEffect(() => {
     if (!sessionId.startsWith("local:") && sessions.data && !sessions.data.some((x) => x.id === sessionId)) setSessionId(sessions.data[0]?.id ?? "");
   }, [sessions.data, sessionId]);
+  // Appel local envoyé par la synchronisation : on affiche l'appel enregistré à l'école.
+  const dernierBrouillon = useRef<DonneesBrouillonPresence | null>(null);
+  useEffect(() => {
+    if (brouillonActuel) dernierBrouillon.current = brouillonActuel.donnees;
+    else if (sessionId.startsWith("local:")) {
+      const d = dernierBrouillon.current;
+      setSessionId(sessions.data?.find((x) => x.date === d?.date && x.periode === d?.periode)?.id ?? "");
+    }
+  }, [brouillonActuel, sessionId, sessions.data]);
   const session = useQuery({
     queryKey: ["vie-scolaire", "session", sessionId],
     queryFn: () => listerPresenceSession({ data: { sessionId } }),
@@ -121,9 +130,8 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
     }
     const id = nouvelIdLocal();
     const draft: DonneesBrouillonPresence = { sessionId: id, classeId, date, periode, eleves: roster, presences: [], finalisee: false };
-    const espace = enregistrerActionTemporaire(compte.userId, mode === "gratuit" ? "gratuit" : "hors_ligne_abonne", "presence", draft);
+    const espace = enregistrerActionTemporaire(compte.userId, mode === "gratuit" ? "gratuit" : "hors_ligne_abonne", "presence", draft, compte.role);
     if (!espace) { toast.error("Le navigateur ne peut pas conserver ce brouillon."); return; }
-    setEspaceTemporaire(espace);
     setSessionId(id);
     toast.warning(mode === "gratuit" ? "Appel temporaire sur cet appareil; expiration dans 72 heures." : "Appel hors ligne; synchronisation requise dans l'heure.");
   }
@@ -144,9 +152,8 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
     if (brouillonActuel && !espaceActuel) throw new Error("Le délai de conservation de ce brouillon est expiré; les anciennes données ont été effacées.");
     if (mode === "gratuit" && !navigator.onLine) throw new Error("Le mode gratuit ne permet pas les actions hors ligne.");
     if (!navigator.onLine && mode !== "abonne") throw new Error("Le mode hors ligne est réservé aux abonnés.");
-    const espace = enregistrerActionTemporaire(compte.userId, mode === "gratuit" ? "gratuit" : "hors_ligne_abonne", "presence", draft);
+    const espace = enregistrerActionTemporaire(compte.userId, mode === "gratuit" ? "gratuit" : "hors_ligne_abonne", "presence", draft, compte.role);
     if (!espace) throw new Error("Le navigateur ne peut pas conserver les présences temporairement.");
-    setEspaceTemporaire(espace);
     return { mode: "temporaire" as const };
   }
 
@@ -185,11 +192,11 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
     onSuccess: async (action) => {
       if (action.mode === "temporaire") {
         toast.warning(mode === "gratuit" ? "Présences gardées sur cet appareil; elles expireront dans 72 heures et ne seront pas synchronisées." : "Présences en attente; synchronisation requise dans l'heure.");
-        setEspaceTemporaire(lireEspaceTemporaire(compte.userId));
         return;
       }
       const r = action.resultat;
       if (!r.ok) { toast.error(r.erreur); return; }
+      for (const b of brouillons) if (b.donnees.sessionId === sessionId) supprimerActionTemporaire(compte.userId, b.action.id);
       toast.success(`${r.nombre} présence(s) enregistrée(s)${r.efface ? ` · ${r.efface} saisie(s) effacée(s)` : ""}.`);
       if (action.idServeur !== sessionId) setSessionId(action.idServeur);
       await queryClient.invalidateQueries({ queryKey: ["vie-scolaire", "session", action.idServeur] });
@@ -198,52 +205,6 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
     onError: (e) => toast.error(e instanceof Error ? e.message : "L'appel n'a pas été enregistré."),
   });
 
-  useEffect(() => {
-    if (mode !== "abonne" || typeof window === "undefined" || !navigator.onLine) return;
-    const synchroniser = async () => {
-      if (synchronisationEnCours.current || !navigator.onLine) return;
-      const espaceAvantSync = lireEspaceTemporaire(compte.userId);
-      if (espaceAvantSync?.mode !== "hors_ligne_abonne") return;
-      synchronisationEnCours.current = true;
-      try {
-        const actionsParSession = new Map<string, (typeof espaceAvantSync.actions)[number]>();
-        for (const action of actionsHorsLigneSynchronisables(espaceAvantSync, "presence")) {
-          if (action.type !== "presence") continue;
-          const sessionBrouillon = (action.donnees as DonneesBrouillonPresence).sessionId;
-          actionsParSession.set(sessionBrouillon, action);
-        }
-        for (const action of actionsParSession.values()) {
-          const draft = action.donnees as DonneesBrouillonPresence;
-          if (!draft.finalisee || !draft.presences.length) continue;
-          let idServeur = draft.sessionId;
-          if (draft.sessionId.startsWith("local:")) {
-            const creee = await creer({ data: { classeId: draft.classeId, date: draft.date, periode: draft.periode } });
-            if (creee.ok) idServeur = creee.id;
-            else {
-              const existantes = await listerSessionsAppel({ data: { classeId: draft.classeId } });
-              const existante = existantes.find((x) => x.date === draft.date && x.periode === draft.periode);
-              if (!existante) break;
-              idServeur = existante.id;
-            }
-          }
-          const resultat = await enregistrer({ data: { sessionId: idServeur, presences: draft.presences } });
-          if (!resultat.ok) break;
-          const espaceApresSync = lireEspaceTemporaire(compte.userId);
-          for (const autre of espaceApresSync?.actions ?? []) {
-            if (autre.type === "presence" && (autre.donnees as DonneesBrouillonPresence).sessionId === draft.sessionId) supprimerActionTemporaire(compte.userId, autre.id);
-          }
-          if (sessionId === draft.sessionId) setSessionId(idServeur);
-          setEspaceTemporaire(lireEspaceTemporaire(compte.userId));
-          await queryClient.invalidateQueries({ queryKey: ["vie-scolaire", "sessions", draft.classeId] });
-          await queryClient.invalidateQueries({ queryKey: ["vie-scolaire", "session", idServeur] });
-        }
-      } catch { /* Les modifications restent en file jusqu'à la prochaine connexion ou expiration. */ }
-      finally { synchronisationEnCours.current = false; }
-    };
-    window.addEventListener("online", synchroniser);
-    void synchroniser();
-    return () => window.removeEventListener("online", synchroniser);
-  }, [mode, compte.userId, creer, enregistrer, queryClient, sessionId, espaceTemporaire]);
 
   const peutAppeler = ["dir", "prof", "surv"].includes(compte.role ?? "");
   if (parent) return (
@@ -257,6 +218,8 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
   return (
     <>
       <div><h1 className="text-xl">{compte.role === "prof" ? "Appel" : "Présences"}</h1><p className="text-xs text-muted-foreground">Les élèves non renseignés restent sans statut.</p></div>
+      <div className="contents tab:grid tab:grid-cols-[17rem_minmax(0,1fr)] tab:items-start tab:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="contents tab:flex tab:flex-col tab:gap-3">
       <ChampListe label="Classe" value={classeId} onChange={(e) => { setClasseId(e.target.value); setSessionId(""); }}>
         <option value="">Choisir une classe</option>{(classes.data ?? []).filter((x) => !x.archivee).map((x) => <option key={x.id} value={x.id}>{x.niveau} {x.section}</option>)}
       </ChampListe>
@@ -269,6 +232,8 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
         {actionsSessionsLocales.map(({ action, donnees }) => <option key={action.id} value={donnees.sessionId}>{donnees.date} · {donnees.periode} · Brouillon {donnees.finalisee ? (espaceTemporaire?.mode === "gratuit" ? "(temporaire)" : "(à synchroniser)") : "(en cours)"}</option>)}
         {(sessions.data ?? []).map((s) => <option key={s.id} value={s.id}>{new Intl.DateTimeFormat("fr-FR").format(new Date(`${s.date}T00:00:00`))} · {s.periode}{mode === "abonne" ? ` · ${s.nombreSaisis} saisie(s)` : ""}</option>)}
       </ChampListe> : null}
+      </div>
+      <div className="contents tab:flex tab:min-w-0 tab:flex-col tab:gap-3">
       {sessionAffiche && <>
         {mode === "abonne" && <Carte>
           <TitreSection className="mt-0">Résumé de l'appel</TitreSection>
@@ -292,9 +257,11 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
           })}
         </Carte>
         {peutAppeler && <Button disabled={mutationEnregistrer.isPending || !mode} onClick={() => mutationEnregistrer.mutate()}><CheckCheck /> {mutationEnregistrer.isPending ? "Enregistrement…" : "Enregistrer l'appel"}</Button>}
-        {brouillonActuel && <p className="flex items-center gap-2 text-xs text-muted-foreground"><RefreshCw className="size-3.5" />{brouillonActuel.donnees.finalisee ? "Données hors ligne réservées aux abonnés; synchronisation requise dans l\u0027heure." : "Données temporaires sur cet appareil, non synchronisées; expiration sous 72 heures à partir de la première action."}</p>}
+        {brouillonActuel && <p className="flex items-center gap-2 text-xs text-muted-foreground"><RefreshCw className="size-3.5" />{brouillonActuel.donnees.finalisee ? mode === "abonne" ? "Cet appel partira au retour d'Internet, dans l'heure." : "Données temporaires sur cet appareil, non synchronisées; expiration sous 72 heures à partir de la première action." : mode === "abonne" ? "Appel commencé hors ligne : enregistrez-le pour qu'il soit envoyé à l'école." : "Données temporaires sur cet appareil, non synchronisées; expiration sous 72 heures à partir de la première action."}</p>}
       </>}
       {!sessionAffiche && classe && <EtatVide icone={<ClipboardCheck />} titre="Aucun appel sélectionné"><p>Créez un appel ou choisissez-en un dans la liste pour consulter les présences.</p></EtatVide>}
+      </div>
+      </div>
       <span className="sr-only">{horloge}</span>
     </>
   );

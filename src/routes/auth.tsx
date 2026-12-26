@@ -60,16 +60,27 @@ function Connexion() {
   }
 
   return (
-    <Colonne className="overflow-y-auto">
-      <header className="flex items-center justify-between px-4 pt-4">
-        <Link to="/" className="flex items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden">
+    <div className="md:grid md:min-h-dvh md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <aside className="hidden flex-col justify-between bg-brand-deep p-6 text-white tab:p-10 md:flex lg:p-14">
+      <Link to="/" className="flex items-center gap-2.5 self-start rounded-lg focus-visible:ring-2 focus-visible:ring-sun focus-visible:outline-hidden">
+        <BrandMark className="size-10 rounded-[10px] ring-1 ring-white/25" />
+        <Brand surSombre />
+      </Link>
+      <p className="max-w-[16ch] font-display text-[1.7rem] leading-[1.08] font-extrabold tracking-tight tab:text-4xl lg:text-5xl">
+        La gestion scolaire, simplement et intelligemment.
+      </p>
+      <p className="text-sm text-white/75">Une solution SCHOOLING TECHNOLOGIES</p>
+    </aside>
+    <Colonne className="overflow-y-auto md:my-0 md:h-dvh md:max-h-none md:rounded-none md:border-0 md:bg-transparent">
+      <header className="flex items-center justify-between px-4 pt-4 md:absolute md:top-4 md:right-4 md:p-0">
+        <Link to="/" className="flex items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden md:hidden">
           <BrandMark />
           <Brand />
         </Link>
         <BoutonTheme />
       </header>
 
-      <main className="flex flex-col gap-4 px-4 pt-10 pb-8">
+      <main className="flex flex-col gap-4 px-4 pt-10 pb-8 md:my-auto md:flex-none md:pt-8">
         <div className="flex flex-col gap-1">
           <h1 className="text-[1.75rem] leading-tight">Connexion</h1>
           <p className="text-sm text-muted-foreground">
@@ -110,5 +121,6 @@ function Connexion() {
         </p>
       </main>
     </Colonne>
+    </div>
   );
 }

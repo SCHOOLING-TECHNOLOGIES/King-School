@@ -13,7 +13,9 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { ecouterInstallation } from "@/hooks/use-installation";
 import { supabase } from "@/integrations/supabase/client";
+import { enregistrerServiceWorker } from "@/lib/service-worker";
 
 const TITRE = "KIN SCHOOL — Gestion scolaire";
 const DESCRIPTION =
@@ -91,6 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#153F94" },
       { title: TITRE },
       { name: "description", content: DESCRIPTION },
       { name: "author", content: "SCHOOLING TECHNOLOGIES" },
@@ -111,6 +114,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600;700&display=swap",
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icones/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -137,6 +142,11 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  useEffect(() => {
+    void enregistrerServiceWorker();
+    return ecouterInstallation();
+  }, []);
 
   // Un seul écouteur de session pour toute l'application, limité aux changements d'identité.
   useEffect(() => {
