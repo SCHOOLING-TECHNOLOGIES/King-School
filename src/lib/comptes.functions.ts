@@ -18,6 +18,7 @@ import {
   exigerGestion,
   motDePasseValide,
   rolesAttribues,
+  baseAJour,
   supabaseAdmin,
 } from "./comptes.server";
 import { ROLES_GERES_PAR_PREFET, rolesCompatibles } from "./permissions";
@@ -56,6 +57,8 @@ export interface Contexte {
   /** Rôles entre lesquels le compte peut choisir. */
   roles: Role[];
   doitChangerMdp: boolean;
+  /** Faux si la base en ligne attend encore une mise à jour : certaines pages ne peuvent pas répondre. */
+  baseAJour?: boolean;
   etablissement: { id: string; nom: string; ville: string; anneeScolaire: string } | null;
 }
 
@@ -96,8 +99,8 @@ export const obtenirContexte = createServerFn({ method: "GET" })
         etablissement = { id: e.id, nom: e.nom, ville: e.ville, anneeScolaire: e.annee_scolaire };
       }
     }
-    const roles = (await rolesAttribues([userId])).get(userId) ?? [r.role];
-    return { ...base, statut: "actif", role: r.role, roles, etablissement };
+    const [attribues, aJour] = await Promise.all([rolesAttribues([userId]), baseAJour()]);
+    return { ...base, statut: "actif", role: r.role, roles: attribues.get(userId) ?? [r.role], baseAJour: aJour, etablissement };
   });
 
 /** Change le rôle actif du compte connecté, parmi ceux que le Préfet lui a attribués. */

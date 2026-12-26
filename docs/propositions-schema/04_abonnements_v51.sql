@@ -14,18 +14,19 @@ insert into public.ks3_subscription_plans(code, audience, name, price_minor, cur
 on conflict (code) do update set name = excluded.name, price_minor = excluded.price_minor,
   billing_period_months = excluded.billing_period_months, active = excluded.active;
 
+-- Mêmes codes que la migration phase4_free_tier_quotas, déjà en ligne : ses limites sont conservées.
 insert into public.ks3_quota_definitions(code, audience, free_limit, period) values
-  ('classes_actives','school', 1,'lifetime'),
-  ('eleves_actifs',  'school',30,'lifetime'),
-  ('recus_mois',     'school', 5,'month')
-on conflict (audience, code) do update set free_limit = excluded.free_limit, period = excluded.period;
+  ('active_classes','school', 1,'lifetime'),
+  ('students',  'school',30,'lifetime'),
+  ('receipts_issued',     'school', 5,'month')
+on conflict (audience, code) do nothing;
 
 insert into public.ks3_subscription_plan_quotas(plan_id, quota_id, limit_count)
-select p.id, q.id, case when q.code <> 'eleves_actifs' then null
+select p.id, q.id, case when q.code <> 'students' then null
     when p.code like 'essentiel%' then 400 when p.code like 'pro%' then 1200 else 3500 end
 from public.ks3_subscription_plans p cross join public.ks3_quota_definitions q
 where p.code ~ '^(essentiel|pro|premium)_(mensuel|annuel)$' and q.audience = 'school'
-  and q.code in ('classes_actives','eleves_actifs','recus_mois')
+  and q.code in ('active_classes','students','receipts_issued')
 on conflict (plan_id, quota_id) do update set limit_count = excluded.limit_count, active = true;
 
 -- Appelée par le webhook après vérification de la signature. Idempotente par événement et par

@@ -43,7 +43,7 @@ export function InscriptionsPanel({ compte }: { compte: Contexte }) {
   if (query.isPending) return <p className="text-sm text-muted-foreground">Chargement des inscriptions…</p>;
   if (query.isError) return (
     <EtatVide icone={<ClipboardPen />} titre="Inscriptions indisponibles">
-      <p>Les demandes ne se sont pas chargées. Vérifiez votre connexion Internet.</p>
+      <p>Les demandes ne se sont pas chargées. Vérifiez votre connexion Internet. Si un avis de mise à jour s'affiche en haut, cette page l'attend.</p>
       <Button className="mt-3" variant="outline" onClick={() => void query.refetch()}>Réessayer</Button>
     </EtatVide>
   );

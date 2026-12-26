@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 
 import { accesValide } from "./acces-compte";
+import { baseAncienne, MESSAGE_BASE_ANCIENNE } from "./base-a-jour";
 import { peutGererCompte, type Acteur, type CibleCompte } from "./permissions";
 import { ROLES, estRole, type Role } from "./roles";
 import { identifiantInterne } from "./telephone";
@@ -28,6 +29,7 @@ export async function executer<T extends object>(
   } catch (e) {
     if (e instanceof ErreurMetier) return { ok: false, erreur: e.message };
     console.error(e);
+    if (baseAncienne(e)) return { ok: false, erreur: MESSAGE_BASE_ANCIENNE };
     return { ok: false, erreur: "Une erreur est survenue. Réessayez." };
   }
 }
@@ -44,12 +46,29 @@ export async function rolesAttribues(userIds: string[]): Promise<Map<string, Rol
   const roles = new Map<string, Role[]>();
   if (!userIds.length) return roles;
   const { data, error } = await db.from("roles_attribues").select("user_id, role").in("user_id", userIds);
+  // Base pas encore mise à jour : chaque compte garde son rôle unique et peut se connecter.
+  if (error && baseAncienne(error)) return roles;
   if (error) throw error;
   for (const ligne of data ?? []) {
     if (estRole(ligne.role)) roles.set(ligne.user_id, [...(roles.get(ligne.user_id) ?? []), ligne.role]);
   }
   for (const liste of roles.values()) liste.sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
   return roles;
+}
+
+/** Dernière fois où la base a été trouvée à jour ; revérifié toutes les dix minutes, car un retour en arrière reste possible. */
+let baseVerifieeLe = 0;
+
+/** Faux tant que la dernière évolution de docs/propositions-schema ou l'une des migrations 0004 à 0006 manque. */
+export async function baseAJour(): Promise<boolean> {
+  if (Date.now() - baseVerifieeLe < 600_000) return true;
+  const essais = await Promise.all(
+    ["paiements", "convocations", "horaires_cours", "documents_eleves"].map((table) => db.from(table).select("id").limit(1)),
+  );
+  if (essais.some(({ error }) => baseAncienne(error))) return false;
+  // Une panne de réseau ne dit rien de l'état de la base : on revérifiera.
+  if (essais.every(({ error }) => !error)) baseVerifieeLe = Date.now();
+  return true;
 }
 
 export interface ActeurVerifie extends Acteur {

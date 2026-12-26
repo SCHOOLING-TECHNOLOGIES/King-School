@@ -5,13 +5,13 @@ import { masquerTelephone } from "@/lib/telephone";
 
 describe("Plafonds des offres", () => {
   it("permet d'atteindre la limite, pas de la dépasser", () => {
-    expect(refusPlafond({ code: "eleves_actifs", utilise: 399, limite: 400 })).toBeNull();
-    expect(refusPlafond({ code: "eleves_actifs", utilise: 400, limite: 400 })).toContain("400 élèves actifs");
+    expect(refusPlafond({ code: "students", utilise: 399, limite: 400 })).toBeNull();
+    expect(refusPlafond({ code: "students", utilise: 400, limite: 400 })).toContain("400 élèves actifs");
   });
   it("accorde le singulier et ignore une offre sans limite", () => {
-    expect(refusPlafond({ code: "classes_actives", utilise: 1, limite: 1 })).toContain("1 classe active.");
-    expect(refusPlafond({ code: "recus_mois", utilise: 5, limite: 5 })).toContain("5 reçus ce mois-ci");
-    expect(refusPlafond({ code: "recus_mois", utilise: 9999, limite: null })).toBeNull();
+    expect(refusPlafond({ code: "active_classes", utilise: 1, limite: 1 })).toContain("1 classe active.");
+    expect(refusPlafond({ code: "receipts_issued", utilise: 5, limite: 5 })).toContain("5 reçus ce mois-ci");
+    expect(refusPlafond({ code: "receipts_issued", utilise: 9999, limite: null })).toBeNull();
   });
 });
 

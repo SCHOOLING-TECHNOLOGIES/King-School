@@ -1,8 +1,8 @@
 /** Plafonds d'une offre école. Une limite nulle signifie « sans limite ». */
 export const PLAFONDS = {
-  classes_actives: { libelle: "Classes actives", refus: "classe active" },
-  eleves_actifs: { libelle: "Élèves actifs", refus: "élève actif" },
-  recus_mois: { libelle: "Reçus ce mois-ci", refus: "reçu ce mois-ci" },
+  active_classes: { libelle: "Classes actives", refus: "classe active" },
+  students: { libelle: "Élèves actifs", refus: "élève actif" },
+  receipts_issued: { libelle: "Reçus ce mois-ci", refus: "reçu ce mois-ci" },
 } as const;
 
 export type CodePlafond = keyof typeof PLAFONDS;

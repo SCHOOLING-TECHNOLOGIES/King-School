@@ -262,7 +262,7 @@ export const creerClasse = createServerFn({ method: "POST" })
       const acteur = await chargerActeur(context.supabase, context.userId);
       if (acteur.role !== "dir") throw new ErreurMetier("Seul le Préfet peut créer une classe.");
       const etablissementId = exigerEcole(acteur.etablissementId);
-      await exigerCapacite(etablissementId, "classes_actives");
+      await exigerCapacite(etablissementId, "active_classes");
       const { data: ecole, error: erreurEcole } = await db
         .from("etablissements")
         .select("annee_scolaire")
@@ -311,7 +311,7 @@ export const definirArchiveClasse = createServerFn({ method: "POST" })
         .eq("etablissement_id", etablissementId).eq("classe_id", data.classeId).eq("archive", false);
       if (erreurEffectif) throw erreurEffectif;
       if ((count ?? 0) > 0) throw new ErreurMetier("Transférez les élèves actifs avant d'archiver cette classe.");
-    } else if (classe.archivee) await exigerCapacite(etablissementId, "classes_actives");
+    } else if (classe.archivee) await exigerCapacite(etablissementId, "active_classes");
     const { error: erreurMaj } = await db.from("classes").update({ archivee: data.archivee })
       .eq("id", data.classeId).eq("etablissement_id", etablissementId);
     if (erreurMaj) throw erreurMaj;
@@ -346,7 +346,7 @@ export const creerEleve = createServerFn({ method: "POST" })
       }
       const etablissementId = exigerEcole(acteur.etablissementId);
       if (!(await etablissementAbonne(etablissementId))) throw new ErreurMetier("En mode gratuit, l'inscription reste un brouillon temporaire sur cet appareil.");
-      await exigerCapacite(etablissementId, "eleves_actifs");
+      await exigerCapacite(etablissementId, "students");
       const { data: classe, error: erreurClasse } = await db
         .from("classes")
         .select("id, archivee")
@@ -536,7 +536,7 @@ export const definirArchiveEleve = createServerFn({ method: "POST" })
       .eq("id", data.eleveId).eq("etablissement_id", etablissementId).maybeSingle();
     if (error) throw error;
     if (!avant) throw new ErreurMetier("Cet élève n'existe pas dans votre école.");
-    if (avant.archive && !data.archive) await exigerCapacite(etablissementId, "eleves_actifs");
+    if (avant.archive && !data.archive) await exigerCapacite(etablissementId, "students");
     const { error: erreurMaj } = await db.from("students").update({ archive: data.archive })
       .eq("id", data.eleveId).eq("etablissement_id", etablissementId);
     if (erreurMaj) throw erreurMaj;

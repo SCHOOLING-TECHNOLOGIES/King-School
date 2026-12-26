@@ -137,7 +137,7 @@ export const enregistrerPaiement = createServerFn({ method: "POST" })
     if (!acteur.etablissementId || !["dir", "caisse"].includes(acteur.role)) {
       throw new ErreurMetier("L'enregistrement d'un paiement est réservé à la Caisse et au Préfet.");
     }
-    await exigerCapacite(acteur.etablissementId, "recus_mois");
+    await exigerCapacite(acteur.etablissementId, "receipts_issued");
     const { data: resultat, error } = await db.rpc("enregistrer_paiement", {
       _acteur_id: acteur.userId,
       _eleve_id: data.eleveId,

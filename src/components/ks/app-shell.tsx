@@ -232,7 +232,14 @@ export function AppShell({ compte, role, children }: { compte: Contexte; role: R
       </header>
       <BandeauReseau key={role} userId={compte.userId} role={role} />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-card px-3 pt-3 pb-6 md:col-start-2 md:row-start-3 md:bg-background md:px-6 md:pt-6 md:pb-10 lg:px-8">
-        <div className="mx-auto flex w-full max-w-[72rem] flex-none flex-col gap-3 md:gap-4">{children}</div>
+        <div className="mx-auto flex w-full max-w-[72rem] flex-none flex-col gap-3 md:gap-4">
+          {compte.baseAJour === false && (
+            <p role="status" className="rounded-[14px] bg-warn-soft p-3 text-sm">
+              La base de données attend une mise à jour. Certaines pages restent indisponibles : prévenez l'équipe technique de KIN SCHOOL.
+            </p>
+          )}
+          {children}
+        </div>
       </main>
       <BarreOnglets role={role} />
     </div>

@@ -23,6 +23,25 @@ Le suivi des migrations en ligne ne contient pas `0004_finances`, `0005_convocat
 | `06_inscriptions_en_ligne.sql` | Demandes d'inscription sans compte, code de résultats, essais limités |
 | `07_dossier_et_bulletin.sql` | Dossier complet, photo et PDF dans un espace privé, colonnes et réglages du bulletin |
 
+## Tester cette branche
+
+- La base en ligne n'est pas encore à jour. Sur cette base, la connexion fonctionne, un avis s'affiche en haut de l'écran et les pages qui dépendent des nouvelles tables sont indisponibles.
+- Pour tout essayer, utiliser un projet Supabase de test, y appliquer les étapes ci-dessus, puis renseigner `.env` d'après `.env.example`.
+- `VERIFIER.sql` (lecture seule) indique, fichier par fichier, ce qui est appliqué ou absent.
+
+## Revenir en arrière
+
+Faire d'abord une sauvegarde. Remettre l'ancien code en ligne, puis exécuter :
+
+1. `RETOUR-ARRIERE-1-propositions.sql` annule les fichiers `07` à `01`.
+2. `RETOUR-ARRIERE-2-migrations-0004-0006.sql` annule `0006` à `0004`, seulement pour retrouver la base du 26 décembre 2026.
+
+Chaque script s'exécute en entier ou ne change rien. Il s'arrête si des données seraient perdues et dit lesquelles ; la première ligne du script explique comment passer outre après une sauvegarde. Les élèves, les notes et les comptes existants sont conservés. Les valeurs `admin` et `ministere` du type `app_role` et l'espace de fichiers `dossiers-eleves` restent en place, sans effet.
+
+Pour le code : `main` n'a pas été modifiée (`cc439ee`). Après une fusion, utiliser `git revert -m 1 <commit de fusion>`, jamais un envoi forcé.
+
+Ces scripts ont été essayés sur une copie locale de la structure en ligne : après le retour, tables, règles d'accès, fonctions et droits sont identiques au départ. Ils n'ont pas été exécutés sur un vrai projet Supabase.
+
 ## Choix à valider par l'équipe
 
 - **Un seul rôle actif.** `user_roles` garde une ligne par compte, le rôle actif ; `roles_attribues` contient tous les rôles possibles. Ce n'est pas l'unicité `(user_id, etablissement_id, role)` demandée dans `LOVABLE_PHASE1_2_SCHEMA_REQUEST.md`. L'avantage : toutes les règles d'accès existantes restent valables et une personne en Caisse ne lit jamais les notes, même si elle est aussi professeur.

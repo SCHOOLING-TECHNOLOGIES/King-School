@@ -119,7 +119,7 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
     ]);
     if (erreurLimites) throw erreurLimites;
     const { data: quotaEleves, error: erreurQuota } = await db.from("ks3_quota_definitions")
-      .select("id").eq("audience", "school").eq("code", "eleves_actifs").maybeSingle();
+      .select("id").eq("audience", "school").eq("code", "students").maybeSingle();
     if (erreurQuota) throw erreurQuota;
     const maxEleves = new Map((limites ?? []).filter((x) => x.quota_id === quotaEleves?.id)
       .map((x) => [x.plan_id as string, x.limit_count as number | null]));

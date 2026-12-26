@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { chargerActeur, ecrireJournal, ErreurMetier, etablissementAbonne, executer, supabaseAdmin, type ActeurVerifie } from "./comptes.server";
+import { baseAncienne } from "./base-a-jour";
 import { effacerFichiers, enregistrerPhoto, lireFichier, rangerFiche, versBase64 } from "./dossiers.server";
 import { refuserDoublon } from "./doublons.server";
 import { normaliserIdentiteEleve } from "./identite-eleve";
@@ -26,6 +27,8 @@ export interface EcoleOuverte { id: string; nom: string; ville: string; anneeSco
 export const listerEcolesOuvertes = createServerFn({ method: "GET" }).handler(async (): Promise<EcoleOuverte[]> => {
   const { data: ecoles, error } = await db.from("etablissements").select("id, nom, ville, annee_scolaire")
     .eq("actif", true).eq("inscriptions_ouvertes", true).order("nom");
+  // Sans la mise à jour de la base, aucune école n'a pu ouvrir ses inscriptions.
+  if (error && baseAncienne(error)) return [];
   if (error) throw error;
   const abonnees = (await Promise.all((ecoles ?? []).map(async (e) => ((await etablissementAbonne(e.id)) ? [e] : [])))).flat();
   if (!abonnees.length) return [];
@@ -191,7 +194,7 @@ export const accepterDemande = createServerFn({ method: "POST" })
       .eq("id", data.demandeId).eq("etablissement_id", etablissementId).maybeSingle();
     if (error) throw error;
     if (!d) throw new ErreurMetier("Demande introuvable.");
-    await exigerCapacite(etablissementId, "eleves_actifs");
+    await exigerCapacite(etablissementId, "students");
     await refuserDoublon(etablissementId, { nom: d.nom, postnom: d.postnom, prenom: d.prenom, dateNaissance: d.date_naissance });
     const { data: eleve, error: erreurAccord } = await db.rpc("accepter_demande_inscription", {
       _demande_id: data.demandeId, _classe_id: data.classeId, _acteur_id: acteur.userId,

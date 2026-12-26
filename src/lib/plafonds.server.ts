@@ -1,21 +1,24 @@
 // Plafonds de l'offre d'une école : jamais importé par un composant.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { baseAncienne } from "./base-a-jour";
 import { abonnementActif, ErreurMetier, supabaseAdmin } from "./comptes.server";
 import { PLAFONDS, refusPlafond, type CodePlafond, type Plafond } from "./offres";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 
 async function compter(etablissementId: string, code: CodePlafond): Promise<number> {
-  const table = { classes_actives: "classes", eleves_actifs: "students", recus_mois: "paiements" }[code];
+  const table = { active_classes: "classes", students: "students", receipts_issued: "paiements" }[code];
   let requete = db.from(table).select("id", { count: "exact", head: true }).eq("etablissement_id", etablissementId);
-  if (code === "classes_actives") requete = requete.eq("archivee", false);
-  if (code === "eleves_actifs") requete = requete.eq("archive", false);
-  if (code === "recus_mois") {
+  if (code === "active_classes") requete = requete.eq("archivee", false);
+  if (code === "students") requete = requete.eq("archive", false);
+  if (code === "receipts_issued") {
     const maintenant = new Date();
     requete = requete.gte("created_at", new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), 1)).toISOString());
   }
   const { count, error } = await requete;
+  // Module Caisse pas encore installé dans la base : aucun reçu n'existe.
+  if (code === "receipts_issued" && baseAncienne(error)) return 0;
   if (error) throw error;
   return count ?? 0;
 }
