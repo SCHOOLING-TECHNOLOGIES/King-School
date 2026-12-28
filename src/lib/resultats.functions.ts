@@ -521,6 +521,59 @@ async function calculerPeriode(etablissementId: string, classeId: string, period
   };
 }
 
+export interface BulletinParentListe {
+  eleveId: string;
+  nom: string;
+  matricule: string;
+  bulletins: { anneeScolaire: string; trimestre: 1 | 2 | 3; moyenne: number | null; rang: number | null; complet: boolean; matieres: MatiereBulletin[] }[];
+}
+
+/** Ne renvoie que les bulletins publiés des élèves reliés au parent connecté. */
+export const listerBulletinsPubliesParent = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<BulletinParentListe[]> => {
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role !== "parent" || !acteur.etablissementId) return [];
+    const { data: liens, error: erreurLiens } = await db.from("student_parents")
+      .select("student_id").eq("etablissement_id", acteur.etablissementId).eq("parent_user_id", acteur.userId);
+    if (erreurLiens) throw erreurLiens;
+    const idsEleves = [...new Set((liens ?? []).map((x: any) => x.student_id as string))];
+    if (!idsEleves.length) return [];
+    const [{ data: enfants, error: erreurEnfants }, anneeScolaire] = await Promise.all([
+      db.from("students").select("id, nom, postnom, prenom, matricule, classe_id")
+        .eq("etablissement_id", acteur.etablissementId).in("id", idsEleves).order("nom").order("prenom"),
+      anneeActive(acteur.etablissementId),
+    ]);
+    if (erreurEnfants) throw erreurEnfants;
+    const { data: periodes, error: erreurPeriodes } = await db.from("periodes_scolaires")
+      .select("id, annee_scolaire, trimestre, publiee").eq("etablissement_id", acteur.etablissementId)
+      .eq("annee_scolaire", anneeScolaire).eq("publiee", true).order("trimestre");
+    if (erreurPeriodes) throw erreurPeriodes;
+    const classesBulletins = new Map<string, Awaited<ReturnType<typeof calculerPeriode>>>();
+    const sorties: BulletinParentListe[] = [];
+    for (const enfant of enfants ?? []) {
+      const bulletins: BulletinParentListe["bulletins"] = [];
+      if (enfant.classe_id) {
+        for (const periode of periodes ?? []) {
+          const cle = `${enfant.classe_id}:${periode.id}`;
+          let synthese = classesBulletins.get(cle);
+          if (synthese === undefined) {
+            synthese = await calculerPeriode(acteur.etablissementId, enfant.classe_id, periode.id);
+            classesBulletins.set(cle, synthese);
+          }
+          if (!synthese?.publiee) continue;
+          const ligne = synthese.lignes.find((x) => x.eleveId === enfant.id);
+          if (!ligne) continue;
+          bulletins.push({ anneeScolaire: synthese.anneeScolaire, trimestre: synthese.trimestre,
+            moyenne: ligne.moyenne, rang: ligne.rang, complet: ligne.complet, matieres: ligne.matieres });
+        }
+      }
+      sorties.push({ eleveId: enfant.id, nom: [enfant.nom, enfant.postnom, enfant.prenom].filter(Boolean).join(" "),
+        matricule: enfant.matricule, bulletins });
+    }
+    return sorties;
+  });
+
 export const calculerBulletinTrimestre = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ classeId: id, periodeId: id }).parse(d))

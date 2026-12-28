@@ -76,7 +76,7 @@ describe("Onglets par rôle", () => {
   });
 
   it("le Parent n'a pas accès aux frais scolaires et dispose du statut de contribution", () => {
-    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "justifier", "contribution"]);
+    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "resultats", "presences", "justifier", "contribution"]);
     for (const id of ["frais", "encaisser", "abonnement"]) {
       expect(ongletAutorise("parent", id)).toBe(false);
     }

@@ -37,6 +37,13 @@ export interface PresenceLigne {
   motif: string;
 }
 
+export interface PresencePublieeParent {
+  eleveId: string;
+  nom: string;
+  matricule: string;
+  lignes: { date: string; periode: string; statut: "P" | "R" | "J" | "A" }[];
+}
+
 async function verifierClasseActeur(userId: string, role: string, etablissementId: string, classeId: string) {
   const { data: classe, error } = await db.from("classes").select("id, archivee")
     .eq("id", classeId).eq("etablissement_id", etablissementId).maybeSingle();
@@ -220,6 +227,76 @@ export const listerPresencesEleve = createServerFn({ method: "GET" })
     return (sessions ?? []).flatMap((s: any) => {
       const p = parSession.get(s.id);
       return p ? [{ date: s.date_appel, periode: s.periode, statut: p.statut, heureRetard: p.heure_retard, motif: p.motif }] : [];
+    });
+  });
+
+/** Présences complètes des enfants liés au parent connecté. Une session n'est montrée
+ * qu'une fois qu'un statut existe pour chaque élève actif de la classe. */
+export const listerPresencesPublieesParent = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<PresencePublieeParent[]> => {
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role !== "parent" || !acteur.etablissementId) return [];
+    const { data: liens, error: erreurLiens } = await db.from("student_parents")
+      .select("student_id").eq("etablissement_id", acteur.etablissementId).eq("parent_user_id", acteur.userId);
+    if (erreurLiens) throw erreurLiens;
+    const idsEleves = [...new Set((liens ?? []).map((x: any) => x.student_id as string))];
+    if (!idsEleves.length) return [];
+    const { data: enfants, error: erreurEnfants } = await db.from("students")
+      .select("id, nom, postnom, prenom, matricule, classe_id")
+      .eq("etablissement_id", acteur.etablissementId).in("id", idsEleves).order("nom").order("prenom");
+    if (erreurEnfants) throw erreurEnfants;
+    const parClasse = new Map<string, any[]>();
+    for (const enfant of enfants ?? []) {
+      if (!enfant.classe_id) continue;
+      const groupe = parClasse.get(enfant.classe_id) ?? [];
+      groupe.push(enfant);
+      parClasse.set(enfant.classe_id, groupe);
+    }
+    const sorties = new Map<string, PresencePublieeParent>();
+    for (const [classeId, elevesParents] of parClasse) {
+      const { data: roster, error: erreurRoster } = await db.from("students").select("id")
+        .eq("etablissement_id", acteur.etablissementId).eq("classe_id", classeId).eq("archive", false);
+      if (erreurRoster) throw erreurRoster;
+      const rosterIds = (roster ?? []).map((x: any) => x.id as string);
+      if (!rosterIds.length) continue;
+      const { data: sessions, error: erreurSessions } = await db.from("sessions_appel")
+        .select("id, date_appel, periode").eq("etablissement_id", acteur.etablissementId)
+        .eq("classe_id", classeId).order("date_appel", { ascending: false }).limit(60);
+      if (erreurSessions) throw erreurSessions;
+      const idsSessions = (sessions ?? []).map((x: any) => x.id as string);
+      if (!idsSessions.length) continue;
+      const { data: marques, error: erreurMarques } = await db.from("presences")
+        .select("session_id, student_id, statut").eq("etablissement_id", acteur.etablissementId).in("session_id", idsSessions);
+      if (erreurMarques) throw erreurMarques;
+      const parSession = new Map<string, Map<string, string>>();
+      for (const marque of marques ?? []) {
+        const ligne = parSession.get(marque.session_id) ?? new Map<string, string>();
+        ligne.set(marque.student_id, marque.statut);
+        parSession.set(marque.session_id, ligne);
+      }
+      for (const enfant of elevesParents) {
+        const lignes = (sessions ?? []).flatMap((session: any) => {
+          const marquesSession = parSession.get(session.id);
+          if (!marquesSession || !rosterIds.every((rosterId) => marquesSession.has(rosterId))) return [];
+          const statut = marquesSession.get(enfant.id);
+          return statut && ["P", "R", "J", "A"].includes(statut)
+            ? [{ date: session.date_appel, periode: session.periode, statut: statut as "P" | "R" | "J" | "A" }]
+            : [];
+        });
+        sorties.set(enfant.id, {
+          eleveId: enfant.id,
+          nom: [enfant.nom, enfant.postnom, enfant.prenom].filter(Boolean).join(" "),
+          matricule: enfant.matricule,
+          lignes,
+        });
+      }
+    }
+    return (enfants ?? []).map((enfant: any) => sorties.get(enfant.id) ?? {
+      eleveId: enfant.id,
+      nom: [enfant.nom, enfant.postnom, enfant.prenom].filter(Boolean).join(" "),
+      matricule: enfant.matricule,
+      lignes: [],
     });
   });
 

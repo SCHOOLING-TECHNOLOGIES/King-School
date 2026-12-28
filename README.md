@@ -24,7 +24,7 @@ La V2 remplace les anciens frais scolaires et abonnements par une contribution n
 - Élèves, classes, dossiers, inscriptions, notes, bulletins, présences, discipline et justificatifs présents dans le code local.
 - Le cumul de rôles suit la V2 : seul `admin` + `direction` est permis; un rôle est actif à la fois.
 - Les écrans d’abonnement SaaS et de frais scolaires ordinaires ne sont pas exposés; les anciennes API de frais renvoient un refus et les quotas commerciaux sont désactivés.
-- Les accès Parent aux données publiées, les RLS inter-écoles, le stockage privé des fichiers et l’état réel des migrations restent à recetter sur un projet Supabase de test avec des comptes dédiés.
+- Le Parent a des panneaux de lecture pour les bulletins publiés et les appels entièrement renseignés de ses enfants; la conduite publiée reste à raccorder. Les RLS inter-écoles, le stockage privé des fichiers et l’état réel des migrations restent à recetter sur un projet Supabase de test avec des comptes dédiés.
 - Les statistiques MINEDU-NC sont anonymisées côté base, accessibles par le rôle `minedu_admin` seulement; la validation des fonctions et des seuils RLS sur Supabase reste requise.
 
 ## Vérifications

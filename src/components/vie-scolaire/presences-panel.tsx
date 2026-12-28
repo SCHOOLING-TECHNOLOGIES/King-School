@@ -12,7 +12,7 @@ import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
 import { listerEleves, listerClasses } from "@/lib/scolarite.functions";
 import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
-import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire.functions";
+import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerPresencesPublieesParent, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire.functions";
 import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
@@ -62,6 +62,7 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
 
   const classes = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses(), enabled: !parent });
   const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves(), enabled: !parent });
+  const presencesParent = useQuery({ queryKey: ["vie-scolaire", "presences-parent"], queryFn: () => listerPresencesPublieesParent(), enabled: parent });
   useEffect(() => { if (!classeId && classes.data?.length) setClasseId(classes.data[0]?.id ?? ""); }, [classeId, classes.data]);
   const classe = classes.data?.find((x) => x.id === classeId);
   const actionsPresence = useMemo(() => espaceTemporaire?.actions.filter((a) => a.type === "presence" && (!a.role || a.role === compte.role)) ?? [], [espaceTemporaire, compte.role]);
@@ -208,10 +209,21 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
 
   const peutAppeler = ["dir", "prof", "surv"].includes(compte.role ?? "");
   if (parent) return (
-    <Carte>
-      <TitreSection className="mt-0">Signaler une absence</TitreSection>
-      <p className="text-sm text-muted-foreground">Le suivi des présences n’est pas affiché dans l’espace Parent. Utilisez « Justifier une absence » pour transmettre un signalement à l’école.</p>
-    </Carte>
+    <>
+      <div><h1 className="text-xl">Présences</h1><p className="text-xs text-muted-foreground">Seuls les appels entièrement renseignés par l’école apparaissent ici.</p></div>
+      {presencesParent.isLoading && <Carte><p className="text-sm text-muted-foreground">Chargement des présences…</p></Carte>}
+      {presencesParent.isError && <Carte><p className="text-sm text-bad">Les présences n’ont pas pu être chargées. Réessayez plus tard.</p></Carte>}
+      {(presencesParent.data ?? []).map((enfant) => <Carte key={enfant.eleveId}>
+        <TitreSection className="mt-0">{enfant.nom}</TitreSection>
+        {enfant.lignes.length ? <ul className="divide-y divide-border">
+          {enfant.lignes.map((ligne, index) => <li key={`${ligne.date}-${ligne.periode}-${index}`} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span>{new Intl.DateTimeFormat("fr-FR").format(new Date(`${ligne.date}T00:00:00`))} · {ligne.periode}</span>
+            <b>{STATUTS.find((statut) => statut.id === ligne.statut)?.label}</b>
+          </li>)}
+        </ul> : <p className="text-sm text-muted-foreground">Aucun appel complet publié pour le moment.</p>}
+      </Carte>)}
+      {!presencesParent.isLoading && !presencesParent.isError && !presencesParent.data?.length && <EtatVide icone={<ClipboardCheck />} titre="Aucun enfant rattaché"><p>Demandez à l’école de vérifier le lien entre votre compte et l’élève.</p></EtatVide>}
+    </>
   );
 
   const actionsSessionsLocales = [...brouillons].reverse().filter((x, i, arr) => arr.findIndex((y) => y.donnees.sessionId === x.donnees.sessionId) === i);
