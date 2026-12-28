@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { peutGererCompte, type Acteur } from "@/lib/permissions";
+import { peutGererCompte, rolesCompatibles, type Acteur } from "@/lib/permissions";
 import { ONGLETS, ongletAutorise } from "@/lib/roles";
 
 const ECOLE_A = "ecole-a";
@@ -26,8 +26,9 @@ describe("Gestion des comptes", () => {
     ).toBe(false);
   });
 
-  it("la Plateforme gère uniquement les Préfets des écoles", () => {
+  it("la Plateforme gère les Préfets et les comptes Ministère", () => {
     expect(peutGererCompte(plateforme, { role: "dir", etablissementId: ECOLE_A })).toBe(true);
+    expect(peutGererCompte(plateforme, { role: "minedu_admin", etablissementId: null })).toBe(true);
     expect(peutGererCompte(plateforme, { role: "parent", etablissementId: ECOLE_A })).toBe(false);
     expect(peutGererCompte(plateforme, { role: "plateforme", etablissementId: null })).toBe(false);
   });
@@ -40,17 +41,50 @@ describe("Gestion des comptes", () => {
   });
 });
 
+describe("Rôles cumulés", () => {
+  it("n'autorise que le cumul DA + Direction des études, avec un rôle actif à la fois", () => {
+    expect(rolesCompatibles(["admin", "direction"])).toBe(true);
+    expect(rolesCompatibles(["admin", "direction", "prof"])).toBe(false);
+    for (const seul of ["parent", "minedu_admin", "plateforme", "dir"] as const) {
+      expect(rolesCompatibles([seul])).toBe(true);
+      expect(rolesCompatibles([seul, "prof"])).toBe(false);
+    }
+    expect(rolesCompatibles([])).toBe(false);
+    expect(rolesCompatibles(["prof", "prof"])).toBe(false);
+  });
+
+  it("le Préfet gère un compte seulement si tous ses rôles sont de son ressort", () => {
+    expect(peutGererCompte(prefetA, { role: "admin", roles: ["admin", "direction"], etablissementId: ECOLE_A })).toBe(true);
+    expect(peutGererCompte(prefetA, { role: "prof", roles: ["prof", "caisse"], etablissementId: ECOLE_A })).toBe(false);
+    expect(peutGererCompte(prefetA, { role: "prof", roles: ["prof", "dir"], etablissementId: ECOLE_A })).toBe(false);
+  });
+
+  it("seule la Plateforme gère les comptes du Ministère", () => {
+    expect(peutGererCompte(plateforme, { role: "minedu_admin", etablissementId: null })).toBe(true);
+    expect(peutGererCompte(prefetA, { role: "minedu_admin", etablissementId: null })).toBe(false);
+    expect(peutGererCompte(prefetA, { role: "minedu_admin", etablissementId: ECOLE_A })).toBe(false);
+  });
+});
+
 describe("Onglets par rôle", () => {
-  it("le Parent accède à l'accueil, aux horaires, aux convocations et au signalement", () => {
-    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "horaires", "convocations", "justifier"]);
-    for (const id of ["notes", "resultats", "presences", "frais", "abonnement", "horaire"]) {
+  it("le Directeur administratif n'a ni notes, ni discipline, ni caisse", () => {
+    expect(ONGLETS.admin.map((x) => x.id)).toEqual(["eleves", "inscriptions", "classes", "contribution", "assistant"]);
+  });
+
+  it("le Ministère ne voit que les statistiques", () => {
+    expect(ONGLETS.minedu_admin.map((x) => x.id)).toEqual(["statistiques"]);
+  });
+
+  it("le Parent n'a pas accès aux frais scolaires et dispose du statut de contribution", () => {
+    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "justifier", "contribution"]);
+    for (const id of ["frais", "encaisser", "abonnement"]) {
       expect(ongletAutorise("parent", id)).toBe(false);
     }
   });
 
   it("la caisse n'a aucun onglet de notes ni de discipline", () => {
     const ids = ONGLETS.caisse.map((x) => x.id);
-    expect(ids).toEqual(["encaisser", "soldes", "historique"]);
+    expect(ids).toEqual(["accueil"]);
     expect(ongletAutorise("caisse", "resultats")).toBe(false);
     expect(ongletAutorise("caisse", "discipline")).toBe(false);
   });

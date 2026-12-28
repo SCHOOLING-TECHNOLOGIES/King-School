@@ -6,15 +6,16 @@ import { toast } from "sonner";
 
 import { BottomSheet } from "@/components/ks/bottom-sheet";
 import { Carte, TitreSection } from "@/components/ks/carte";
-import { Champ, ChampListe } from "@/components/ks/champ";
+import { Champ } from "@/components/ks/champ";
 import { Chip } from "@/components/ks/chip";
 import { Button } from "@/components/ui/button";
 import { comptesQueryOptions } from "@/lib/comptes-queries";
 import { creerCompte, type Contexte } from "@/lib/comptes.functions";
-import { ROLES_GERES_PAR_PREFET } from "@/lib/permissions";
+import { ROLES_CUMULABLES } from "@/lib/permissions";
 import { LIBELLE_ROLE, type Role } from "@/lib/roles";
-import { formaterTelephone, normaliserTelephone } from "@/lib/telephone";
+import { normaliserTelephone } from "@/lib/telephone";
 
+import { ChoixRoles } from "./choix-roles";
 import { CompteActions, EtatCompte, type CompteCible } from "./compte-actions";
 
 function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
@@ -22,21 +23,21 @@ function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
   const creer = useServerFn(creerCompte);
   const [nom, setNom] = useState("");
   const [telephone, setTelephone] = useState("");
-  const [role, setRole] = useState<Role>("prof");
+  const [roles, setRoles] = useState<Role[]>(["prof"]);
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
 
   function fermer() {
     setNom("");
     setTelephone("");
-    setRole("prof");
+    setRoles(["prof"]);
     setMotDePasse("");
     setErreur(null);
     onFermer();
   }
 
   const mutation = useMutation({
-    mutationFn: () => creer({ data: { nom, telephone, role, motDePasse } }),
+    mutationFn: () => creer({ data: { nom, telephone, roles, motDePasse } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) return setErreur(resultat.erreur);
       toast.success("Compte créé.");
@@ -50,6 +51,7 @@ function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
     e.preventDefault();
     if (nom.trim().length < 2) return setErreur("Indiquez le nom complet.");
     if (!normaliserTelephone(telephone)) return setErreur("Numéro de téléphone invalide.");
+    if (!roles.length) return setErreur("Choisissez au moins un rôle.");
     if (motDePasse.length < 8) return setErreur("Le mot de passe provisoire doit compter au moins 8 caractères.");
     setErreur(null);
     mutation.mutate();
@@ -73,13 +75,7 @@ function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
           onChange={(e) => setTelephone(e.target.value)}
           autoComplete="off"
         />
-        <ChampListe label="Rôle" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-          {ROLES_GERES_PAR_PREFET.map((r) => (
-            <option key={r} value={r}>
-              {LIBELLE_ROLE[r]}
-            </option>
-          ))}
-        </ChampListe>
+        <ChoixRoles roles={roles} onChange={setRoles} avecParent />
         <Champ
           label="Mot de passe provisoire"
           type="text"
@@ -132,16 +128,20 @@ export function ComptesPanel({ compte }: { compte: Contexte }) {
         {comptes.map((c) => {
           const contenu = (
             <>
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex min-w-0 flex-1 flex-col gap-1 tab:grid tab:grid-cols-[minmax(0,1.1fr)_8.5rem_minmax(0,1.2fr)] tab:items-center tab:gap-3 lg:grid-cols-[minmax(0,1.2fr)_11rem_minmax(0,1fr)] lg:gap-4">
                 <b className="truncate">
                   {c.nom}
                   {c.estMoi && <span className="font-normal text-muted-foreground"> (vous)</span>}
                 </b>
                 <span className="text-[12.5px] text-muted-foreground tabular-nums">
-                  {formaterTelephone(c.telephone)}
+                  {c.telephone}
                 </span>
                 <span className="flex flex-wrap gap-1.5">
-                  <Chip ton="info">{LIBELLE_ROLE[c.role]}</Chip>
+                  {c.roles.map((r) => (
+                    <Chip key={r} ton="info">
+                      {LIBELLE_ROLE[r]}
+                    </Chip>
+                  ))}
                   <EtatCompte compte={c} />
                 </span>
               </span>
@@ -151,9 +151,9 @@ export function ComptesPanel({ compte }: { compte: Contexte }) {
             </>
           );
           const classe =
-            "flex w-full items-center gap-2.5 border-b border-border px-3 py-2.5 text-left last:border-b-0";
+            "flex w-full items-center gap-2.5 border-b border-border px-3 py-2.5 text-left last:border-b-0 md:px-4 tab:min-h-13";
           return c.estMoi || c.role === "dir" ? (
-            <div key={c.id} className={classe}>
+            <div key={c.id} className={`${classe} tab:pr-[46px]`}>
               {contenu}
             </div>
           ) : (
@@ -166,7 +166,8 @@ export function ComptesPanel({ compte }: { compte: Contexte }) {
                   id: c.id,
                   nom: c.nom,
                   telephone: c.telephone,
-                  libelleRole: LIBELLE_ROLE[c.role],
+                  libelleRole: c.roles.map((r) => LIBELLE_ROLE[r]).join(", "),
+                  ...(ROLES_CUMULABLES.includes(c.role) ? { roles: c.roles } : {}),
                   actif: c.actif,
                   doitChangerMdp: c.doitChangerMdp,
                 })

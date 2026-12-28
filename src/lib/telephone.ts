@@ -24,6 +24,15 @@ export function identifiantInterne(telephone: string): string {
   return `${telephone.replace(/\D/g, "")}@${DOMAINE_INTERNE}`;
 }
 
+/** +243812345678 -> +243 812 ••• •78. Suffit pour reconnaître un compte sans divulguer son numéro. */
+export function masquerTelephone(telephone: string): string {
+  const chiffres = telephone.replace(/\D/g, "");
+  if (chiffres.startsWith("243") && chiffres.length === 12) {
+    return `+243 ${chiffres.slice(3, 6)} ••• •${chiffres.slice(-2)}`;
+  }
+  return `+${chiffres.slice(0, 3)} ••• •${chiffres.slice(-2)}`;
+}
+
 /** +243812345678 -> +243 812 345 678 */
 export function formaterTelephone(telephone: string): string {
   const chiffres = telephone.replace(/\D/g, "");

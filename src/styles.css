@@ -29,6 +29,13 @@
  * 2. Register it in @theme inline as --color-<name>: var(--<name>)
  */
 
+/* Tailles d'écran : téléphone < 600 px, tablette dès 600 px (md), grande tablette dès 768 px (tab), ordinateur dès 1024 px (lg). */
+@theme {
+  --breakpoint-sm: 30rem;
+  --breakpoint-md: 37.5rem;
+  --breakpoint-tab: 48rem;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

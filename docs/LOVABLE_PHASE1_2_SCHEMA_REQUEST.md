@@ -1,4 +1,6 @@
-# Demande Lovable — rôles cumulés, inscriptions et verrouillage
+# Demande Lovable historique — rôles, inscriptions et verrouillage
+
+> **Cette demande a été remplacée par le Cahier des charges V2.0 du 28 décembre 2026.** Ne pas appliquer telle quelle : sa règle d’accès Parent (absence seule), son cumul de rôles et son modèle de contribution ne sont plus la référence. Les rôles autorisés et le modèle bancaire sont décrits dans `BUSINESS_RULES.md` et `docs/DEMANDE_SCHEMA_CONTRIBUTION_V2.md`. Les contrôles techniques d’inscription, doublons atomiques et verrous restent des pistes à réexaminer après inspection du schéma Supabase réel.
 
 À appliquer au schéma Supabase du projet Kin School, après inspection de la base actuellement connectée. Ne pas remplacer ni réinitialiser les données existantes.
 

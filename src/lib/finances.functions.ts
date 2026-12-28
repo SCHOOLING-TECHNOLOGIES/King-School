@@ -4,8 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chargerActeur, ErreurMetier, executer, supabaseAdmin } from "@/lib/comptes.server";
+import { exigerCapacite } from "@/lib/plafonds.server";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
+/** V2: les frais scolaires ordinaires et leur encaissement sont hors périmètre. */
+const SCHOOL_FEES_ENABLED = false;
 const uuid = z.string().uuid();
 const devise = z.enum(["USD", "CDF"]);
 const modePaiement = z.enum(["especes", "mobile_money", "banque", "cheque", "autre"]);
@@ -19,8 +22,9 @@ function erreurFinance(error: { message?: string } | null): never {
 export const listerFinances = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    if (!SCHOOL_FEES_ENABLED) return { taux: null, tauxDate: null, eleves: [] };
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux finances n'est pas disponible dans l'espace Parent.");
+    if (acteur.role === "parent") return { taux: null, tauxDate: null, eleves: [] };
     if (!acteur.etablissementId || !["dir", "direction", "caisse"].includes(acteur.role)) {
       return { taux: null, tauxDate: null, eleves: [] };
     }
@@ -28,7 +32,7 @@ export const listerFinances = createServerFn({ method: "GET" })
       .select("taux_usd_cdf, taux_date").eq("id", acteur.etablissementId).maybeSingle();
     if (erreurEcole) throw erreurEcole;
 
-    let requeteEleves = db.from("students")
+    const requeteEleves = db.from("students")
       .select("id, matricule, nom, postnom, prenom, classe_id, archive")
       .eq("etablissement_id", acteur.etablissementId).order("nom").order("prenom");
     const { data: eleves, error: erreurEleves } = await requeteEleves;
@@ -97,6 +101,7 @@ export const modifierTauxFinancier = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ taux: z.number().positive().max(1000000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-7, "Deux décimales au maximum.") }).parse(d))
   .handler(({ context, data }) => executer(async () => {
+    if (!SCHOOL_FEES_ENABLED) throw new ErreurMetier("Les frais scolaires ordinaires ne sont pas gérés par KING SCHOOL.");
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (acteur.role !== "dir" || !acteur.etablissementId) throw new ErreurMetier("Seul le Préfet peut modifier le taux de son école.");
     const { error } = await db.rpc("definir_taux_usd_cdf", {
@@ -110,6 +115,7 @@ export const modifierFraisEleve = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ eleveId: uuid, montantUsd: z.number().min(0).max(100000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-7, "Deux décimales au maximum.").nullable(), motif: z.string().trim().max(500).default("") }).parse(d))
   .handler(({ context, data }) => executer(async () => {
+    if (!SCHOOL_FEES_ENABLED) throw new ErreurMetier("Les frais scolaires ordinaires ne sont pas gérés par KING SCHOOL.");
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (acteur.role !== "dir" || !acteur.etablissementId) throw new ErreurMetier("Seul le Préfet peut ajuster les frais scolaires.");
     if (data.montantUsd !== null && data.motif.length < 3) throw new ErreurMetier("Ajoutez un motif d'au moins 3 caractères.");
@@ -132,10 +138,12 @@ export const enregistrerPaiement = createServerFn({ method: "POST" })
     motif: z.string().trim().min(3).max(240),
   }).parse(d))
   .handler(({ context, data }) => executer(async () => {
+    if (!SCHOOL_FEES_ENABLED) throw new ErreurMetier("Les frais scolaires ordinaires ne sont pas gérés par KING SCHOOL.");
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (!acteur.etablissementId || !["dir", "caisse"].includes(acteur.role)) {
       throw new ErreurMetier("L'enregistrement d'un paiement est réservé à la Caisse et au Préfet.");
     }
+    await exigerCapacite(acteur.etablissementId, "receipts_issued");
     const { data: resultat, error } = await db.rpc("enregistrer_paiement", {
       _acteur_id: acteur.userId,
       _eleve_id: data.eleveId,

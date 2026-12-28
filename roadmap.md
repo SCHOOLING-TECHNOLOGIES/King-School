@@ -1,80 +1,33 @@
 # Feuille de route — KIN SCHOOL
 
+Référence produit : Cahier des charges développeur V2.0 daté du 28 décembre 2026. Il remplace les clauses antérieures d’abonnement SaaS et de frais scolaires. Dépôt : `SCHOOLING-TECHNOLOGIES/King-School`, branche `main`. Vercel reste hors de l’intégration demandée.
+
 ## Architecture convenue
 
-- **Application et base :** application web + Supabase. Vercel est hors du travail actuel.
-- **Base de données PostgreSQL, authentification et stockage de fichiers :** Supabase.
-- **Code source, sauvegarde et historique des modifications :** GitHub.
-- **Développement local :** déjà commencé et essayé sur `localhost`.
-- Dépôt GitHub : `SCHOOLING-TECHNOLOGIES/Kin-School`, branche distante `main`.
-- Le clone local est en retard sur `origin/main` et comporte des changements locaux non publiés; le fusionner et le pousser nécessite un rapprochement dédié.
-- Le schéma Supabase doit être vérifié sur le projet connecté avant d'appliquer une migration.
-- **Interface :** français, pensée d'abord pour le téléphone, pour les écoles de la RDC.
+- Application web en français, mobile d’abord, Supabase pour PostgreSQL, Auth et Storage; GitHub pour le code et l’historique.
+- RLS par établissement et contrôles côté serveur. Aucun secret dans le navigateur.
+- Le compte Ministère utilise le rôle `minedu_admin`, en lecture seule sur les statistiques agrégées.
+- Le cumul permis est `admin` + `direction`; un seul rôle est actif à la fois.
 
-## Phases du projet
+## Phases 0 à 4 — périmètre de la synchronisation
 
-### Phase 1 — Fondations : base présente, cumul des rôles à terminer
+- **Phase 0 — Reprise et fondations :** code principal rapproché de `main`; validations CI à remettre au vert.
+- **Phase 1 — Accès et comptes :** comptes établissement, compte Ministère créé par la Plateforme, rôles cumulables dans les limites V2 et sélecteur d’un rôle actif; RLS multi-école à recetter sur un projet Supabase isolé.
+- **Phase 2 — Élèves, classes et inscriptions :** dossiers, classes, parents liés, demandes d’inscription, contrôle des doublons, documents/photos privés. Les verrous transactionnels et le stockage Supabase restent à vérifier avant usage réel.
+- **Phase 3 — Notes et bulletins :** notes manquantes distinctes de zéro, validation/publication, bulletin et résultat public par matricule/code présents. La consultation via compte Parent des données publiées de ses enfants exigée par la V2 reste à raccorder.
+- **Phase 4 — Présences, conduite et justificatifs :** appels, clôture/validation, journalisation et justificatifs présents. La lecture Parent des présences clôturées et de la conduite publiée exigée par la V2 reste à raccorder. Recette RLS avec comptes de test et deux écoles à faire.
 
-- Authentification par téléphone et mot de passe.
-- Écoles, comptes, rôles, journal d'audit et règles d'accès.
-- Espace Plateforme et espace Préfet.
-- Habillage KIN SCHOOL, navigation par rôle et composants de base.
-- Essai local sur `localhost`.
-- [ ] Un compte établissement doit pouvoir porter plusieurs rôles métier. Le schéma courant impose `user_roles.user_id UNIQUE`; il faut une migration coordonnée qui adapte aussi `has_role()`, `current_etablissement_id()`, le contexte serveur, les politiques RLS, la gestion de comptes et les routes.
-- [ ] Valider les refus d'accès par rôle et l'isolation entre deux écoles sur Supabase avec des comptes dédiés.
+Le code présent n’implique pas que les évolutions de schéma aient été appliquées au projet Supabase connecté. Les politiques RLS et permissions doivent être vérifiées avec des comptes de chaque rôle et au moins deux écoles avant mise en service.
 
-### Phase 2 — Élèves et classes : code présent
+## Phase suivante — moteur de contribution numérique
 
-- [x] Écrans classes et élèves.
-- [x] Rattachement des comptes parents existants.
-- [x] Matières, coefficients et attribution des professeurs.
-- [x] Matricules, archivage et historique des changements de classe.
-- [x] Alerte de doublon côté serveur sur identité complète et date de naissance, et alerte immédiate dans la démo.
-- [ ] Ajouter une contrainte transactionnelle côté base pour empêcher les doublons créés simultanément; le contrôle serveur actuel n'est pas atomique.
-- [ ] Photos d'élèves reportées. Aucun envoi, affichage ou lien de photo n'est activé dans le prototype courant.
-- [ ] Créer le bucket privé Supabase et ses politiques; téléverser les photos/PDF, créer des URL signées et décider si un OCR est requis. La démo accepte un fichier en mémoire, sans stockage ni OCR.
-- [ ] Vérification avec une base Supabase de développement et des comptes de test par rôle.
-- Migration `0001_eleves_classes.sql` présente. Le mémo affirme qu'elle a été exécutée dans Supabase; le suivi Drizzle reste à rapprocher avant d'utiliser `db:migrate`.
+- Remplacer les anciens modules de frais scolaires et d’abonnement SaaS par une contribution annuelle de 5 USD par élève, répartie 3 USD SCHOOLING TECHNOLOGIES, 1 USD EquityBCDC et 1 USD à l’école.
+- Gérer les échéances annuelle, semestrielle ou trimestrielle sans dérive d’arrondis; rattacher la référence de paiement à l’identifiant unique élève, école et année scolaire.
+- Construire un adaptateur EquityBCDC en Sandbox. Le passage en production dépend de la convention signée et de la documentation API.
+- Confirmer les paiements uniquement par webhook signé ou rapprochement bancaire validé, traiter chaque transaction de façon idempotente et garder un registre immuable avec contrepassations.
+- Ne pas bloquer l’accès scolaire ni exposer les paiements nominaux au MINEDU-NC. Pas de collecte des frais scolaires ordinaires.
+- Le pilote produit est gratuit pour dix écoles privées agréées volontaires; états d’école : `pilot`, `active`, `suspended`.
 
-### Phases 3 et 4 — code métier local présent, vérification Supabase requise
+## État Supabase
 
-3. Notes et évaluations : saisie manuelle, notes absentes distinctes de zéro, validation du Préfet, publication séparée et consultation parent limitée aux bulletins publiés; tests de code présents. E2E réel avec comptes Supabase à faire.
-4. Présences, discipline et justificatifs : fonctions et écrans raccordés; seules les sanctions issues d'incidents validés peuvent compter; présence configurable, journal et alertes parent. Tests de code présents, mais E2E des accès RLS et des notifications sur Supabase à faire.
-
-### Phase 5 — quotas SaaS, mode gratuit et mode hors ligne
-
-- Définir les quotas du mode gratuit et les règles de consommation avant de les appliquer aux créations.
-- Finaliser le fonctionnement hors ligne autorisé et la synchronisation idempotente.
-- Aucune limite ne doit être appliquée tant que ses définitions et son comportement pour les offres payantes ne sont pas configurés.
-
-### Phase 6 — tableau de bord, convocations, horaires et administration
-
-- Tableau de bord, convocations et horaires présents localement.
-- Les parents doivent accéder uniquement aux convocations de leurs enfants et aux horaires de leurs classes.
-- Vérifier les migrations de ces modules sur une base Supabase isolée avant mise en service.
-
-### Phase 7 — offres et abonnements SaaS
-
-- Tarifs V5.1 du dossier stratégique à configurer pour les offres établissement et parent.
-- Le paiement reste simulé; aucun webhook ni abonnement simulé ne confirme un paiement réel ou n'active un abonnement.
-
-### Hors périmètre produit
-
-- Les frais scolaires, soldes et reçus liés au minerval ne font pas partie du produit validé. Le code local existant ne doit pas être présenté comme une fonctionnalité prête à l'emploi; les statistiques de frais sont exclues du tableau de bord.
-
-8. Finitions : PWA, accessibilité, responsive, documentation et déploiement.
-
-## Règles métier déjà convenues
-
-- Une note manquante n'est jamais un zéro; le rang n'est calculé que lorsque les notes requises sont complètes.
-- Un impayé ne bloque jamais l'accès aux notes ou aux bulletins.
-- Un incident ne compte qu'après validation par un rôle autorisé.
-- Chaque paiement CDF conserve le taux appliqué à la date du paiement.
-- Les frais sont saisis manuellement; aucun débit automatique.
-- Les changements sensibles sont inscrits au journal d'audit.
-- Un parent ne voit que ses enfants; un professeur uniquement ses classes et matières; la caisse n'accède ni aux notes ni aux données disciplinaires.
-- Chaque action confirme son résultat visiblement.
-
-## Prochaine étape
-
-Priorités avant mise en service : migration coordonnée pour les rôles cumulés, prévention des doublons atomique, stockage privé des photos/documents, puis tests E2E sur Supabase avec plusieurs comptes et écoles. Les migrations locales `0004` à `0006` restent à rapprocher du schéma distant. Le clone contient des changements non publiés et est en retard sur `origin/main`; aucun push n'a été effectué dans ce travail. Vercel reste exclu.
+Les scripts dans `docs/propositions-schema/` viennent de la conception précédente et ne doivent pas être appliqués : ils incluent un ancien modèle SaaS et des droits Parent remplacés. Les migrations existantes 0004–0006 et l’état du schéma distant doivent être inventoriés, puis rapprochés d’une proposition V2 cohérente avant toute application. Aucune migration distante n’est déclarée appliquée par cette feuille de route.

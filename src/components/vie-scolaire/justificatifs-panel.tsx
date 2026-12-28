@@ -80,7 +80,7 @@ export function JustificatifsPanel({ compte }: { compte: Contexte }) {
         <p className="text-xs text-muted-foreground">Une absence n'est justifiée qu'après validation par l'école.</p>
       </div>
 
-      {parent && <Carte>
+      {parent && <Carte className="md:max-w-xl md:p-5">
         <form className="flex flex-col gap-3" onSubmit={soumettre}>
           <ChampListe label="Enfant" value={eleveId} onChange={(event) => setEleveId(event.target.value)}>
             <option value="">Choisir un enfant</option>
@@ -96,7 +96,7 @@ export function JustificatifsPanel({ compte }: { compte: Contexte }) {
 
       {justificatifs.isPending ? <p className="py-6 text-center text-sm text-muted-foreground">Chargement…</p>
         : justificatifs.isError ? <EtatVide icone={<FileText />} titre="Données indisponibles"><p>Réessayez de charger les justificatifs.</p><Button variant="outline" size="sm" onClick={() => void justificatifs.refetch()}>Réessayer</Button></EtatVide>
-        : justificatifs.data?.length ? <div className="flex flex-col gap-2">{justificatifs.data.map((item) => <Carte key={item.id}>
+        : justificatifs.data?.length ? <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:items-start md:gap-3">{justificatifs.data.map((item) => <Carte key={item.id}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0"><b className="block truncate text-sm">{nomParId.get(item.student_id) ?? "Élève"}</b><span className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("fr-FR").format(new Date(`${item.date_absence}T00:00:00`))}</span></div>
             <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] ${item.statut === "valide" ? "bg-ok-soft text-ok" : item.statut === "rejete" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}>{LIBELLES[item.statut] ?? item.statut}</span>

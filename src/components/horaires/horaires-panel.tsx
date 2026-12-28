@@ -80,10 +80,10 @@ export function HorairesPanel({ compte }: { compte: Contexte }) {
   return <div className="flex flex-col gap-3">
     <div><h1 className="text-xl">{compte.role === "prof" ? "Mon horaire" : compte.role === "parent" ? "Horaire de la classe" : "Horaires"}</h1><p className="text-xs text-muted-foreground">Grille hebdomadaire par jour et période.</p></div>
     {!classeListe.length ? <EtatVide icone={<CalendarClock />} titre="Aucune classe accessible"><p>Les horaires apparaîtront après la création des classes et l'affectation des matières.</p></EtatVide> : <>
-      {classeListe.length > 1 && <Carte><ChampListe label="Classe" value={classeId} onChange={(e) => setClasseId(e.target.value)}>{classeListe.map((c) => <option key={c.id} value={c.id}>{c.niveau} {c.section} · {c.anneeScolaire}</option>)}</ChampListe></Carte>}
+      {classeListe.length > 1 && <Carte className="md:max-w-sm"><ChampListe label="Classe" value={classeId} onChange={(e) => setClasseId(e.target.value)}>{classeListe.map((c) => <option key={c.id} value={c.id}>{c.niveau} {c.section} · {c.anneeScolaire}</option>)}</ChampListe></Carte>}
       {estPrefet && <Carte>
         <TitreSection className="mt-0">Ajouter ou remplacer une période</TitreSection>
-        <form className="flex flex-col gap-3" onSubmit={soumettre} noValidate>
+        <form className="flex flex-col gap-3 lg:grid lg:grid-cols-4 lg:items-end lg:[&>div]:col-span-2 lg:[&>p]:col-span-full lg:[&>button]:col-span-full lg:[&>button]:justify-self-start" onSubmit={soumettre} noValidate>
           <ChampListe label="Classe" value={classeId} onChange={(e) => setClasseId(e.target.value)}>{classeListe.map((c) => <option key={c.id} value={c.id}>{c.niveau} {c.section} · {c.anneeScolaire}</option>)}</ChampListe>
           <ChampListe label="Matière" value={matiereId} onChange={(e) => setMatiereId(e.target.value)}><option value="">Choisir une matière</option>{(matieres.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.nom}{m.professeurNom ? ` · ${m.professeurNom}` : " · sans professeur"}</option>)}</ChampListe>
           <div className="grid grid-cols-2 gap-2"><ChampListe label="Jour" value={jour} onChange={(e) => setJour(e.target.value)}>{JOURS.map((d, i) => <option key={d} value={String(i + 1)}>{d}</option>)}</ChampListe><Champ label="Période" type="number" min="1" max="24" step="1" value={periode} onChange={(e) => setPeriode(e.target.value)} /></div>
@@ -93,7 +93,7 @@ export function HorairesPanel({ compte }: { compte: Contexte }) {
           <Button type="submit" disabled={enregistrer.isPending || !matieres.data?.length}>Enregistrer le cours</Button>
         </form>
       </Carte>}
-      {JOURS.map((nom, index) => {
+      <div className="contents md:grid md:grid-cols-2 md:gap-3 xl:grid-cols-3">{JOURS.map((nom, index) => {
         const lignes = coursClasse.filter((c) => c.jour === index + 1);
         return <Carte key={nom}>
           <TitreSection className="mt-0">{nom}</TitreSection>
@@ -102,7 +102,7 @@ export function HorairesPanel({ compte }: { compte: Contexte }) {
             {estPrefet && <Button size="icon" variant="ghost" aria-label={`Retirer ${c.matiere} du ${nom}, période ${c.periode}`} onClick={() => retirer.mutate(c.id)} disabled={retirer.isPending}><Trash2 /></Button>}
           </div>) : <p className="text-sm text-muted-foreground">Aucun cours prévu.</p>}
         </Carte>;
-      })}
+      })}</div>
     </>}
   </div>;
 }

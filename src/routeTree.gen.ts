@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as InscriptionRouteImport } from './routes/inscription'
+import { Route as ResultatRouteImport } from './routes/resultat'
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated/app.index'
 import { Route as AuthenticatedAppOngletRouteImport } from './routes/_authenticated/app.$onglet'
 
@@ -29,6 +31,16 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InscriptionRoute = InscriptionRouteImport.update({
+  id: '/inscription',
+  path: '/inscription',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResultatRoute = ResultatRouteImport.update({
+  id: '/resultat',
+  path: '/resultat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAppIndexRoute = AuthenticatedAppIndexRouteImport.update({
   id: '/app/',
   path: '/app/',
@@ -43,12 +55,16 @@ const AuthenticatedAppOngletRoute = AuthenticatedAppOngletRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/inscription': typeof InscriptionRoute
+  '/resultat': typeof ResultatRoute
   '/app/$onglet': typeof AuthenticatedAppOngletRoute
   '/app/': typeof AuthenticatedAppIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/inscription': typeof InscriptionRoute
+  '/resultat': typeof ResultatRoute
   '/app/$onglet': typeof AuthenticatedAppOngletRoute
   '/app': typeof AuthenticatedAppIndexRoute
 }
@@ -57,19 +73,24 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/inscription': typeof InscriptionRoute
+  '/resultat': typeof ResultatRoute
   '/_authenticated/app/$onglet': typeof AuthenticatedAppOngletRoute
   '/_authenticated/app/': typeof AuthenticatedAppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/app/$onglet' | '/app/'
+  fullPaths:
+    '/' | '/auth' | '/inscription' | '/resultat' | '/app/$onglet' | '/app/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/app/$onglet' | '/app'
+  to: '/' | '/auth' | '/inscription' | '/resultat' | '/app/$onglet' | '/app'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/inscription'
+    | '/resultat'
     | '/_authenticated/app/$onglet'
     | '/_authenticated/app/'
   fileRoutesById: FileRoutesById
@@ -78,6 +99,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  InscriptionRoute: typeof InscriptionRoute
+  ResultatRoute: typeof ResultatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -101,6 +124,20 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inscription': {
+      id: '/inscription'
+      path: '/inscription'
+      fullPath: '/inscription'
+      preLoaderRoute: typeof InscriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resultat': {
+      id: '/resultat'
+      path: '/resultat'
+      fullPath: '/resultat'
+      preLoaderRoute: typeof ResultatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/app/': {
@@ -137,6 +174,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  InscriptionRoute: InscriptionRoute,
+  ResultatRoute: ResultatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

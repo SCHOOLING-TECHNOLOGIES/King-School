@@ -2,8 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { COLONNES, colonnesDe, type Colonne } from "./bulletin-rdc";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chargerActeur, ecrireJournal, ErreurMetier, etablissementAbonne, executer, supabaseAdmin } from "@/lib/comptes.server";
+import { normaliserCode, normaliserMatricule } from "./inscription";
+import { empreinte, limiter } from "./public.server";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 const id = z.string().uuid();
@@ -33,6 +36,7 @@ export interface EvaluationListe {
   statut: "saisie" | "a_valider" | "a_corriger" | "validee";
   motifRetour: string;
   periodePubliee: boolean;
+  colonne: Colonne | null;
 }
 
 export interface LigneNote {
@@ -161,7 +165,7 @@ export const listerEvaluations = createServerFn({ method: "GET" })
     if (erreurPeriode) throw erreurPeriode;
     if (!classe || !periode) return [];
     let requete = db.from("evaluations")
-      .select("id, classe_id, periode_id, matiere_id, titre, type, bareme, date_evaluation, statut, motif_retour")
+      .select("id, classe_id, periode_id, matiere_id, titre, type, bareme, date_evaluation, statut, motif_retour, colonne")
       .eq("etablissement_id", etablissementId).eq("classe_id", data.classeId).eq("periode_id", data.periodeId)
       .order("date_evaluation", { ascending: false });
     if (acteur.role === "prof") {
@@ -194,6 +198,7 @@ export const listerEvaluations = createServerFn({ method: "GET" })
       statut: x.statut,
       motifRetour: x.motif_retour,
       periodePubliee: periode.publiee,
+      colonne: x.colonne,
     }));
   });
 
@@ -205,6 +210,7 @@ const creationSchema = z.object({
   type: typeEvaluation,
   bareme: z.number().positive().max(10000),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  colonne: z.enum(COLONNES),
 });
 
 export const creerEvaluation = createServerFn({ method: "POST" })
@@ -215,7 +221,7 @@ export const creerEvaluation = createServerFn({ method: "POST" })
     const etablissementId = acteur.etablissementId;
     if (!etablissementId || !["dir", "prof"].includes(acteur.role)) throw new ErreurMetier("Seul le Préfet ou le professeur affecté peut créer une évaluation.");
     const [{ data: classe, error: erreurClasse }, { data: periode, error: erreurPeriode }] = await Promise.all([
-      db.from("classes").select("id, annee_scolaire, archivee").eq("id", data.classeId)
+      db.from("classes").select("id, annee_scolaire, archivee, niveau").eq("id", data.classeId)
         .eq("etablissement_id", etablissementId).maybeSingle(),
       db.from("periodes_scolaires").select("id, annee_scolaire, date_debut, date_fin, publiee")
         .eq("id", data.periodeId).eq("etablissement_id", etablissementId).maybeSingle(),
@@ -224,6 +230,7 @@ export const creerEvaluation = createServerFn({ method: "POST" })
     if (erreurPeriode) throw erreurPeriode;
     if (!classe || classe.archivee || !periode || classe.annee_scolaire !== periode.annee_scolaire) throw new ErreurMetier("La classe et le trimestre sélectionnés ne correspondent pas.");
     if (periode.publiee) throw new ErreurMetier("Ce trimestre a déjà été publié.");
+    if (!colonnesDe(classe.niveau).includes(data.colonne)) throw new ErreurMetier("Cette période du bulletin n'existe pas pour cette classe.");
     if (!periode.date_debut || !periode.date_fin) throw new ErreurMetier("Le Préfet doit d'abord définir les dates du trimestre dans les paramètres.");
     if (data.date < periode.date_debut || data.date > periode.date_fin) throw new ErreurMetier("La date de l'évaluation doit être dans le trimestre choisi.");
     if (acteur.role === "prof") await verifierAffectation(acteur.userId, data.classeId, data.matiereId, etablissementId);
@@ -236,11 +243,11 @@ export const creerEvaluation = createServerFn({ method: "POST" })
     const { data: evaluation, error } = await db.from("evaluations").insert({
       etablissement_id: etablissementId, classe_id: data.classeId, periode_id: data.periodeId,
       matiere_id: data.matiereId, titre: data.titre, type: data.type, bareme: data.bareme,
-      date_evaluation: data.date, auteur_id: acteur.userId,
+      date_evaluation: data.date, auteur_id: acteur.userId, colonne: data.colonne,
     }).select("id").single();
     if (error) throw error;
     await ecrireJournal({ etablissementId, acteur, action: "Évaluation créée", cible: data.titre,
-      apres: { id: evaluation.id, classeId: data.classeId, periodeId: data.periodeId, matiereId: data.matiereId, bareme: data.bareme, date: data.date } });
+      apres: { id: evaluation.id, classeId: data.classeId, periodeId: data.periodeId, matiereId: data.matiereId, bareme: data.bareme, date: data.date, colonne: data.colonne } });
     return { id: evaluation.id };
   }));
 
@@ -253,7 +260,7 @@ export const listerNotesEvaluation = createServerFn({ method: "GET" })
     const etablissementId = acteur.etablissementId;
     if (!etablissementId || !["dir", "direction", "prof"].includes(acteur.role)) return null;
     const { data: ev, error } = await db.from("evaluations")
-      .select("id, classe_id, periode_id, matiere_id, titre, type, bareme, date_evaluation, statut, motif_retour")
+      .select("id, classe_id, periode_id, matiere_id, titre, type, bareme, date_evaluation, statut, motif_retour, colonne")
       .eq("id", data.evaluationId).eq("etablissement_id", etablissementId).maybeSingle();
     if (error) throw error;
     if (!ev) return null;
@@ -278,7 +285,7 @@ export const listerNotesEvaluation = createServerFn({ method: "GET" })
       evaluation: { id: ev.id, classeId: ev.classe_id, periodeId: ev.periode_id, trimestre: periode.trimestre,
         matiereId: ev.matiere_id, matiere: matiere?.nom ?? "Matière", titre: ev.titre, type: ev.type,
         bareme: Number(ev.bareme), date: ev.date_evaluation, statut: ev.statut,
-        motifRetour: ev.motif_retour, periodePubliee: periode.publiee },
+        motifRetour: ev.motif_retour, colonne: ev.colonne, periodePubliee: periode.publiee },
       eleves: (eleves ?? []).map((x: any) => ({
         eleveId: x.id, matricule: x.matricule,
         nom: [x.nom, x.postnom, x.prenom].filter(Boolean).join(" "),
@@ -541,6 +548,49 @@ export const calculerBulletinTrimestre = createServerFn({ method: "GET" })
     return synthese;
   });
 
+async function calculerAnnee(etablissementId: string, classeId: string) {
+  const anneeScolaire = await anneeActive(etablissementId);
+  const { data: periodes, error } = await db.from("periodes_scolaires").select("id, trimestre, publiee")
+    .eq("etablissement_id", etablissementId).eq("annee_scolaire", anneeScolaire).order("trimestre");
+  if (error) throw error;
+  if ((periodes ?? []).length !== 3) return null;
+  const bulletins = await Promise.all((periodes ?? []).map((p: any) => calculerPeriode(etablissementId, classeId, p.id)));
+  if (bulletins.some((b) => !b)) return null;
+  const trimestres = bulletins as NonNullable<typeof bulletins[number]>[];
+  const personnes = trimestres[0]?.lignes ?? [];
+  const annuel = personnes.map((eleve) => {
+    const matieresAnnuelles = eleve.matieres.map((matiere) => {
+      const moyennes = trimestres.map((b) => b.lignes.find((l) => l.eleveId === eleve.eleveId)?.matieres.find((m) => m.matiereId === matiere.matiereId));
+      const valeurs = moyennes.map((m) => m?.moyenne ?? null);
+      const complet = valeurs.every((x) => x !== null) && moyennes.every((m) => m?.complet);
+      const moyenne = complet
+        ? Math.round((valeurs.reduce((s, x) => s + (x ?? 0), 0) / 3) * 100) / 100
+        : null;
+      return { ...matiere, moyenne, complet };
+    });
+    const valides = matieresAnnuelles.filter((m) => m.moyenne !== null);
+    const poids = valides.reduce((s, m) => s + m.coefficient, 0);
+    const moyenne = poids ? Math.round((valides.reduce((s, m) => s + m.moyenne! * m.coefficient, 0) / poids) * 100) / 100 : null;
+    return { ...eleve, moyenne, rang: null as number | null, complet: matieresAnnuelles.length > 0 && matieresAnnuelles.every((m) => m.complet), matieres: matieresAnnuelles };
+  });
+  const complet = annuel.length > 0 && annuel.every((l) => l.complet) && trimestres.every((b) => b.completClasse);
+  const rangsDisponibles = complet && trimestres.every((b) => b.rangsDisponibles);
+  if (rangsDisponibles) {
+    const tries = [...annuel].filter((l) => l.moyenne !== null).sort((a, b) => b.moyenne! - a.moyenne!);
+    let rang = 0;
+    let precedente: number | null = null;
+    for (let i = 0; i < tries.length; i++) {
+      const ligne = tries[i];
+      if (!ligne) continue;
+      if (ligne.moyenne !== precedente) rang = i + 1;
+      ligne.rang = rang;
+      precedente = ligne.moyenne;
+    }
+  }
+  const publiee = trimestres.every((b) => b.publiee);
+  return { anneeScolaire, complet, rangsDisponibles, publiee, lignes: annuel };
+}
+
 export const calculerBilanAnnuel = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ classeId: id }).parse(d))
@@ -548,50 +598,15 @@ export const calculerBilanAnnuel = createServerFn({ method: "GET" })
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (acteur.role === "parent") throw new ErreurMetier("Les résultats annuels ne sont pas disponibles dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "prof"].includes(acteur.role)) return null;
-    const anneeScolaire = await anneeActive(acteur.etablissementId);
-    const { data: periodes, error } = await db.from("periodes_scolaires").select("id, trimestre, publiee")
-      .eq("etablissement_id", acteur.etablissementId).eq("annee_scolaire", anneeScolaire).order("trimestre");
-    if (error) throw error;
-    if ((periodes ?? []).length !== 3) return null;
-    const bulletins = await Promise.all((periodes ?? []).map((p: any) => calculerPeriode(acteur.etablissementId!, data.classeId, p.id)));
-    if (bulletins.some((b) => !b)) return null;
-    const trimestres = bulletins as NonNullable<typeof bulletins[number]>[];
     if (acteur.role === "prof") {
       const { data: affectation, error: erreurAffectation } = await db.from("matieres").select("id")
         .eq("etablissement_id", acteur.etablissementId).eq("classe_id", data.classeId).eq("professeur_id", acteur.userId);
       if (erreurAffectation) throw erreurAffectation;
       if (!affectation?.length) return null;
     }
-    const personnes = trimestres[0]?.lignes ?? [];
-    const annuel = personnes.map((eleve) => {
-      const matieresAnnuelles = eleve.matieres.map((matiere) => {
-        const moyennes = trimestres.map((b) => b.lignes.find((l) => l.eleveId === eleve.eleveId)?.matieres.find((m) => m.matiereId === matiere.matiereId));
-        const valeurs = moyennes.map((m) => m?.moyenne ?? null);
-        const complet = valeurs.every((x) => x !== null) && moyennes.every((m) => m?.complet);
-        const moyenne = complet
-          ? Math.round((valeurs.reduce((s, x) => s + (x ?? 0), 0) / 3) * 100) / 100
-          : null;
-        return { ...matiere, moyenne, complet };
-      });
-      const valides = matieresAnnuelles.filter((m) => m.moyenne !== null);
-      const poids = valides.reduce((s, m) => s + m.coefficient, 0);
-      const moyenne = poids ? Math.round((valides.reduce((s, m) => s + m.moyenne! * m.coefficient, 0) / poids) * 100) / 100 : null;
-      return { ...eleve, moyenne, rang: null as number | null, complet: matieresAnnuelles.length > 0 && matieresAnnuelles.every((m) => m.complet), matieres: matieresAnnuelles };
-    });
-    const complet = annuel.length > 0 && annuel.every((l) => l.complet) && trimestres.every((b) => b.completClasse);
-    const rangsDisponibles = complet && trimestres.every((b) => b.rangsDisponibles);
-    if (rangsDisponibles) {
-      const tries = [...annuel].filter((l) => l.moyenne !== null).sort((a, b) => b.moyenne! - a.moyenne!);
-      let rang = 0;
-      let precedente: number | null = null;
-      for (let i = 0; i < tries.length; i++) {
-        const ligne = tries[i];
-        if (!ligne) continue;
-        if (ligne.moyenne !== precedente) rang = i + 1;
-        ligne.rang = rang;
-        precedente = ligne.moyenne;
-      }
-    }
+    const bilan = await calculerAnnee(acteur.etablissementId, data.classeId);
+    if (!bilan) return null;
+    const { anneeScolaire, complet, rangsDisponibles, lignes: annuel } = bilan;
     if (acteur.role === "prof") {
       const { data: affectation, error: erreurAffectation } = await db.from("matieres").select("id")
         .eq("etablissement_id", acteur.etablissementId).eq("classe_id", data.classeId).eq("professeur_id", acteur.userId);
@@ -608,3 +623,62 @@ export const calculerBilanAnnuel = createServerFn({ method: "GET" })
     }
     return { anneeScolaire, complet, rangsDisponibles: acteur.role === "prof" ? false : rangsDisponibles, lignes: annuel };
   });
+
+export interface ResultatsEleve {
+  ecole: string;
+  anneeScolaire: string;
+  nom: string;
+  matricule: string;
+  classe: string;
+  trimestres: { titre: string; effectif: number; moyenne: number | null; rang: number | null; complet: boolean; matieres: MatiereBulletin[] }[];
+}
+
+/** Résultats publiés d'un seul élève, sans compte : matricule et code personnel sont tous deux nécessaires. */
+export const consulterResultats = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ matricule: z.string().max(40), code: z.string().max(40) }).parse(d))
+  .handler(({ data }) => executer(async (): Promise<{ resultats: ResultatsEleve }> => {
+    await limiter("resultats", 30, 15);
+    const matricule = normaliserMatricule(data.matricule);
+    const code = normaliserCode(data.code);
+    const refus = "Matricule ou code incorrect. Vérifiez la fiche remise par l'école.";
+    if (!matricule || !code) throw new ErreurMetier(refus);
+    const { data: acces, error } = await db.from("acces_resultats").select("student_id").eq("empreinte", await empreinte(code)).maybeSingle();
+    if (error) throw error;
+    const { data: eleve, error: erreurEleve } = acces
+      ? await db.from("students").select("id, etablissement_id, classe_id, nom, postnom, prenom")
+          .eq("id", acces.student_id).eq("matricule", matricule).eq("archive", false).maybeSingle()
+      : { data: null, error: null };
+    if (erreurEleve) throw erreurEleve;
+    if (!eleve) throw new ErreurMetier(refus);
+    const { data: ecole, error: erreurEcole } = await db.from("etablissements").select("nom, annee_scolaire, resultats_en_ligne")
+      .eq("id", eleve.etablissement_id).eq("actif", true).maybeSingle();
+    if (erreurEcole) throw erreurEcole;
+    if (!ecole?.resultats_en_ligne) throw new ErreurMetier("Votre école ne publie pas les résultats en ligne pour le moment.");
+    const resultats: ResultatsEleve = {
+      ecole: ecole.nom, anneeScolaire: ecole.annee_scolaire, matricule,
+      nom: [eleve.nom, eleve.postnom, eleve.prenom].filter(Boolean).join(" "), classe: "Sans classe", trimestres: [],
+    };
+    if (!eleve.classe_id) return { resultats };
+    const [{ data: classe, error: erreurClasse }, { data: periodes, error: erreurPeriodes }] = await Promise.all([
+      db.from("classes").select("niveau, section").eq("id", eleve.classe_id).single(),
+      db.from("periodes_scolaires").select("id").eq("etablissement_id", eleve.etablissement_id)
+        .eq("annee_scolaire", ecole.annee_scolaire).eq("publiee", true).order("trimestre"),
+    ]);
+    if (erreurClasse) throw erreurClasse;
+    if (erreurPeriodes) throw erreurPeriodes;
+    resultats.classe = `${classe.niveau} ${classe.section}`;
+    // Seule la ligne de cet élève sort du serveur, jamais celles de ses camarades.
+    const ajouter = (titre: string, bulletin: { lignes: LigneBulletin[]; rangsDisponibles: boolean } | null) => {
+      const ligne = bulletin?.lignes.find((l) => l.eleveId === eleve.id);
+      if (ligne) resultats.trimestres.push({ titre, effectif: bulletin!.lignes.length, moyenne: ligne.moyenne, rang: ligne.rang, complet: ligne.complet, matieres: ligne.matieres });
+    };
+    for (const p of periodes ?? []) {
+      const b = await calculerPeriode(eleve.etablissement_id, eleve.classe_id, p.id);
+      if (b?.publiee) ajouter(`${b.trimestre === 1 ? "1er" : `${b.trimestre}e`} trimestre`, b);
+    }
+    if ((periodes ?? []).length === 3) {
+      const annee = await calculerAnnee(eleve.etablissement_id, eleve.classe_id);
+      if (annee?.publiee) ajouter("Bilan annuel", annee);
+    }
+    return { resultats };
+  }));

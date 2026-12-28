@@ -12,7 +12,7 @@ import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { ecolesQueryOptions } from "@/lib/comptes-queries";
 import { creerEcole } from "@/lib/comptes.functions";
-import { formaterTelephone, normaliserTelephone } from "@/lib/telephone";
+import { normaliserTelephone } from "@/lib/telephone";
 
 import { CompteActions, EtatCompte, type CompteCible } from "./compte-actions";
 import { ComptesMinisterePanel } from "./comptes-ministere-panel";
@@ -128,7 +128,7 @@ export function EcolesPanel() {
       )}
 
       {ecoles.map((ecole) => (
-        <Carte key={ecole.id} flush>
+        <Carte key={ecole.id} flush className="lg:max-w-3xl">
           <div className="flex flex-col gap-1 border-b border-border bg-muted px-3 py-2.5">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
               <h2 className="text-base leading-tight">{ecole.nom}</h2>
@@ -151,7 +151,7 @@ export function EcolesPanel() {
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <b className="truncate">{p.nom}</b>
                 <span className="text-[12.5px] text-muted-foreground tabular-nums">
-                  {formaterTelephone(p.telephone)}
+                  {p.telephone}
                 </span>
                 <span className="flex flex-wrap gap-1.5">
                   <Chip ton="info">Préfet</Chip>
