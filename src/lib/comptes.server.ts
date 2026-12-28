@@ -59,13 +59,13 @@ export async function etablissementAbonne(etablissementId: string): Promise<bool
 
 /** Charge le rôle du compte connecté et vérifie côté base qu'il est toujours valable. */
 export async function chargerActeur(supabase: Client, userId: string): Promise<ActeurVerifie> {
-  const [{ data: r }, { data: p }] = await Promise.all([
+  const [{ data: r, error: erreurRole }, { data: p, error: erreurProfil }] = await Promise.all([
     supabase.from("user_roles").select("role, etablissement_id").eq("user_id", userId).maybeSingle(),
     supabase.from("profiles").select("nom").eq("id", userId).maybeSingle(),
   ]);
+  if (erreurRole) throw erreurRole;
+  if (erreurProfil) throw erreurProfil;
   if (!r || !p || !estRole(r.role)) throw new ErreurMetier("Votre compte n'est pas configuré.");
-  const { data: valide } = await supabase.rpc("has_role", { _user_id: userId, _role: r.role });
-  if (valide !== true) throw new ErreurMetier("Votre compte n'a plus accès à cette action.");
   return { userId, role: r.role, etablissementId: r.etablissement_id, nom: p.nom };
 }
 

@@ -88,7 +88,7 @@ export const listerPeriodes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<PeriodeListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return [];
+    if (acteur.role === "parent") throw new ErreurMetier("Les résultats ne sont pas disponibles dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "prof"].includes(acteur.role)) return [];
     const anneeScolaire = await anneeActive(acteur.etablissementId);
     let requete = db.from("periodes_scolaires").select("id, annee_scolaire, trimestre, date_debut, date_fin, publiee")
@@ -149,7 +149,7 @@ export const listerEvaluations = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ classeId: id, periodeId: id }).parse(d))
   .handler(async ({ context, data }): Promise<EvaluationListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return [];
+    if (acteur.role === "parent") throw new ErreurMetier("Les résultats ne sont pas disponibles dans l'espace Parent.");
     const etablissementId = acteur.etablissementId;
     if (!etablissementId || !["dir", "direction", "prof"].includes(acteur.role)) return [];
     const [{ data: classe, error: erreurClasse }, { data: periode, error: erreurPeriode }] = await Promise.all([
@@ -249,7 +249,7 @@ export const listerNotesEvaluation = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ evaluationId: id }).parse(d))
   .handler(async ({ context, data }): Promise<{ evaluation: EvaluationListe; eleves: LigneNote[] } | null> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return null;
+    if (acteur.role === "parent") throw new ErreurMetier("Les notes ne sont pas disponibles dans l'espace Parent.");
     const etablissementId = acteur.etablissementId;
     if (!etablissementId || !["dir", "direction", "prof"].includes(acteur.role)) return null;
     const { data: ev, error } = await db.from("evaluations")
@@ -519,7 +519,7 @@ export const calculerBulletinTrimestre = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ classeId: id, periodeId: id }).parse(d))
   .handler(async ({ context, data }): Promise<BulletinCalcule | null> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return null;
+    if (acteur.role === "parent") throw new ErreurMetier("Les bulletins ne sont pas disponibles dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "prof"].includes(acteur.role)) return null;
     const synthese = await calculerPeriode(acteur.etablissementId, data.classeId, data.periodeId);
     if (!synthese) return null;
@@ -546,7 +546,7 @@ export const calculerBilanAnnuel = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ classeId: id }).parse(d))
   .handler(async ({ context, data }): Promise<{ anneeScolaire: string; complet: boolean; rangsDisponibles: boolean; lignes: LigneBulletin[] } | null> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return null;
+    if (acteur.role === "parent") throw new ErreurMetier("Les résultats annuels ne sont pas disponibles dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "prof"].includes(acteur.role)) return null;
     const anneeScolaire = await anneeActive(acteur.etablissementId);
     const { data: periodes, error } = await db.from("periodes_scolaires").select("id, trimestre, publiee")

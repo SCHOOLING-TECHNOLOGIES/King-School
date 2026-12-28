@@ -1,20 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Bell, BookOpenCheck, ClipboardList, Wallet } from "lucide-react";
+import { AlertTriangle, Bell, BookOpenCheck, ClipboardList } from "lucide-react";
 
 import { Carte, TitreSection } from "@/components/ks/carte";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { listerConvocations } from "@/lib/convocations.functions";
-import { listerFinances } from "@/lib/finances.functions";
 import { listerIncidents, listerJustificatifs } from "@/lib/vie-scolaire.functions";
 import { listerClasses, listerEleves } from "@/lib/scolarite.functions";
 import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
-const usd = (n: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD" }).format(n);
-
 function Indicateur({ titre, valeur, icone: Icone, onglet, detail }: {
-  titre: string; valeur: string | number; icone: typeof Wallet; onglet: string; detail: string;
+  titre: string; valeur: string | number; icone: typeof BookOpenCheck; onglet: string; detail: string;
 }) {
   return <Link to="/app/$onglet" params={{ onglet }} className="block rounded-[14px] focus-visible:outline-2 focus-visible:outline-ring">
     <Carte className="h-full transition-colors hover:border-brand/40">
@@ -33,15 +30,12 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
   const incidents = useQuery({ queryKey: ["dashboard", "incidents"], queryFn: () => listerIncidents(), enabled: statistiquesActives && (role === "dir" || role === "direction") });
   const justificatifs = useQuery({ queryKey: ["dashboard", "justificatifs"], queryFn: () => listerJustificatifs(), enabled: statistiquesActives && (role === "dir" || role === "direction") });
   const convocations = useQuery({ queryKey: ["dashboard", "convocations"], queryFn: () => listerConvocations(), enabled: statistiquesActives && (role === "dir" || role === "direction") });
-  const finances = useQuery({ queryKey: ["dashboard", "finances"], queryFn: () => listerFinances(), enabled: statistiquesActives && (role === "dir" || role === "direction"), retry: false });
   const noms = new Map((eleves.data ?? []).map((e) => [e.id, `${e.nom} ${e.prenom}`]));
   const elevesActifs = (eleves.data ?? []).filter((e) => !e.archive);
   const classesActives = (classes.data ?? []).filter((c) => !c.archivee);
   const incidentsEnAttente = (incidents.data ?? []).filter((i: any) => i.statut === "a_valider");
   const justificatifsEnAttente = (justificatifs.data ?? []).filter((j: any) => j.statut === "a_traiter");
   const convocationsNouvelles = (convocations.data ?? []).filter((c: any) => c.statut === "nouvelle");
-  const soldes = finances.data?.eleves ?? [];
-  const totalRestant = Number(soldes.reduce((t: number, e: any) => t + (e.archive ? 0 : Number(e.soldeUsd)), 0).toFixed(2));
   if (mode.isPending) return <p className="text-sm text-muted-foreground">Vérification de l’accès…</p>;
   if (mode.data?.mode !== "abonne") return <div className="flex flex-col gap-3">
     <div><h1 className="text-xl">Accueil</h1><p className="text-xs text-muted-foreground">Vue d’ensemble de {compte.etablissement?.nom ?? "votre école"}.</p></div>
@@ -66,7 +60,6 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
       <Indicateur titre="Incidents à valider" valeur={incidents.isError ? "—" : incidentsEnAttente.length} icone={AlertTriangle} onglet="rapports" detail="Signalements en attente" />
       <Indicateur titre="Justificatifs à traiter" valeur={justificatifs.isError ? "—" : justificatifsEnAttente.length} icone={ClipboardList} onglet="justificatifs" detail="Demandes des parents" />
       <Indicateur titre="Convocations nouvelles" valeur={convocations.isError ? "—" : convocationsNouvelles.length} icone={Bell} onglet="convocations" detail="Suivi des familles" />
-      <Indicateur titre="Soldes restants" valeur={finances.isError ? "—" : usd(totalRestant)} icone={Wallet} onglet="finances" detail="Total des frais non réglés" />
     </div>
     <Carte>
       <TitreSection className="mt-0">À suivre</TitreSection>
@@ -76,6 +69,6 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
         {convocationsNouvelles.slice(0, 2).map((c: any) => <Link key={c.id} to="/app/$onglet" params={{ onglet: "convocations" }} className="rounded-lg border border-border p-2 text-sm hover:bg-muted"><b>Convocation nouvelle</b><p className="text-xs text-muted-foreground">{noms.get(c.student_id) ?? "Élève"} · {c.date_convocation}</p></Link>)}
       </div> : <p className="text-sm text-muted-foreground">Aucune alerte en attente pour le moment.</p>}
     </Carte>
-    {(incidents.isError || justificatifs.isError || convocations.isError || finances.isError) && <p className="text-xs text-muted-foreground">Certains indicateurs attendent encore l’activation de leur module dans la base.</p>}
+    {(incidents.isError || justificatifs.isError || convocations.isError) && <p className="text-xs text-muted-foreground">Certains indicateurs attendent encore l’activation de leur module dans la base.</p>}
   </div>;
 }

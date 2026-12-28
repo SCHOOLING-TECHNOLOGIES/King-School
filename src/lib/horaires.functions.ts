@@ -13,6 +13,7 @@ export const listerHoraires = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux horaires n'est pas disponible dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "disc", "prof", "surv"].includes(acteur.role)) return [];
     let classeIds: string[] | null = null;
     if (acteur.role === "prof") {
@@ -20,16 +21,6 @@ export const listerHoraires = createServerFn({ method: "GET" })
         .eq("etablissement_id", acteur.etablissementId).eq("professeur_id", acteur.userId);
       if (error) throw error;
       classeIds = [...new Set((data ?? []).map((x: any) => x.classe_id))];
-    } else if (acteur.role === "parent") {
-      const { data: liens, error } = await db.from("student_parents").select("student_id")
-        .eq("etablissement_id", acteur.etablissementId).eq("parent_user_id", acteur.userId);
-      if (error) throw error;
-      const ids = [...new Set((liens ?? []).map((x: any) => x.student_id))];
-      if (!ids.length) return [];
-      const { data: eleves, error: erreurEleves } = await db.from("students").select("classe_id")
-        .eq("etablissement_id", acteur.etablissementId).in("id", ids);
-      if (erreurEleves) throw erreurEleves;
-      classeIds = [...new Set((eleves ?? []).map((x: any) => x.classe_id).filter(Boolean))];
     }
     if (classeIds && !classeIds.length) return [];
     let requete = db.from("horaires_cours")

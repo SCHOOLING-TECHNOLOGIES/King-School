@@ -32,7 +32,8 @@ export const ROLES_GERES_PAR_PREFET: readonly Role[] = [
 export function peutGererCompte(acteur: Acteur, cible: CibleCompte): boolean {
   if (cible.userId !== undefined && cible.userId === acteur.userId) return false;
   if (acteur.role === "plateforme") {
-    return cible.role === "dir" && cible.etablissementId !== null;
+    return (cible.role === "dir" && cible.etablissementId !== null) ||
+      (cible.role === "minedu_admin" && cible.etablissementId === null);
   }
   if (acteur.role === "dir") {
     return (

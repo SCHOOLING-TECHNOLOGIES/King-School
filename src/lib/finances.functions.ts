@@ -20,7 +20,7 @@ export const listerFinances = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return { taux: null, tauxDate: null, eleves: [] };
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux finances n'est pas disponible dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "caisse"].includes(acteur.role)) {
       return { taux: null, tauxDate: null, eleves: [] };
     }

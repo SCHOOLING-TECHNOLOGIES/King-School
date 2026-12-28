@@ -15,6 +15,7 @@ import { creerEcole } from "@/lib/comptes.functions";
 import { formaterTelephone, normaliserTelephone } from "@/lib/telephone";
 
 import { CompteActions, EtatCompte, type CompteCible } from "./compte-actions";
+import { ComptesMinisterePanel } from "./comptes-ministere-panel";
 
 const VIDE = {
   nom: "",
@@ -163,6 +164,14 @@ export function EcolesPanel() {
         </Carte>
       ))}
 
+      {import.meta.env.VITE_KS_MINISTRY_ACCOUNTS === "true" ? <ComptesMinisterePanel /> : (
+        <Carte>
+          <h2 className="text-base">Comptes Ministère</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Prêts à être activés après le déploiement du rôle et des politiques Supabase dédiés.
+          </p>
+        </Carte>
+      )}
       <NouvelleEcole ouvert={creation} onFermer={() => setCreation(false)} />
       <CompteActions compte={cible} cleListe={ecolesQueryOptions.queryKey} onFermer={() => setCible(null)} />
     </>
