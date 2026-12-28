@@ -306,4 +306,3 @@ function dessinerBulletin(p: PDFPage, f: Polices, o: Parameters<typeof bulletins
   ecrire(p, "Le Chef d'établissement, nom et signature", G + L - 160, y, { f: f.n, t: 8, l: 160 });
   ecrire(p, "Ce bulletin est sans valeur s'il est raturé, surchargé, ou sans la signature et le sceau de l'école. Édité avec KIN SCHOOL.", G, 14, { f: f.n, t: 6.5, c: GRIS });
 }
-
