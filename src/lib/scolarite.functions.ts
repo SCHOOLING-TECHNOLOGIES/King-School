@@ -57,6 +57,7 @@ export const listerClasses = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<ClasseListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (acteur.role === "plateforme" || !acteur.etablissementId) return [];
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux classes n'est pas disponible dans l'espace Parent.");
     let classeIds: string[] | null = null;
     if (acteur.role === "prof") {
       const { data, error } = await db.from("matieres").select("classe_id")
@@ -103,6 +104,23 @@ export const listerEleves = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<EleveListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (acteur.role === "plateforme" || !acteur.etablissementId) return [];
+
+    if (acteur.role === "parent") {
+      const { data: liens, error: erreurLiens } = await db.from("student_parents").select("student_id")
+        .eq("etablissement_id", acteur.etablissementId).eq("parent_user_id", acteur.userId);
+      if (erreurLiens) throw erreurLiens;
+      const ids = [...new Set((liens ?? []).map((x: any) => x.student_id))];
+      if (!ids.length) return [];
+      const { data: enfants, error } = await db.from("students")
+        .select("id, matricule, nom, postnom, prenom, archive")
+        .eq("etablissement_id", acteur.etablissementId).in("id", ids).order("nom").order("prenom");
+      if (error) throw error;
+      return (enfants ?? []).map((x: any) => ({
+        id: x.id, matricule: x.matricule, nom: x.nom, postnom: x.postnom, prenom: x.prenom,
+        dateNaissance: null, sexe: null, adresse: "", classeId: null, classe: "", archive: x.archive,
+        parents: [], historique: [],
+      }));
+    }
 
     let classesAutorisees: string[] | null = null;
     let elevesParent: string[] | null = null;
@@ -416,8 +434,9 @@ export const listerMatieres = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ classeId: idSchema }).parse(d))
   .handler(async ({ context, data }): Promise<MatiereListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux matières n'est pas disponible dans l'espace Parent.");
     const etablissementId = exigerEcole(acteur.etablissementId);
-    if (!["dir", "direction", "prof", "parent"].includes(acteur.role)) return [];
+    if (!["dir", "direction", "prof"].includes(acteur.role)) return [];
     const { data: classe, error: erreurClasse } = await db.from("classes").select("id")
       .eq("id", data.classeId).eq("etablissement_id", etablissementId).maybeSingle();
     if (erreurClasse) throw erreurClasse;
@@ -427,17 +446,6 @@ export const listerMatieres = createServerFn({ method: "GET" })
         .eq("classe_id", data.classeId).eq("professeur_id", acteur.userId).limit(1).maybeSingle();
       if (erreurAttribution) throw erreurAttribution;
       if (!attribution) return [];
-    }
-    if (acteur.role === "parent") {
-      const { data: liens, error: erreurLiens } = await db.from("student_parents").select("student_id")
-        .eq("etablissement_id", etablissementId).eq("parent_user_id", acteur.userId);
-      if (erreurLiens) throw erreurLiens;
-      const elevesIds = (liens ?? []).map((x: any) => x.student_id);
-      if (!elevesIds.length) return [];
-      const { data: enfant, error: erreurEnfant } = await db.from("students").select("id")
-        .eq("classe_id", data.classeId).in("id", elevesIds).maybeSingle();
-      if (erreurEnfant) throw erreurEnfant;
-      if (!enfant) return [];
     }
     let requete = db.from("matieres").select("id, nom, coefficient, professeur_id")
       .eq("classe_id", data.classeId).eq("etablissement_id", etablissementId).order("nom");

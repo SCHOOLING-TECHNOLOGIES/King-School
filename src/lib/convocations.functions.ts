@@ -12,8 +12,9 @@ export const listerConvocations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return [];
-    if (!acteur.etablissementId || !["dir", "direction", "disc"].includes(acteur.role)) return [];
+    if (acteur.role === "parent") throw new ErreurMetier("Les convocations ne sont pas disponibles dans l'espace Parent.");
+    if (!acteur.etablissementId) return [];
+    if (!["dir", "direction", "disc"].includes(acteur.role)) return [];
     let requete = db.from("convocations")
       .select("id, student_id, motif, message, date_convocation, statut, auteur_id, consultee_le, cloturee_le, cloturee_par, created_at")
       .eq("etablissement_id", acteur.etablissementId)
@@ -58,8 +59,12 @@ export const creerConvocation = createServerFn({ method: "POST" })
 export const consulterConvocation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ convocationId: uuid }).parse(d))
-  .handler(() => executer(async () => {
-    throw new ErreurMetier("Les convocations ne sont pas disponibles dans l'espace Parent.");
+  .handler(({ context }) => executer(async () => {
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role === "parent") {
+      throw new ErreurMetier("Les convocations ne sont pas disponibles dans l'espace Parent.");
+    }
+    throw new ErreurMetier("Cette action n'est pas disponible.");
   }));
 
 export const cloturerConvocation = createServerFn({ method: "POST" })

@@ -41,9 +41,9 @@ describe("Gestion des comptes", () => {
 });
 
 describe("Onglets par rôle", () => {
-  it("le Parent n'a accès qu'à l'accueil et au signalement d'absence", () => {
-    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "justifier"]);
-    for (const id of ["notes", "resultats", "presences", "frais", "convocations", "abonnement", "horaire"]) {
+  it("le Parent accède à l'accueil, aux horaires, aux convocations et au signalement", () => {
+    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "horaires", "convocations", "justifier"]);
+    for (const id of ["notes", "resultats", "presences", "frais", "abonnement", "horaire"]) {
       expect(ongletAutorise("parent", id)).toBe(false);
     }
   });

@@ -15,6 +15,7 @@ import { HorairesPanel } from "@/components/horaires/horaires-panel";
 import { AbonnementPanel } from "@/components/saas/abonnement-panel";
 import { DashboardPanel } from "@/components/dashboard/dashboard-panel";
 import { ParentAccueilPanel } from "@/components/dashboard/parent-accueil-panel";
+import { MineduAdminPanel } from "@/components/dashboard/minedu-admin-panel";
 import { Button } from "@/components/ui/button";
 import { comptesQueryOptions, ecolesQueryOptions } from "@/lib/comptes-queries";
 import { ongletAutorise, ongletsDe, premierOnglet } from "@/lib/roles";
@@ -69,6 +70,7 @@ function PageOnglet() {
 
   if (role === "dir" && id === "plus") return <ComptesPanel compte={compte} />;
   if (role === "plateforme" && id === "ecoles") return <EcolesPanel />;
+  if (role === "minedu_admin" && id === "accueil") return <MineduAdminPanel />;
   if (id === "accueil" && (role === "dir" || role === "direction")) return <DashboardPanel compte={compte} />;
   if (id === "accueil" && role === "parent") return <ParentAccueilPanel compte={compte} />;
   if (["evaluations", "resultats", "notes"].includes(id)) return <ResultatsPanel compte={compte} />;
@@ -77,7 +79,7 @@ function PageOnglet() {
   if (["justificatifs", "justifier"].includes(id)) return <JustificatifsPanel compte={compte} />;
   if (["finances", "encaisser", "soldes", "historique", "frais"].includes(id)) return <FinancesPanel compte={compte} onglet={id} />;
   if (id === "convocations") return <ConvocationsPanel compte={compte} />;
-  if (id === "abonnement" && (role === "dir" || role === "parent")) return <AbonnementPanel />;
+  if (id === "abonnement" && role === "dir") return <AbonnementPanel />;
   if (["horaire", "horaires"].includes(id)) return <HorairesPanel compte={compte} />;
   if ((id === "eleves" || id === "classes") && compte.etablissement) {
     return <ScolaritePanel compte={compte} onglet={id} />;

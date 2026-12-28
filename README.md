@@ -1,4 +1,4 @@
-# KING SCHOOL
+# KIN SCHOOL
 
 Application de gestion scolaire multi-écoles pour les établissements de la République démocratique du Congo. L'interface est en français et conçue pour les téléphones.
 

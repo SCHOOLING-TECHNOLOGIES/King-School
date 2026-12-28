@@ -71,6 +71,7 @@ export const listerSessionsAppel = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ classeId: id }).parse(d))
   .handler(async ({ context, data }): Promise<SessionAppelListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux appels n'est pas disponible dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "prof", "surv"].includes(acteur.role)) return [];
     await verifierClasseActeur(acteur.userId, acteur.role, acteur.etablissementId, data.classeId);
     const { data: sessions, error } = await db.from("sessions_appel")
@@ -104,6 +105,7 @@ export const listerPresenceSession = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ sessionId: id }).parse(d))
   .handler(async ({ context, data }): Promise<{ session: SessionAppelListe; eleves: PresenceLigne[] } | null> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux présences n'est pas disponible dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "prof", "surv"].includes(acteur.role)) return null;
     const { data: session, error } = await db.from("sessions_appel")
       .select("id, classe_id, date_appel, periode").eq("id", data.sessionId)
@@ -196,7 +198,7 @@ export const listerPresencesEleve = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ eleveId: id }).parse(d))
   .handler(async ({ context, data }) => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return [];
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux présences n'est pas disponible dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "prof", "surv"].includes(acteur.role)) return [];
     const { data: eleve, error } = await db.from("students").select("id, classe_id")
       .eq("id", data.eleveId).eq("etablissement_id", acteur.etablissementId).maybeSingle();
@@ -225,7 +227,7 @@ export const listerIncidents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return [];
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux incidents n'est pas disponible dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "disc", "prof", "surv"].includes(acteur.role)) return [];
     let requete = db.from("incidents").select("id, student_id, date_incident, type, motif, statut, auteur_id, valide_par")
       .eq("etablissement_id", acteur.etablissementId).order("date_incident", { ascending: false }).limit(100);
@@ -310,7 +312,7 @@ export const listerSanctions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") return [];
+    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux sanctions n'est pas disponible dans l'espace Parent.");
     if (!acteur.etablissementId || !["dir", "direction", "disc"].includes(acteur.role)) return [];
     let requete = db.from("sanctions").select("id, incident_id, student_id, type, date_sanction, motif, created_at")
       .eq("etablissement_id", acteur.etablissementId).order("date_sanction", { ascending: false }).limit(100);

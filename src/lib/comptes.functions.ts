@@ -134,6 +134,42 @@ export const listerComptes = createServerFn({ method: "GET" })
       .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   });
 
+/** Comptes institutionnels du Ministère, visibles uniquement par la Plateforme. */
+export const listerComptesMinistere = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<CompteListe[]> => {
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role !== "plateforme") return [];
+    const { data: roles, error } = await supabaseAdmin.from("user_roles")
+      .select("user_id, role").eq("role", "minedu_admin").is("etablissement_id", null);
+    if (error) throw error;
+    const ids = roles.map((x) => x.user_id);
+    if (!ids.length) return [];
+    const { data: profils, error: erreurProfils } = await supabaseAdmin.from("profiles")
+      .select("id, nom, telephone, actif, doit_changer_mdp").in("id", ids);
+    if (erreurProfils) throw erreurProfils;
+    return (profils ?? []).map((profil) => ({
+      id: profil.id, nom: profil.nom, telephone: profil.telephone, role: "minedu_admin",
+      actif: profil.actif, doitChangerMdp: profil.doit_changer_mdp, estMoi: profil.id === acteur.userId,
+    })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  });
+
+/** La Plateforme crée un compte Ministère isolé, sans établissement. */
+export const creerCompteMinistere = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ nom: nomSchema, telephone: telephoneSchema, motDePasse: motDePasseSchema }).parse(d))
+  .handler(({ context, data }) => executer(async () => {
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    exigerGestion(acteur, { role: "minedu_admin", etablissementId: null });
+    const id = await creerCompteInterne({
+      nom: data.nom, telephone: data.telephone, role: "minedu_admin", etablissementId: null, motDePasse: data.motDePasse,
+    });
+    await ecrireJournal({ etablissementId: null, acteur, action: "Compte Ministère créé",
+      cible: `${data.nom} · ${LIBELLE_ROLE.minedu_admin}`,
+      apres: { nom: data.nom, telephone: data.telephone, role: "minedu_admin" } });
+    return { id };
+  }));
+
 /** Le Préfet crée un compte dans sa propre école. */
 export const creerCompte = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

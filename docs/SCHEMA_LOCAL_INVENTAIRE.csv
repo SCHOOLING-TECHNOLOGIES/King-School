@@ -1,0 +1,279 @@
+﻿source,migration,table,column,declaration
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,nom,text not null check (char_length(btrim(nom)) between 2 and 120)
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,ville,text not null default '' check (char_length(ville) <= 80)
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,annee_scolaire,text not null default '2026-2027' check (char_length(annee_scolaire) between 4 and 20)
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,taux_usd_cdf,"numeric(12,2) not null default 2800 check (taux_usd_cdf > 0)"
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,taux_date,date not null default current_date
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,actif,boolean not null default true
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.etablissements,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.profiles,id,uuid primary key references auth.users(id) on delete cascade
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.profiles,nom,text not null check (char_length(btrim(nom)) between 2 and 120)
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.profiles,telephone,"text not null unique check (telephone ~ '^\+[1-9][0-9]{7,14}$')"
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.profiles,actif,boolean not null default true
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.profiles,doit_changer_mdp,boolean not null default true
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.profiles,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.profiles,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.user_roles,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.user_roles,user_id,uuid not null unique references auth.users(id) on delete cascade
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.user_roles,role,public.app_role not null
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.user_roles,etablissement_id,uuid references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.user_roles,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,etablissement_id,uuid references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,auteur_id,uuid
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,auteur_nom,text not null
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,action,text not null check (char_length(action) between 1 and 200)
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,cible,text
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,avant,jsonb
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,apres,jsonb
+drizzle,drizzle\migrations\0000_fondations_ecoles_comptes_roles_journal.sql,public.journal,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,annee_scolaire,text not null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,niveau,text not null check (char_length(btrim(niveau)) between 2 and 40)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,section,text not null default 'A' check (char_length(btrim(section)) between 1 and 8)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,titulaire_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,frais_usd,"numeric(12,2) not null default 0 check (frais_usd >= 0)"
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,archivee,boolean not null default false
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.classes,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,classe_id,uuid not null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,nom,text not null check (char_length(btrim(nom)) between 2 and 80)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,coefficient,"numeric(6,2) not null default 1 check (coefficient > 0)"
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,professeur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.matieres,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,classe_id,uuid
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,matricule,text not null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,nom,text not null check (char_length(btrim(nom)) between 2 and 80)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,postnom,text not null default '' check (char_length(postnom) <= 80)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,prenom,text not null check (char_length(btrim(prenom)) between 2 and 80)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,date_naissance,date
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,sexe,"text check (sexe in ('F', 'M'))"
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,adresse,text not null default '' check (char_length(adresse) <= 240)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,photo_url,text
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,archive,boolean not null default false
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.students,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_parents,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_parents,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_parents,student_id,uuid not null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_parents,parent_user_id,uuid not null references public.profiles(id) on delete cascade
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_parents,lien,text not null default 'Parent' check (char_length(btrim(lien)) between 2 and 40)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_parents,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,student_id,uuid not null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,ancienne_classe_id,uuid
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,nouvelle_classe_id,uuid
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,motif,text not null default '' check (char_length(motif) <= 240)
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_changements,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_counters,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_counters,annee,smallint not null
+drizzle,drizzle\migrations\0001_eleves_classes.sql,public.student_counters,dernier_numero,integer not null default 0 check (dernier_numero between 0 and 9999)
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,annee_scolaire,text not null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,trimestre,smallint not null check (trimestre between 1 and 3)
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,date_debut,date
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,date_fin,date
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,publiee,boolean not null default false
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,publiee_par,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,publiee_le,timestamptz
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.periodes_scolaires,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,classe_id,uuid not null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,periode_id,uuid not null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,matiere_id,uuid not null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,titre,text not null check (char_length(btrim(titre)) between 2 and 120)
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,type,"text not null check (type in ('interrogation','devoir','dictee','composition','travail_pratique','autre'))"
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,bareme,"numeric(7,2) not null check (bareme > 0)"
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,date_evaluation,date not null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,statut,"text not null default 'saisie' check (statut in ('saisie','a_valider','a_corriger','validee'))"
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,motif_retour,text not null default '' check (char_length(motif_retour) <= 500)
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,validee_par,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,validee_le,timestamptz
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.evaluations,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes,evaluation_id,uuid not null references public.evaluations(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes,student_id,uuid not null references public.students(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes,valeur,"numeric(7,2) not null check (valeur >= 0)"
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,evaluation_id,uuid not null references public.evaluations(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,student_id,uuid not null references public.students(id) on delete cascade
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,ancienne_valeur,"numeric(7,2)"
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,nouvelle_valeur,"numeric(7,2)"
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0002_notes_evaluations.sql,public.notes_log,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sessions_appel,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sessions_appel,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sessions_appel,classe_id,uuid not null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sessions_appel,date_appel,date not null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sessions_appel,periode,text not null default 'Matin' check (char_length(btrim(periode)) between 2 and 40)
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sessions_appel,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sessions_appel,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,session_id,uuid not null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,student_id,uuid not null references public.students(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,statut,"text not null check (statut in ('P','R','J','A'))"
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,heure_retard,time
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,motif,text not null default '' check (char_length(motif) <= 240)
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.presences,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,student_id,uuid not null references public.students(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,date_incident,date not null default current_date
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,type,"text not null check (type in ('retard_repetitif','absence_non_justifiee','perturbation','comportement','autre'))"
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,motif,text not null check (char_length(btrim(motif)) between 3 and 1000)
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,statut,"text not null default 'a_valider' check (statut in ('a_valider','valide','rejete'))"
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,valide_par,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,valide_le,timestamptz
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.incidents,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,student_id,uuid not null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,parent_user_id,uuid not null references public.profiles(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,date_absence,date not null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,texte,text not null check (char_length(btrim(texte)) between 3 and 1000)
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,statut,"text not null default 'a_traiter' check (statut in ('a_traiter','valide','rejete'))"
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,reponse,text not null default '' check (char_length(reponse) <= 500)
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,traite_par,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,traite_le,timestamptz
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.justificatifs,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,incident_id,uuid not null references public.incidents(id) on delete cascade
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,student_id,uuid not null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,type,"text not null check (type in ('observation','avertissement','retenue','exclusion'))"
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,date_sanction,date not null default current_date
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,motif,text not null default '' check (char_length(motif) <= 1000)
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0003_presences_discipline.sql,public.sanctions,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,student_id,uuid not null
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,annee_scolaire,text not null check (char_length(annee_scolaire) between 4 and 20)
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,montant_usd,"numeric(12,2) not null check (montant_usd >= 0)"
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,motif,text not null check (char_length(btrim(motif)) between 3 and 500)
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,auteur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0004_finances.sql,public.ajustements_frais,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0004_finances.sql,public.compteurs_paiements,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0004_finances.sql,public.compteurs_paiements,annee,smallint not null
+drizzle,drizzle\migrations\0004_finances.sql,public.compteurs_paiements,dernier_numero,integer not null default 0 check (dernier_numero >= 0)
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,student_id,uuid not null
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,annee_scolaire,text not null check (char_length(annee_scolaire) between 4 and 20)
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,numero_recu,text not null
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,montant,"numeric(12,2) not null check (montant > 0)"
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,devise,"text not null check (devise in ('USD','CDF'))"
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,taux_applique,"numeric(12,2)"
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,taux_date,date
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,montant_usd,"numeric(12,2) not null check (montant_usd > 0)"
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,mode,"text not null check (mode in ('especes','mobile_money','banque','cheque','autre'))"
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,reference,text not null default '' check (char_length(reference) <= 100)
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,date_paiement,date not null
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,motif,text not null check (char_length(btrim(motif)) between 3 and 240)
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,auteur_id,uuid not null references public.profiles(id)
+drizzle,drizzle\migrations\0004_finances.sql,public.paiements,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,student_id,uuid not null
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,motif,text not null check (char_length(btrim(motif)) between 3 and 160)
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,message,text not null check (char_length(btrim(message)) between 3 and 1200)
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,date_convocation,date not null
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,statut,"text not null default 'nouvelle' check (statut in ('nouvelle','consultee','cloturee'))"
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,auteur_id,uuid not null references public.profiles(id)
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,consultee_le,timestamptz
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,cloturee_le,timestamptz
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,cloturee_par,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0005_convocations.sql,public.convocations,updated_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,id,uuid primary key default gen_random_uuid()
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,etablissement_id,uuid not null references public.etablissements(id) on delete cascade
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,classe_id,uuid not null
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,matiere_id,uuid not null
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,professeur_id,uuid references public.profiles(id) on delete set null
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,jour,smallint not null check (jour between 1 and 7)
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,periode,integer not null check (periode between 1 and 24)
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,heure_debut,time
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,heure_fin,time
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,created_at,timestamptz not null default now()
+drizzle,drizzle\migrations\0006_horaires.sql,public.horaires_cours,updated_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,id,uuid primary key default gen_random_uuid()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,code,"text not null unique check (code ~ '^[a-z0-9_]{2,50}$')"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,audience,"text not null check (audience in ('school','parent'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,name,text not null check (char_length(btrim(name)) between 2 and 100)
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,price_minor,bigint not null default 0 check (price_minor >= 0)
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,currency,text not null default 'USD' check (currency ~ '^[A-Z]{3}$')
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,billing_period_months,smallint not null default 3 check (billing_period_months = 3)
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,active,boolean not null default false
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscription_plans,created_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,id,uuid primary key default gen_random_uuid()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,school_id,uuid references public.etablissements(id) on delete restrict
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,school_subscriber_user_id,uuid references auth.users(id) on delete restrict
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,parent_user_id,uuid references auth.users(id) on delete restrict
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,plan_id,uuid not null references public.ks3_subscription_plans(id) on delete restrict
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,status,"text not null default 'trial' check (status in ('trial','active','past_due','cancelled','expired'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,current_period_start,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,current_period_end,timestamptz not null
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,cancel_at_period_end,boolean not null default false
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,provider,"text not null default 'mock' check (provider in ('mock','flexmobile'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,provider_customer_ref,text
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,provider_subscription_ref,text
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,created_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_subscriptions,updated_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_definitions,id,uuid primary key default gen_random_uuid()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_definitions,code,"text not null check (code ~ '^[a-z0-9_]{2,50}$')"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_definitions,audience,"text not null check (audience in ('school','parent'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_definitions,free_limit,bigint check (free_limit is null or free_limit >= 0)
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_definitions,period,"text not null default 'school_year' check (period in ('lifetime','month','quarter','school_year'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_definitions,active,boolean not null default true
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_definitions,updated_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,id,uuid primary key default gen_random_uuid()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,school_id,uuid references public.etablissements(id) on delete cascade
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,school_subscriber_user_id,uuid references auth.users(id) on delete cascade
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,parent_user_id,uuid references auth.users(id) on delete cascade
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,quota_id,uuid not null references public.ks3_quota_definitions(id) on delete restrict
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,period_start,date not null
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,period_end,date not null
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,used,bigint not null default 0 check (used >= 0)
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_quota_usage,updated_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,id,uuid primary key default gen_random_uuid()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,subscription_id,uuid not null references public.ks3_subscriptions(id) on delete restrict
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,provider,"text not null default 'mock' check (provider in ('mock','flexmobile'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,provider_event_id,text
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,idempotency_key,text not null
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,amount_minor,bigint not null check (amount_minor >= 0)
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,currency,text not null check (currency ~ '^[A-Z]{3}$')
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,status,"text not null check (status in ('pending','succeeded','failed','refunded'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,signature_verified,boolean not null default false
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,created_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_transactions,processed_at,timestamptz
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_webhook_receipts,id,uuid primary key default gen_random_uuid()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_webhook_receipts,provider,"text not null check (provider in ('mock','flexmobile'))"
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_webhook_receipts,provider_event_id,text not null
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_webhook_receipts,payload_hash,text not null check (payload_hash ~ '^[a-f0-9]{64}$')
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_webhook_receipts,received_at,timestamptz not null default now()
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_webhook_receipts,processed_at,timestamptz
+supabase,supabase\migrations\20261213_phase4_saas_subscriptions_quotas_flexmobile.sql,public.ks3_flexmobile_webhook_receipts,result,"text not null default 'received' check (result in ('received','processed','rejected'))"

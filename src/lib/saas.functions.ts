@@ -48,13 +48,12 @@ export const obtenirModeAccesProduit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ModeAccesProduit> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
+    if (acteur.role === "parent") throw new ErreurMetier("Les abonnements ne sont pas disponibles dans l'espace Parent.");
     let requete = supabaseAdmin.from("ks3_subscriptions")
       .select("id, status, current_period_end, provider")
       .order("created_at", { ascending: false })
       .limit(1);
-    if (acteur.role === "parent") {
-      requete = requete.eq("parent_user_id", acteur.userId);
-    } else if (acteur.etablissementId) {
+    if (acteur.etablissementId) {
       requete = requete.eq("school_id", acteur.etablissementId);
     } else {
       return { mode: "gratuit" };
@@ -83,6 +82,7 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<EspaceSaas> => {
     const { supabase, userId } = context;
     const acteur = await chargerActeur(supabase, userId);
+    if (acteur.role === "parent") throw new ErreurMetier("Les abonnements ne sont pas disponibles dans l'espace Parent.");
 
     if (acteur.role !== "dir") {
       return { offres: [], abonnement: null, historique: [], quotas: [] };

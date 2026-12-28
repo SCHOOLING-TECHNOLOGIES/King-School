@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { listerClasses } from "@/lib/scolarite.functions";
 import { listerMatieres } from "@/lib/scolarite.functions";
 import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats.functions";
-import { actionsHorsLigneSynchronisables, enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
+import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
 import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
@@ -187,7 +187,6 @@ function NotesEvaluation({
       notes: (notesQuery.data?.eleves ?? []).map((e) => ({ eleveId: e.eleveId, valeur: valeurs[e.eleveId]?.trim() ? Number(valeurs[e.eleveId]) : null })),
       };
       if (modeAcces === "gratuit") {
-        if (!enLigne) throw new Error("Le mode gratuit ne permet pas les actions hors ligne.");
         const espace = enregistrerActionTemporaire(userId, "gratuit", "notes", data);
         if (!espace) throw new Error("Le navigateur ne peut pas conserver le brouillon temporaire.");
         setExpirationBrouillon(espace.expireLe);
@@ -238,9 +237,7 @@ function NotesEvaluation({
       if (!navigator.onLine || envoiActif) return;
       envoiActif = true;
       try {
-        const espaceHorsLigne = lireEspaceTemporaire(userId);
-        if (espaceHorsLigne?.mode !== "hors_ligne_abonne") return;
-        const actions = actionsHorsLigneSynchronisables(espaceHorsLigne, "notes");
+        const actions = lireEspaceTemporaire(userId)?.actions.filter((a) => a.type === "notes") ?? [];
         for (const action of actions) {
           const resultat = await enregistrer({ data: action.donnees as { evaluationId: string; notes: { eleveId: string; valeur: number | null }[] } });
           if (!resultat.ok) break;
@@ -291,7 +288,7 @@ function NotesEvaluation({
       {evaluation.statut === "a_corriger" && evaluation.motifRetour && <p className="rounded-[10px] bg-warn-soft p-2 text-sm">Correction demandée : {evaluation.motifRetour}</p>}
       {expirationBrouillon && <p role="status" className="rounded-[10px] bg-warn-soft p-2 text-xs text-warn">{modeAcces === "gratuit" ? "Brouillon gratuit, conservé sur cet appareil jusqu’au" : "Action hors ligne, à synchroniser avant le"} {new Date(expirationBrouillon).toLocaleString("fr-CD")}.</p>}
       {modeAcces === "gratuit" && !enLigne && <p role="alert" className="text-xs text-bad">Le mode hors ligne est réservé aux abonnés; reconnectez-vous avant de garder ce brouillon gratuit.</p>}
-      {modeAcces === "abonne" && <p className="text-xs text-muted-foreground">{compteNotes}/{notesQuery.data.eleves.length} notes saisies. Une case vide reste une note manquante, pas un zéro.</p>}
+      <p className="text-xs text-muted-foreground">{compteNotes}/{notesQuery.data.eleves.length} notes saisies. Une case vide reste une note manquante, pas un zéro.</p>
       <div className="flex flex-col divide-y divide-border rounded-[10px] border border-border">
         {notesQuery.data.eleves.map((eleve) => <div key={eleve.eleveId} className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-2 px-2.5 py-2">
           <span className="min-w-0"><b className="block truncate text-sm">{eleve.nom}</b><span className="text-[11px] text-muted-foreground">{eleve.matricule}</span></span>
@@ -374,12 +371,12 @@ export function ResultatsPanel({ compte }: { compte: Contexte }) {
   const bulletin = useQuery({
     queryKey: ["resultats", "bulletin", classeId, periodeId],
     queryFn: () => calculerBulletinTrimestre({ data: { classeId, periodeId } }),
-    enabled: Boolean(classeId && periodeId && modeAcces.data?.mode === "abonne"),
+    enabled: Boolean(classeId && periodeId),
   });
   const annuel = useQuery({
     queryKey: ["resultats", "annuel", classeId],
     queryFn: () => calculerBilanAnnuel({ data: { classeId } }),
-    enabled: Boolean(classeId && modeAcces.data?.mode === "abonne"),
+    enabled: Boolean(classeId),
   });
   useEffect(() => {
     if (evaluations.data && !evaluations.data.some((e) => e.id === evaluationId)) setEvaluationId(evaluations.data[0]?.id ?? "");
@@ -407,7 +404,6 @@ export function ResultatsPanel({ compte }: { compte: Contexte }) {
       <div className="flex items-start justify-between gap-2"><div><h1 className="text-xl">Notes et évaluations</h1><p className="text-xs text-muted-foreground">{classe?.anneeScolaire ?? ""} · Validation par le Préfet avant publication</p></div>
         {peutCreer && <Button size="sm" disabled={!classeId || !periode?.dateDebut || !periode.dateFin || periode.publiee} onClick={() => setCreerOuvert(true)}><Plus /> Nouvelle</Button>}
       </div>
-      {modeAcces.data?.mode === "gratuit" && <p className="rounded-[10px] bg-muted px-3 py-2 text-sm text-muted-foreground">Les moyennes, rangs et bilans sont masqués en mode gratuit. La saisie des notes reste disponible.</p>}
       {compte.role === "dir" && periodes.data && <CalendrierTrimestres periodes={periodes.data} />}
       <div className="grid grid-cols-2 gap-2">
         <ChampListe label="Classe" value={classeId} onChange={(e) => { setClasseId(e.target.value); setEvaluationId(""); }}>
@@ -428,15 +424,15 @@ export function ResultatsPanel({ compte }: { compte: Contexte }) {
         </ChampListe>
         {evaluationId && <NotesEvaluation key={evaluationId} evaluationId={evaluationId} role={compte.role ?? ""} userId={compte.userId} modeAcces={modeAcces.data?.mode} onActualise={async () => { await queryClient.invalidateQueries({ queryKey: evaluationsQueryKey }); }} />}
       </>}
-      {modeAcces.data?.mode === "abonne" && bulletin.data && <AfficherBulletin
+      {bulletin.data && <AfficherBulletin
         titre={`Bulletin du trimestre ${bulletin.data.trimestre}`}
         complet={bulletin.data.completClasse}
         rangsDisponibles={bulletin.data.rangsDisponibles}
         lignes={bulletin.data.lignes}
         messageVide="Aucun élève actif dans cette classe."
       />}
-      {modeAcces.data?.mode === "abonne" && compte.role === "parent" && annuel.data === null && <Carte><TitreSection className="mt-0">Bilan annuel</TitreSection><p className="text-sm text-muted-foreground">Le bilan annuel sera visible après publication des trois trimestres.</p></Carte>}
-      {modeAcces.data?.mode === "abonne" && annuel.data && <AfficherBulletin
+      {compte.role === "parent" && annuel.data === null && <Carte><TitreSection className="mt-0">Bilan annuel</TitreSection><p className="text-sm text-muted-foreground">Le bilan annuel sera visible après publication des trois trimestres.</p></Carte>}
+      {annuel.data && <AfficherBulletin
         titre={`Bilan annuel · ${annuel.data.anneeScolaire}`}
         complet={annuel.data.complet}
         rangsDisponibles={annuel.data.rangsDisponibles}

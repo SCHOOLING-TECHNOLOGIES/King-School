@@ -227,6 +227,7 @@ export type Database = {
     Enums: {
       app_role:
         | "plateforme"
+        | "minedu_admin"
         | "dir"
         | "direction"
         | "disc"
@@ -363,6 +364,7 @@ export const Constants = {
     Enums: {
       app_role: [
         "plateforme",
+        "minedu_admin",
         "dir",
         "direction",
         "disc",

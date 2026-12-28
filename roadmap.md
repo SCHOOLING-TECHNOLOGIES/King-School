@@ -36,13 +36,32 @@
 - [ ] Vérification avec une base Supabase de développement et des comptes de test par rôle.
 - Migration `0001_eleves_classes.sql` présente. Le mémo affirme qu'elle a été exécutée dans Supabase; le suivi Drizzle reste à rapprocher avant d'utiliser `db:migrate`.
 
-### Phases 3 à 6 — code métier local présent, vérification Supabase requise
+### Phases 3 et 4 — code métier local présent, vérification Supabase requise
 
 3. Notes et évaluations : saisie manuelle, notes absentes distinctes de zéro, validation du Préfet, publication séparée et consultation parent limitée aux bulletins publiés; tests de code présents. E2E réel avec comptes Supabase à faire.
 4. Présences, discipline et justificatifs : fonctions et écrans raccordés; seules les sanctions issues d'incidents validés peuvent compter; présence configurable, journal et alertes parent. Tests de code présents, mais E2E des accès RLS et des notifications sur Supabase à faire.
-5. Finances : écrans et fonctions serveur ajoutés localement, avec tarif hérité de la classe, ajustement individuel audité, paiement manuel USD/CDF plafonné atomiquement au solde, taux historique par paiement, reçus imprimables et permissions Préfet/Caisse/Direction/Parent séparées. Correction locale : le Préfet peut saisir le premier taux lorsque celui-ci est encore NULL. **Vérifié localement** : 20 tests, TypeScript et build réussis. **Pas encore active sur Supabase** : `0004_finances.sql` doit être rapprochée du schéma distant puis appliquée; le navigateur Supabase et le CLI n'étaient pas accessibles dans cette session.
-6. Tableau de bord, convocations, horaires et administration : tableau de bord, convocations et horaires ajoutés localement; migrations `0005_convocations.sql` et `0006_horaires.sql` non appliquées.
-7. Abonnements SaaS : tarifs V5.1 du dossier stratégique mis à jour reportés dans la Démo 7; paiement encore simulé.
+
+### Phase 5 — quotas SaaS, mode gratuit et mode hors ligne
+
+- Définir les quotas du mode gratuit et les règles de consommation avant de les appliquer aux créations.
+- Finaliser le fonctionnement hors ligne autorisé et la synchronisation idempotente.
+- Aucune limite ne doit être appliquée tant que ses définitions et son comportement pour les offres payantes ne sont pas configurés.
+
+### Phase 6 — tableau de bord, convocations, horaires et administration
+
+- Tableau de bord, convocations et horaires présents localement.
+- Les parents doivent accéder uniquement aux convocations de leurs enfants et aux horaires de leurs classes.
+- Vérifier les migrations de ces modules sur une base Supabase isolée avant mise en service.
+
+### Phase 7 — offres et abonnements SaaS
+
+- Tarifs V5.1 du dossier stratégique à configurer pour les offres établissement et parent.
+- Le paiement reste simulé; aucun webhook ni abonnement simulé ne confirme un paiement réel ou n'active un abonnement.
+
+### Hors périmètre produit
+
+- Les frais scolaires, soldes et reçus liés au minerval ne font pas partie du produit validé. Le code local existant ne doit pas être présenté comme une fonctionnalité prête à l'emploi; les statistiques de frais sont exclues du tableau de bord.
+
 8. Finitions : PWA, accessibilité, responsive, documentation et déploiement.
 
 ## Règles métier déjà convenues

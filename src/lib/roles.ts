@@ -1,5 +1,6 @@
 export const ROLES = [
   "plateforme",
+  "minedu_admin",
   "dir",
   "direction",
   "disc",
@@ -13,6 +14,7 @@ export type Role = (typeof ROLES)[number];
 
 export const LIBELLE_ROLE: Record<Role, string> = {
   plateforme: "Plateforme",
+  minedu_admin: "Ministère (MINEDU-NC)",
   dir: "Préfet",
   direction: "Direction",
   disc: "Directeur de discipline",
@@ -62,6 +64,7 @@ const R = {
 
 /** Onglets du bas par rôle. Un rôle ne voit et n'ouvre que les onglets listés ici. */
 export const ONGLETS: Record<Role, readonly Onglet[]> = {
+  minedu_admin: [o("accueil", "MINEDU-NC", "ecole", 7, "Indicateurs agrégés autorisés, après validation des vues et du seuil de confidentialité.")],
   plateforme: [o("ecoles", "Écoles", "ecole", 1, "Écoles inscrites et leur Préfet.")],
   dir: [
     o("accueil", "Accueil", "accueil", 6, "Vue d'ensemble : statistiques, alertes et élèves à surveiller."),
@@ -76,7 +79,7 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("justificatifs", "Justificatifs", "document", 4, "Justificatifs d'absence à consulter."),
     o("finances", "Finances", "finances", 5, "Paiements, soldes et reçus."),
     o("convocations", "Convocations", "cloche", 6, R.convocations),
-    o("abonnement", "Abonnement", "finances", 4, "Offres, quotas et historique SaaS."),
+    o("abonnement", "Abonnement", "finances", 7, "Offres, quotas et historique SaaS."),
     o("plus", "Plus", "bouclier", 1, "Comptes de l'école et réglages."),
   ],
   direction: [
