@@ -14,7 +14,7 @@ import { PointsClasse } from "@/components/resultats/points-classe";
 import { colonneProposee, colonnesDe, libelleCle, type Colonne } from "@/lib/bulletin-rdc";
 import { listerClasses } from "@/lib/scolarite.functions";
 import { listerMatieres } from "@/lib/scolarite.functions";
-import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats.functions";
+import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerBulletinsPubliesParent, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats.functions";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { enregistrerActionTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
 import { obtenirModeAccesProduit } from "@/lib/saas.functions";
@@ -343,6 +343,37 @@ function AfficherBulletin({
 }
 
 export function ResultatsPanel({ compte }: { compte: Contexte }) {
+  if (compte.role === "parent") return <ResultatsParentPanel />;
+  return <ResultatsEtablissementPanel compte={compte} />;
+}
+
+function ResultatsParentPanel() {
+  const bulletins = useQuery({ queryKey: ["resultats", "parent-publies"], queryFn: () => listerBulletinsPubliesParent() });
+  return <>
+    <div><h1 className="text-xl">Résultats</h1><p className="text-xs text-muted-foreground">Seuls les bulletins publiés par l’école sont affichés.</p></div>
+    {bulletins.isLoading && <Carte><p className="text-sm text-muted-foreground">Chargement des bulletins…</p></Carte>}
+    {bulletins.isError && <Carte><p className="text-sm text-bad">Les bulletins n’ont pas pu être chargés. Réessayez plus tard.</p></Carte>}
+    {(bulletins.data ?? []).map((enfant) => <Carte key={enfant.eleveId}>
+      <TitreSection className="mt-0">{enfant.nom}</TitreSection>
+      {enfant.bulletins.length ? <div className="flex flex-col gap-3">
+        {enfant.bulletins.map((bulletin) => <section key={`${bulletin.anneeScolaire}-${bulletin.trimestre}`} className="rounded-xl border border-border p-3">
+          <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Trimestre {bulletin.trimestre} · {bulletin.anneeScolaire}</h2>
+            <span className="text-sm font-semibold tabular-nums">{bulletin.moyenne === null ? "—" : `${bulletin.moyenne.toFixed(2)}/20`}</span></div>
+          {bulletin.rang !== null && <p className="mt-1 text-xs text-muted-foreground">Rang : {bulletin.rang}</p>}
+          <ul className="mt-2 divide-y divide-border">
+            {bulletin.matieres.map((matiere) => <li key={matiere.matiereId} className="flex items-center justify-between gap-3 py-1.5 text-sm">
+              <span>{matiere.nom}</span><b className="tabular-nums">{matiere.moyenne === null ? "—" : `${matiere.moyenne.toFixed(2)}/20`}</b>
+            </li>)}
+          </ul>
+          {!bulletin.complet && <p className="mt-2 text-xs text-muted-foreground">Certaines notes ne sont pas encore enregistrées.</p>}
+        </section>)}
+      </div> : <p className="text-sm text-muted-foreground">Aucun bulletin n’a encore été publié pour cet élève.</p>}
+    </Carte>)}
+    {!bulletins.isLoading && !bulletins.isError && !bulletins.data?.length && <EtatVide icone={<ClipboardList />} titre="Aucun enfant rattaché"><p>Demandez à l’école de vérifier le lien entre votre compte et l’élève.</p></EtatVide>}
+  </>;
+}
+
+function ResultatsEtablissementPanel({ compte }: { compte: Contexte }) {
   const queryClient = useQueryClient();
   const modeAcces = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
   const [classeId, setClasseId] = useState("");

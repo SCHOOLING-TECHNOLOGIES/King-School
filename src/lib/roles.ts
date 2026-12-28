@@ -143,6 +143,8 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
   ],
   parent: [
     o("accueil", "Accueil", "accueil", 6, "Résumé de la scolarité de vos enfants."),
+    o("resultats", "Résultats", "document", 3, "Consulter les bulletins publiés de vos enfants."),
+    o("presences", "Présences", "presence", 4, "Consulter les appels complets de vos enfants."),
     o("justifier", "Signaler une absence", "document", 4, "Transmettre un signalement d'absence à l'école."),
     o("contribution", "Contribution numérique", "document", 5, "Consulter le statut de contribution de vos enfants."),
   ],
