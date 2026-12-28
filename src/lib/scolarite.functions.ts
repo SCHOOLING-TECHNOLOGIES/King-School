@@ -4,7 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chargerActeur, ErreurMetier, etablissementAbonne, ecrireJournal, executer, supabaseAdmin } from "@/lib/comptes.server";
-import { estMemeIdentiteEleve } from "@/lib/identite-eleve";
+import { detailsSchema, photoSchema } from "@/lib/dossier";
+import { effacerFichiers, enregistrerPhoto, rangerFiche } from "@/lib/dossiers.server";
+import { refuserDoublon } from "@/lib/doublons.server";
+import { exigerCapacite } from "@/lib/plafonds.server";
+import type { Role } from "@/lib/roles";
+import { DOMAINES } from "@/lib/bulletin-rdc";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 const idSchema = z.string().uuid();
@@ -52,12 +57,14 @@ async function classesDeEcole(etablissementId: string) {
   return data ?? [];
 }
 
+/** Rôles autorisés à inscrire un élève, tenir sa fiche et l'archiver. */
+const peutInscrire = (role: Role) => role === "dir" || role === "direction" || role === "admin";
+
 export const listerClasses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ClasseListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (acteur.role === "plateforme" || !acteur.etablissementId) return [];
-    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux classes n'est pas disponible dans l'espace Parent.");
     let classeIds: string[] | null = null;
     if (acteur.role === "prof") {
       const { data, error } = await db.from("matieres").select("classe_id")
@@ -76,7 +83,7 @@ export const listerClasses = createServerFn({ method: "GET" })
       if (erreurEleves) throw erreurEleves;
       classeIds = [...new Set((elevesParents ?? []).map((x: any) => x.classe_id).filter(Boolean))];
       if (!classeIds.length) return [];
-    } else if (!["dir", "direction", "disc", "surv", "caisse"].includes(acteur.role)) {
+    } else if (!["dir", "direction", "admin", "disc", "surv", "caisse"].includes(acteur.role)) {
       return [];
     }
     const [classes, { data: eleves, error }] = await Promise.all([
@@ -95,7 +102,7 @@ export const listerClasses = createServerFn({ method: "GET" })
       section: c.section,
       fraisUsd: acteur.role === "dir" || acteur.role === "caisse" ? Number(c.frais_usd) : 0,
       archivee: c.archivee,
-      nombreEleves: acteur.role === "dir" || acteur.role === "direction" ? (effectifs.get(c.id) ?? 0) : 0,
+      nombreEleves: peutInscrire(acteur.role) ? (effectifs.get(c.id) ?? 0) : 0,
     }));
   });
 
@@ -104,23 +111,6 @@ export const listerEleves = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<EleveListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (acteur.role === "plateforme" || !acteur.etablissementId) return [];
-
-    if (acteur.role === "parent") {
-      const { data: liens, error: erreurLiens } = await db.from("student_parents").select("student_id")
-        .eq("etablissement_id", acteur.etablissementId).eq("parent_user_id", acteur.userId);
-      if (erreurLiens) throw erreurLiens;
-      const ids = [...new Set((liens ?? []).map((x: any) => x.student_id))];
-      if (!ids.length) return [];
-      const { data: enfants, error } = await db.from("students")
-        .select("id, matricule, nom, postnom, prenom, archive")
-        .eq("etablissement_id", acteur.etablissementId).in("id", ids).order("nom").order("prenom");
-      if (error) throw error;
-      return (enfants ?? []).map((x: any) => ({
-        id: x.id, matricule: x.matricule, nom: x.nom, postnom: x.postnom, prenom: x.prenom,
-        dateNaissance: null, sexe: null, adresse: "", classeId: null, classe: "", archive: x.archive,
-        parents: [], historique: [],
-      }));
-    }
 
     let classesAutorisees: string[] | null = null;
     let elevesParent: string[] | null = null;
@@ -142,7 +132,7 @@ export const listerEleves = createServerFn({ method: "GET" })
       if (error) throw error;
       elevesParent = (data ?? []).map((x: any) => x.student_id);
       if (!elevesParent.length) return [];
-    } else if (!["dir", "direction", "disc", "surv", "caisse"].includes(acteur.role)) {
+    } else if (!["dir", "direction", "admin", "disc", "surv", "caisse"].includes(acteur.role)) {
       return [];
     }
 
@@ -161,7 +151,7 @@ export const listerEleves = createServerFn({ method: "GET" })
 
     const ids = rows.map((x: any) => x.id);
     const classeIds = [...new Set(rows.map((x: any) => x.classe_id).filter(Boolean))];
-    const voirParents = ["dir", "direction", "parent"].includes(acteur.role);
+    const voirParents = ["dir", "direction", "admin", "parent"].includes(acteur.role);
     let requeteLiens = db.from("student_parents").select("student_id, parent_user_id, lien")
       .eq("etablissement_id", acteur.etablissementId).in("student_id", ids);
     if (acteur.role === "parent") requeteLiens = requeteLiens.eq("parent_user_id", acteur.userId);
@@ -170,7 +160,7 @@ export const listerEleves = createServerFn({ method: "GET" })
       classeIds.length
         ? db.from("classes").select("id, niveau, section").in("id", classeIds)
         : Promise.resolve({ data: [], error: null }),
-      ["dir", "direction"].includes(acteur.role)
+      peutInscrire(acteur.role)
         ? db.from("student_changements").select("student_id, ancienne_classe_id, nouvelle_classe_id, created_at, motif")
             .eq("etablissement_id", acteur.etablissementId).in("student_id", ids).order("created_at")
         : Promise.resolve({ data: [], error: null }),
@@ -209,7 +199,7 @@ export const listerEleves = createServerFn({ method: "GET" })
       });
       historiqueParEleve.set(mouvement.student_id, liste);
     }
-    const detailsAutorisés = ["dir", "direction", "parent"].includes(acteur.role);
+    const detailsAutorisés = ["dir", "direction", "admin", "parent"].includes(acteur.role);
     return rows.map((x: any) => ({
       id: x.id,
       matricule: x.matricule,
@@ -225,6 +215,23 @@ export const listerEleves = createServerFn({ method: "GET" })
       parents: liensParEleve.get(x.id) ?? [],
       historique: historiqueParEleve.get(x.id) ?? [],
     }));
+  });
+
+/** Parents de l'école à rattacher à un élève : le nom seulement, jamais le numéro. */
+export const listerParentsDisponibles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ id: string; nom: string }[]> => {
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (!acteur.etablissementId || !peutInscrire(acteur.role)) return [];
+    const { data: roles, error } = await db.from("user_roles").select("user_id")
+      .eq("etablissement_id", acteur.etablissementId).eq("role", "parent");
+    if (error) throw error;
+    const ids = (roles ?? []).map((x: any) => x.user_id);
+    if (!ids.length) return [];
+    const { data, error: erreurProfils } = await db.from("profiles").select("id, nom")
+      .in("id", ids).eq("actif", true).order("nom");
+    if (erreurProfils) throw erreurProfils;
+    return data ?? [];
   });
 
 const classeSchema = z.object({
@@ -255,6 +262,7 @@ export const creerClasse = createServerFn({ method: "POST" })
       const acteur = await chargerActeur(context.supabase, context.userId);
       if (acteur.role !== "dir") throw new ErreurMetier("Seul le Préfet peut créer une classe.");
       const etablissementId = exigerEcole(acteur.etablissementId);
+      await exigerCapacite(etablissementId, "active_classes");
       const { data: ecole, error: erreurEcole } = await db
         .from("etablissements")
         .select("annee_scolaire")
@@ -303,7 +311,7 @@ export const definirArchiveClasse = createServerFn({ method: "POST" })
         .eq("etablissement_id", etablissementId).eq("classe_id", data.classeId).eq("archive", false);
       if (erreurEffectif) throw erreurEffectif;
       if ((count ?? 0) > 0) throw new ErreurMetier("Transférez les élèves actifs avant d'archiver cette classe.");
-    }
+    } else if (classe.archivee) await exigerCapacite(etablissementId, "active_classes");
     const { error: erreurMaj } = await db.from("classes").update({ archivee: data.archivee })
       .eq("id", data.classeId).eq("etablissement_id", etablissementId);
     if (erreurMaj) throw erreurMaj;
@@ -323,6 +331,8 @@ const eleveSchema = z.object({
   sexe: z.enum(["F", "M"]).nullable(),
   adresse: z.string().trim().max(240).default(""),
   parents: z.array(idSchema).max(4).default([]),
+  details: detailsSchema,
+  photo: photoSchema,
 });
 
 export const creerEleve = createServerFn({ method: "POST" })
@@ -331,11 +341,12 @@ export const creerEleve = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
-      if (!(acteur.role === "dir" || acteur.role === "direction")) {
-        throw new ErreurMetier("Seul le Préfet ou la Direction des Études peut inscrire un élève.");
+      if (!peutInscrire(acteur.role)) {
+        throw new ErreurMetier("Seuls le Préfet, la Direction et le Directeur administratif peuvent inscrire un élève.");
       }
       const etablissementId = exigerEcole(acteur.etablissementId);
       if (!(await etablissementAbonne(etablissementId))) throw new ErreurMetier("En mode gratuit, l'inscription reste un brouillon temporaire sur cet appareil.");
+      await exigerCapacite(etablissementId, "students");
       const { data: classe, error: erreurClasse } = await db
         .from("classes")
         .select("id, archivee")
@@ -344,21 +355,7 @@ export const creerEleve = createServerFn({ method: "POST" })
         .single();
       if (erreurClasse || classe.archivee) throw new ErreurMetier("Choisissez une classe active de votre école.");
 
-      if (data.dateNaissance) {
-        const { data: candidats, error: erreurDoublons } = await db
-          .from("students")
-          .select("id, matricule, nom, postnom, prenom, date_naissance, classe_id")
-          .eq("etablissement_id", etablissementId)
-          .eq("date_naissance", data.dateNaissance);
-        if (erreurDoublons) throw erreurDoublons;
-        const doublon = (candidats ?? []).find((c: any) => estMemeIdentiteEleve(
-          { nom: data.nom, postnom: data.postnom, prenom: data.prenom, dateNaissance: data.dateNaissance },
-          { nom: c.nom, postnom: c.postnom, prenom: c.prenom, dateNaissance: c.date_naissance },
-        ));
-        if (doublon) {
-          throw new ErreurMetier(`Doublon probable : le dossier ${doublon.matricule} existe déjà dans cette école. Ouvrez la fiche existante ou vérifiez l'identité avant de poursuivre.`);
-        }
-      }
+      await refuserDoublon(etablissementId, data);
 
       if (data.parents.length) {
         const { data: roles, error } = await db
@@ -377,6 +374,7 @@ export const creerEleve = createServerFn({ method: "POST" })
         _etablissement_id: etablissementId,
       });
       if (erreurMatricule || !matricule) throw erreurMatricule ?? new Error("Matricule indisponible");
+      const photo = data.photo ? await enregistrerPhoto(etablissementId, data.photo) : null;
       const { data: eleve, error } = await db
         .from("students")
         .insert({
@@ -389,10 +387,15 @@ export const creerEleve = createServerFn({ method: "POST" })
           date_naissance: data.dateNaissance,
           sexe: data.sexe,
           adresse: data.adresse,
+          details: data.details,
+          photo_url: photo,
         })
         .select("id")
         .single();
-      if (error) throw error;
+      if (error) {
+        await effacerFichiers([photo]);
+        throw error;
+      }
 
       try {
         if (data.parents.length) {
@@ -415,9 +418,10 @@ export const creerEleve = createServerFn({ method: "POST" })
         });
       } catch (e) {
         await db.from("students").delete().eq("id", eleve.id).eq("etablissement_id", etablissementId);
+        await effacerFichiers([photo]);
         throw e;
       }
-      return { id: eleve.id, matricule };
+      return { id: eleve.id, matricule, rangee: await rangerFiche(etablissementId, eleve.id, acteur.userId) };
     }),
   );
 
@@ -427,6 +431,7 @@ export interface MatiereListe {
   coefficient: number;
   professeurId: string | null;
   professeurNom: string | null;
+  domaine: string;
 }
 
 export const listerMatieres = createServerFn({ method: "GET" })
@@ -434,9 +439,8 @@ export const listerMatieres = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ classeId: idSchema }).parse(d))
   .handler(async ({ context, data }): Promise<MatiereListe[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role === "parent") throw new ErreurMetier("L'accès aux matières n'est pas disponible dans l'espace Parent.");
     const etablissementId = exigerEcole(acteur.etablissementId);
-    if (!["dir", "direction", "prof"].includes(acteur.role)) return [];
+    if (!["dir", "direction", "prof", "parent"].includes(acteur.role)) return [];
     const { data: classe, error: erreurClasse } = await db.from("classes").select("id")
       .eq("id", data.classeId).eq("etablissement_id", etablissementId).maybeSingle();
     if (erreurClasse) throw erreurClasse;
@@ -447,7 +451,18 @@ export const listerMatieres = createServerFn({ method: "GET" })
       if (erreurAttribution) throw erreurAttribution;
       if (!attribution) return [];
     }
-    let requete = db.from("matieres").select("id, nom, coefficient, professeur_id")
+    if (acteur.role === "parent") {
+      const { data: liens, error: erreurLiens } = await db.from("student_parents").select("student_id")
+        .eq("etablissement_id", etablissementId).eq("parent_user_id", acteur.userId);
+      if (erreurLiens) throw erreurLiens;
+      const elevesIds = (liens ?? []).map((x: any) => x.student_id);
+      if (!elevesIds.length) return [];
+      const { data: enfant, error: erreurEnfant } = await db.from("students").select("id")
+        .eq("classe_id", data.classeId).in("id", elevesIds).maybeSingle();
+      if (erreurEnfant) throw erreurEnfant;
+      if (!enfant) return [];
+    }
+    let requete = db.from("matieres").select("id, nom, coefficient, professeur_id, domaine")
       .eq("classe_id", data.classeId).eq("etablissement_id", etablissementId).order("nom");
     if (acteur.role === "prof") requete = requete.eq("professeur_id", acteur.userId);
     const { data: matieres, error } = await requete;
@@ -464,6 +479,7 @@ export const listerMatieres = createServerFn({ method: "GET" })
       coefficient: Number(x.coefficient),
       professeurId: x.professeur_id,
       professeurNom: x.professeur_id ? (noms.get(x.professeur_id) ?? "Professeur") : null,
+      domaine: x.domaine,
     }));
   });
 
@@ -474,6 +490,7 @@ export const creerMatiere = createServerFn({ method: "POST" })
     nom: z.string().trim().min(2).max(80),
     coefficient: z.number().positive().max(100),
     professeurId: idSchema.nullable(),
+    domaine: z.enum(["", ...DOMAINES]).default(""),
   }).parse(d))
   .handler(({ context, data }) => executer(async () => {
     const acteur = await chargerActeur(context.supabase, context.userId);
@@ -484,7 +501,7 @@ export const creerMatiere = createServerFn({ method: "POST" })
     if (erreurClasse) throw erreurClasse;
     if (!classe || classe.archivee) throw new ErreurMetier("Cette classe est introuvable ou archivée.");
     if (data.professeurId) {
-      const { data: role, error } = await db.from("user_roles").select("user_id")
+      const { data: role, error } = await db.from("roles_attribues").select("user_id")
         .eq("user_id", data.professeurId).eq("etablissement_id", etablissementId).eq("role", "prof").maybeSingle();
       if (error) throw error;
       if (!role) throw new ErreurMetier("Choisissez un compte Professeur de votre école.");
@@ -495,6 +512,7 @@ export const creerMatiere = createServerFn({ method: "POST" })
       nom: data.nom,
       coefficient: data.coefficient,
       professeur_id: data.professeurId,
+      domaine: data.domaine,
     }).select("id").single();
     if (error) {
       if (error.code === "23505") throw new ErreurMetier("Cette matière existe déjà dans la classe.");
@@ -510,14 +528,15 @@ export const definirArchiveEleve = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ eleveId: idSchema, archive: z.boolean() }).parse(d))
   .handler(({ context, data }) => executer(async () => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (!(["dir", "direction"] as const).includes(acteur.role as "dir" | "direction")) {
-      throw new ErreurMetier("Seul le Préfet ou la Direction des Études peut archiver un élève.");
+    if (!peutInscrire(acteur.role)) {
+      throw new ErreurMetier("Seuls le Préfet, la Direction et le Directeur administratif peuvent archiver un élève.");
     }
     const etablissementId = exigerEcole(acteur.etablissementId);
     const { data: avant, error } = await db.from("students").select("id, nom, prenom, archive")
       .eq("id", data.eleveId).eq("etablissement_id", etablissementId).maybeSingle();
     if (error) throw error;
     if (!avant) throw new ErreurMetier("Cet élève n'existe pas dans votre école.");
+    if (avant.archive && !data.archive) await exigerCapacite(etablissementId, "students");
     const { error: erreurMaj } = await db.from("students").update({ archive: data.archive })
       .eq("id", data.eleveId).eq("etablissement_id", etablissementId);
     if (erreurMaj) throw erreurMaj;
@@ -541,8 +560,8 @@ export const modifierEleve = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(({ context, data }) => executer(async () => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role !== "dir" && acteur.role !== "direction") {
-      throw new ErreurMetier("Seul le Préfet ou la Direction des Études peut modifier la fiche d'un élève.");
+    if (!peutInscrire(acteur.role)) {
+      throw new ErreurMetier("Seuls le Préfet, la Direction et le Directeur administratif peuvent modifier la fiche d'un élève.");
     }
     const etablissementId = exigerEcole(acteur.etablissementId);
     const { data: avant, error } = await db.from("students")
@@ -559,7 +578,7 @@ export const modifierEleve = createServerFn({ method: "POST" })
     if (erreurMaj) throw erreurMaj;
     await ecrireJournal({ etablissementId, acteur, action: "Fiche élève modifiée", cible: `${data.nom} ${data.prenom}`,
       avant, apres: valeurs });
-    return {};
+    return { rangee: await rangerFiche(etablissementId, data.eleveId, acteur.userId) };
   }));
 
 export const changerClasseEleve = createServerFn({ method: "POST" })
@@ -571,8 +590,8 @@ export const changerClasseEleve = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(({ context, data }) => executer(async () => {
     const acteur = await chargerActeur(context.supabase, context.userId);
-    if (acteur.role !== "dir" && acteur.role !== "direction") {
-      throw new ErreurMetier("Seul le Préfet ou la Direction des Études peut changer la classe d'un élève.");
+    if (!peutInscrire(acteur.role)) {
+      throw new ErreurMetier("Seuls le Préfet, la Direction et le Directeur administratif peuvent changer la classe d'un élève.");
     }
     const etablissementId = exigerEcole(acteur.etablissementId);
     const [{ data: eleve, error: erreurEleve }, { data: classe, error: erreurClasse }] = await Promise.all([
@@ -606,5 +625,5 @@ export const changerClasseEleve = createServerFn({ method: "POST" })
     await ecrireJournal({ etablissementId, acteur, action: "Changement de classe",
       cible: `${eleve.nom} ${eleve.prenom}`,
       avant: { classeId: ancienneClasseId }, apres: { classeId: classe.id, motif: data.motif } });
-    return {};
+    return { rangee: await rangerFiche(etablissementId, eleve.id, acteur.userId) };
   }));

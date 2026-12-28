@@ -4,11 +4,16 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 
+import { accesValide } from "./acces-compte";
+import { baseAncienne, MESSAGE_BASE_ANCIENNE } from "./base-a-jour";
 import { peutGererCompte, type Acteur, type CibleCompte } from "./permissions";
-import { estRole, type Role } from "./roles";
+import { ROLES, estRole, type Role } from "./roles";
 import { identifiantInterne } from "./telephone";
 
 type Client = SupabaseClient<Database>;
+
+/** Tables et fonctions absentes des types générés (voir docs/propositions-schema). */
+const db = supabaseAdmin as unknown as SupabaseClient<any>;
 
 /** Erreur attendue, dont le message peut être montré à l'utilisateur. */
 export class ErreurMetier extends Error {}
@@ -24,71 +29,97 @@ export async function executer<T extends object>(
   } catch (e) {
     if (e instanceof ErreurMetier) return { ok: false, erreur: e.message };
     console.error(e);
+    if (baseAncienne(e)) return { ok: false, erreur: MESSAGE_BASE_ANCIENNE };
     return { ok: false, erreur: "Une erreur est survenue. Réessayez." };
   }
+}
+
+/** Transforme un refus « COMPTE: … » de la base en message lisible. */
+export function erreurCompte(error: { message?: string }): never {
+  const message = error.message ?? "";
+  if (message.includes("COMPTE:")) throw new ErreurMetier(message.split("COMPTE:").at(-1)!.trim());
+  throw error;
+}
+
+/** Rôles attribués, par compte. Le rôle de user_roles est toujours le rôle actif. */
+export async function rolesAttribues(userIds: string[]): Promise<Map<string, Role[]>> {
+  const roles = new Map<string, Role[]>();
+  if (!userIds.length) return roles;
+  const { data, error } = await db.from("roles_attribues").select("user_id, role").in("user_id", userIds);
+  // Base pas encore mise à jour : chaque compte garde son rôle unique et peut se connecter.
+  if (error && baseAncienne(error)) return roles;
+  if (error) throw error;
+  for (const ligne of data ?? []) {
+    if (estRole(ligne.role)) roles.set(ligne.user_id, [...(roles.get(ligne.user_id) ?? []), ligne.role]);
+  }
+  for (const liste of roles.values()) liste.sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
+  return roles;
+}
+
+/** Dernière fois où la base a été trouvée à jour ; revérifié toutes les dix minutes, car un retour en arrière reste possible. */
+let baseVerifieeLe = 0;
+
+/** Faux tant que la dernière évolution de docs/propositions-schema ou l'une des migrations 0004 à 0006 manque. */
+export async function baseAJour(): Promise<boolean> {
+  if (Date.now() - baseVerifieeLe < 600_000) return true;
+  const essais = await Promise.all(
+    ["paiements", "convocations", "horaires_cours", "documents_eleves"].map((table) => db.from(table).select("id").limit(1)),
+  );
+  if (essais.some(({ error }) => baseAncienne(error))) return false;
+  // Une panne de réseau ne dit rien de l'état de la base : on revérifiera.
+  if (essais.every(({ error }) => !error)) baseVerifieeLe = Date.now();
+  return true;
 }
 
 export interface ActeurVerifie extends Acteur {
   nom: string;
 }
 
-/** Only a current FlexMobile subscription with a verified successful payment grants persistent school writes. */
-export async function etablissementAbonne(etablissementId: string): Promise<boolean> {
-  const { data: abonnements, error } = await supabaseAdmin.from("ks3_subscriptions")
-    .select("id, status, current_period_end, provider")
-    .eq("school_id", etablissementId)
-    .eq("status", "active")
-    .eq("provider", "flexmobile")
-    .gt("current_period_end", new Date().toISOString())
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (error) throw error;
-  const abonnement = abonnements?.[0];
-  if (!abonnement) return false;
-  const { data: paiement, error: erreurPaiement } = await supabaseAdmin.from("ks3_flexmobile_transactions")
-    .select("id")
-    .eq("subscription_id", abonnement.id)
-    .eq("provider", "flexmobile")
-    .eq("status", "succeeded")
-    .eq("signature_verified", true)
-    .limit(1)
-    .maybeSingle();
-  if (erreurPaiement) throw erreurPaiement;
-  return Boolean(paiement);
+/** V2: aucun abonnement école ni quota payant. Le futur moteur de contribution est séparé. */
+export async function etablissementAbonne(_etablissementId: string): Promise<boolean> {
+  return true;
+}
+
+/** Conservé temporairement pour les anciens appels internes; les écoles n'ont plus d'abonnement SaaS. */
+export async function abonnementActif(_etablissementId: string): Promise<null> {
+  return null;
 }
 
 /** Charge le rôle du compte connecté et vérifie côté base qu'il est toujours valable. */
 export async function chargerActeur(supabase: Client, userId: string): Promise<ActeurVerifie> {
-  const [{ data: r, error: erreurRole }, { data: p, error: erreurProfil }] = await Promise.all([
+  const [{ data: r }, { data: p }] = await Promise.all([
     supabase.from("user_roles").select("role, etablissement_id").eq("user_id", userId).maybeSingle(),
-    supabase.from("profiles").select("nom").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("nom, actif").eq("id", userId).maybeSingle(),
   ]);
-  if (erreurRole) throw erreurRole;
-  if (erreurProfil) throw erreurProfil;
   if (!r || !p || !estRole(r.role)) throw new ErreurMetier("Votre compte n'est pas configuré.");
+  const valide = await accesValide(supabase, { role: r.role, actif: p.actif, etablissementId: r.etablissement_id });
+  if (!valide) throw new ErreurMetier("Votre compte n'a plus accès à cette action.");
   return { userId, role: r.role, etablissementId: r.etablissement_id, nom: p.nom };
 }
 
 export interface Cible extends CibleCompte {
   userId: string;
+  roles: readonly Role[];
   nom: string;
   telephone: string;
   actif: boolean;
 }
 
 export async function chargerCible(userId: string): Promise<Cible> {
-  const [{ data: r }, { data: p }] = await Promise.all([
+  const [{ data: r }, { data: p }, attribues] = await Promise.all([
     supabaseAdmin
       .from("user_roles")
       .select("role, etablissement_id")
       .eq("user_id", userId)
       .maybeSingle(),
     supabaseAdmin.from("profiles").select("nom, telephone, actif").eq("id", userId).maybeSingle(),
+    rolesAttribues([userId]),
   ]);
   if (!r || !p || !estRole(r.role)) throw new ErreurMetier("Compte introuvable.");
   return {
     userId,
     role: r.role,
+    roles: attribues.get(userId) ?? [r.role],
     etablissementId: r.etablissement_id,
     nom: p.nom,
     telephone: p.telephone,
@@ -152,7 +183,7 @@ export async function creerCompteInterne(entree: {
     .insert({ id, nom: entree.nom, telephone: entree.telephone });
   const { error: erreurRole } = erreurProfil
     ? { error: erreurProfil }
-    : await supabaseAdmin
+    : await db
         .from("user_roles")
         .insert({ user_id: id, role: entree.role, etablissement_id: entree.etablissementId });
   if (erreurProfil || erreurRole) {

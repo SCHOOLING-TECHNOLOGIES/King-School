@@ -7,14 +7,20 @@ import { BottomSheet } from "@/components/ks/bottom-sheet";
 import { Champ } from "@/components/ks/champ";
 import { Chip } from "@/components/ks/chip";
 import { Button } from "@/components/ui/button";
-import { definirCompteActif, reinitialiserMotDePasse } from "@/lib/comptes.functions";
+import { definirCompteActif, definirRolesCompte, reinitialiserMotDePasse, voirTelephoneCompte } from "@/lib/comptes.functions";
+import type { Role } from "@/lib/roles";
 import { formaterTelephone } from "@/lib/telephone";
+
+import { ChoixRoles } from "./choix-roles";
 
 export interface CompteCible {
   id: string;
   nom: string;
+  /** Numéro masqué. */
   telephone: string;
   libelleRole: string;
+  /** Présent quand les rôles métier du compte peuvent être modifiés. */
+  roles?: Role[];
   actif: boolean;
   doitChangerMdp: boolean;
 }
@@ -38,10 +44,17 @@ export function CompteActions({
   const queryClient = useQueryClient();
   const basculer = useServerFn(definirCompteActif);
   const reinitialiser = useServerFn(reinitialiserMotDePasse);
+  const enregistrerRoles = useServerFn(definirRolesCompte);
+  const voirNumero = useServerFn(voirTelephoneCompte);
   const [motDePasse, setMotDePasse] = useState("");
+  const [roles, setRoles] = useState<Role[] | null>(null);
+  const [numero, setNumero] = useState<string | null>(null);
+  const rolesAffiches = roles ?? compte?.roles ?? [];
 
   function fermer() {
     setMotDePasse("");
+    setRoles(null);
+    setNumero(null);
     onFermer();
   }
 
@@ -67,6 +80,27 @@ export function CompteActions({
     onError: () => void toast.error("Une erreur est survenue. Réessayez."),
   });
 
+  const changerRoles = useMutation({
+    mutationFn: () => enregistrerRoles({ data: { userId: compte?.id ?? "", roles: rolesAffiches } }),
+    onSuccess: async (resultat) => {
+      if (!resultat.ok) return void toast.error(resultat.erreur);
+      toast.success("Rôles enregistrés.");
+      await queryClient.invalidateQueries({ queryKey: cleListe });
+      fermer();
+    },
+    onError: () => void toast.error("Une erreur est survenue. Réessayez."),
+  });
+
+  const telephone = useMutation({
+    mutationFn: () => voirNumero({ data: { userId: compte?.id ?? "" } }),
+    onSuccess: (resultat) => {
+      if (!resultat.ok) return void toast.error(resultat.erreur);
+      setNumero(resultat.telephone);
+      toast.success("Numéro affiché. La consultation est inscrite au journal.");
+    },
+    onError: () => void toast.error("Le numéro n'a pas pu être affiché."),
+  });
+
   function soumettre(e: FormEvent) {
     e.preventDefault();
     if (motDePasse.length < 8) return void toast.error("Le mot de passe doit compter au moins 8 caractères.");
@@ -79,7 +113,7 @@ export function CompteActions({
       onFermer={fermer}
       titre={compte?.nom ?? "Compte"}
       {...(compte
-        ? { description: `${compte.libelleRole} · ${formaterTelephone(compte.telephone)}` }
+        ? { description: compte.libelleRole }
         : {})}
     >
       {compte && (
@@ -87,6 +121,26 @@ export function CompteActions({
           <div>
             <EtatCompte compte={compte} />
           </div>
+          <div className="flex min-h-11 items-center justify-between gap-2 rounded-[10px] bg-muted px-3 text-sm">
+            <span className="tabular-nums">{numero ? formaterTelephone(numero) : compte.telephone}</span>
+            {!numero && (
+              <Button variant="ghost" size="sm" disabled={telephone.isPending} onClick={() => telephone.mutate()}>
+                Afficher le numéro
+              </Button>
+            )}
+          </div>
+          {compte.roles && (
+            <div className="flex flex-col gap-3 border-y border-border py-3">
+              <ChoixRoles roles={rolesAffiches} onChange={setRoles} />
+              <Button
+                variant="outline"
+                disabled={changerRoles.isPending || !roles || !rolesAffiches.length}
+                onClick={() => changerRoles.mutate()}
+              >
+                {changerRoles.isPending ? "Enregistrement…" : "Enregistrer les rôles"}
+              </Button>
+            </div>
+          )}
           <form onSubmit={soumettre} className="flex flex-col gap-3" noValidate>
             <Champ
               label="Nouveau mot de passe provisoire"

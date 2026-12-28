@@ -1,50 +1,34 @@
 # KIN SCHOOL
 
-Application de gestion scolaire multi-écoles pour les établissements de la République démocratique du Congo. L'interface est en français et conçue pour les téléphones.
+KING SCHOOL est la plateforme scolaire de SCHOOLING TECHNOLOGIES pour les établissements de la RDC. L’interface est en français, conçue d’abord pour téléphone. Le cahier des charges développeur V2.0 du 28 décembre 2026 est la référence produit actuelle; il remplace le modèle antérieur de frais scolaires et d’abonnements SaaS.
 
 ## Développement local
 
-Le projet utilise React, TypeScript, TanStack Start, Supabase et Bun. Le fichier `bun.lock` est le verrou des dépendances.
+Le projet utilise React, TypeScript, TanStack Start, Supabase et Bun. `bun.lock` verrouille les dépendances.
 
-1. Installer Bun et ouvrir le dossier du projet dans VS Code.
-2. Copier `.env.example` vers `.env` et compléter les paramètres Supabase de votre environnement de développement.
-3. Dans le terminal intégré de VS Code, exécuter `bun install --frozen-lockfile`.
-4. Démarrer l'application avec `bun run dev`.
+1. Installer Bun et ouvrir le dossier dans VS Code.
+2. Copier `.env.example` vers `.env` et saisir les paramètres Supabase d’un environnement de développement.
+3. Exécuter `bun install --frozen-lockfile`, puis `bun run dev`.
 
-Ne partagez pas `.env` et ne publiez jamais `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur ou dans un dépôt. Les fichiers `.env` sont exclus de Git.
+Ne partagez pas `.env` et ne publiez jamais `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur ou dans Git.
 
-## Base de données
+## Base Supabase
 
-Les migrations locales `0000` à `0003` couvrent les comptes, élèves/classes, notes/évaluations, présences et discipline. Le mémo de reprise du 4 décembre indique que ces migrations ont déjà été exécutées dans le projet Supabase `movysiygwvockkgxamof` et que 19 tables publiques ont RLS activé. Cet état vient du mémo et reste à vérifier dans Supabase.
+Les migrations locales `0000` à `0006` reflètent des états historiques du code. Les migrations `0004_finances.sql` et les propositions SaaS/abonnements ne correspondent plus à la V2 et ne doivent pas être appliquées au projet connecté. L’état de la base distante n’a pas été vérifié dans cette synchronisation; ne lancez pas `bun run db:migrate` avant inventaire, sauvegarde et plan de migration approuvé par Lovable.
 
-Les migrations `0004_finances.sql`, `0005_convocations.sql` et `0006_horaires.sql` ont été préparées ici et ne sont pas appliquées à Supabase.
+La V2 remplace les anciens frais scolaires et abonnements par une contribution numérique de 5 USD par élève et par année scolaire (3 USD SCHOOLING TECHNOLOGIES, 1 USD EquityBCDC, 1 USD école). La demande de schéma est dans [`docs/DEMANDE_SCHEMA_CONTRIBUTION_V2.md`](docs/DEMANDE_SCHEMA_CONTRIBUTION_V2.md); elle n’a pas été appliquée à Supabase. EquityBCDC reste en Sandbox jusqu’à convention signée et documentation API.
 
-Ne lancez pas `bun run db:migrate` avant d'avoir rapproché l'historique Drizzle de l'état réellement appliqué dans Supabase. L'application ne lance aucune migration au démarrage. Direction est en consultation seule; les écritures métier passent par des fonctions serveur qui vérifient le rôle et l'établissement.
+## État du code
 
-Point de sécurité à examiner avec le gestionnaire de schéma du projet : la politique de `profiles` autorise la lecture des profils dont le rôle est visible par le compte connecté, ce qui inclut des numéros de téléphone (notamment ceux des membres de l'école visibles par le Préfet). Confirmer que cette portée est nécessaire; sinon, limiter l'accès direct à sa propre fiche et fournir les noms nécessaires par des fonctions/vues dédiées avec droits explicites. Aucune migration n'a été ajoutée ici : Lovable gère le schéma et l'état distant de Supabase doit d'abord être vérifié.
+- Fondations, authentification par téléphone, rôles et gestion des comptes, y compris création des comptes `minedu_admin` par la Plateforme.
+- Élèves, classes, dossiers, inscriptions, notes, bulletins, présences, discipline et justificatifs présents dans le code local.
+- Le cumul de rôles suit la V2 : seul `admin` + `direction` est permis; un rôle est actif à la fois.
+- Les écrans d’abonnement SaaS et de frais scolaires ordinaires ne sont pas exposés; les anciennes API de frais renvoient un refus et les quotas commerciaux sont désactivés.
+- Les accès Parent aux données publiées, les RLS inter-écoles, le stockage privé des fichiers et l’état réel des migrations restent à recetter sur un projet Supabase de test avec des comptes dédiés.
+- Les statistiques MINEDU-NC sont anonymisées côté base, accessibles par le rôle `minedu_admin` seulement; la validation des fonctions et des seuils RLS sur Supabase reste requise.
 
-Le pilote sécurisé du 13 décembre a été comparé au code React. Ses contrôles d'accès par classe/matière, parent-enfant et opérations financières confirment les règles déjà portées par les migrations et fonctions serveur. Son `installation.sql` utilise cependant un autre schéma (`schools`, `members`, etc.) et s'installe sur une base vide : ne pas l'exécuter sur le projet Supabase Kin School ni le fusionner aux migrations Drizzle.
+## Vérifications
 
-## État des modules
+Le workflow GitHub `.github/workflows/verification.yml` exécute `bun run test` puis `bun run build`. Dans cet environnement, l’installation des dépendances a échoué à cause d’une erreur TLS de vérification de certificat; les contrôles locaux restent à relancer dans un environnement Bun disposant de la chaîne de certificats valide.
 
-- Fondations, authentification par téléphone et gestion des comptes : présentes.
-- Élèves, classes, liens parents, historique de classe, notes, trimestres configurables, validation préfectorale, bulletins et bilan annuel : code présent.
-- Appels, présences, incidents, sanctions et justificatifs : code présent.
-- Reçus et suivi des frais scolaires : le code hérité existe, mais ces fonctions sont hors périmètre produit selon la dernière décision; désactiver les écrans et l'accès serveur avant lancement. La conservation ou suppression de ce code reste à arbitrer.
-- Convocations, horaires et tableau de bord : écrans et fonctions locaux préparés; migrations `0005` et `0006` à appliquer après rapprochement du suivi.
-- Finitions : exports, accessibilité, PWA et guide de déploiement à terminer.
-- Écarts produit à traiter avant lancement : rôles métier cumulables (le code reste mono-rôle), espace Ministère, Kin Assistant, abonnements V5.1, intégration réelle FlexPay et file hors ligne persistante avec synchronisation au retour du réseau.
-- Un contrat `PaymentProvider` et un mock FlexPay de simulation couvrent désormais uniquement les abonnements établissement/parent. Le minerval est exclu. La simulation ne fournit pas d'URL de paiement et ne peut pas valider un abonnement. Le fournisseur réel attend la documentation API et les clés; aucune clé ou dépense externe ne doit être engagée sans l'accord du fondateur.
-- Kin Assistant nécessite la documentation technique et le plan de maîtrise des coûts du fondateur; aucune clé ou dépense externe ne doit être engagée sans son accord.
-
-## Phase 4 SaaS
-
-- Les migrations `supabase/migrations/20261213_phase4_saas_*.sql` portent les offres, abonnements, quotas, transactions Flex Mobile et les règles RLS.
-- La RPC `ks3_consume_quota` applique atomiquement une consommation et refuse le dépassement.
-- L'onglet `Abonnement` affiche les offres actives, le titulaire, les quotas et l'historique. Il ne confirme aucun paiement réel.
-- Le webhook `supabase/functions/flexmobile-webhook` vérifie une signature HMAC SHA-256, déduplique les événements et conserve uniquement l'empreinte du payload.
-- Configurez `FLEXMOBILE_WEBHOOK_SECRET` côté serveur; ne placez ni ce secret ni `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur.
-
-KIN SCHOOL est le produit de SCHOOLING TECHNOLOGIES. Les fichiers `.env` ne sont pas inclus dans les sauvegardes; configurez des clés de développement localement et ne publiez jamais la clé `service_role`.
-
-Les décisions fonctionnelles partagées se trouvent dans [`BUSINESS_RULES.md`](BUSINESS_RULES.md).
+Les décisions produit sont dans [`BUSINESS_RULES.md`](BUSINESS_RULES.md) et les jalons dans [`roadmap.md`](roadmap.md).
