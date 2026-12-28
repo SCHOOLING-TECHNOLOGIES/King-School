@@ -25,7 +25,7 @@ export function rolesCompatibles(roles: readonly Role[]): boolean {
 }
 
 /** Rôles que le Préfet peut créer et gérer dans sa propre école. */
-export const ROLES_GERES_PAR_PREFET: readonly Role[] = [...ROLES_CUMULABLES, "parent"];
+export const ROLES_GERES_PAR_PREFET: readonly Role[] = ["direction", "admin", "disc", "prof", "surv", "parent"];
 
 /**
  * Qui peut créer, désactiver ou réinitialiser un compte :
