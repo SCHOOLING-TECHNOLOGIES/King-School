@@ -1,6 +1,6 @@
 # KING SCHOOL — recette des six chantiers de sécurité
 
-État de départ vérifié en lecture seule le 29 décembre 2026. Ce document et les scripts associés sont des propositions de travail sur branche ; aucune migration n'est appliquée à Supabase live.
+État de départ vérifié en lecture seule le 29 décembre 2026, puis recette en laboratoire le 30 décembre 2026. Les migrations décrites dans ce document ont été exécutées uniquement sur le projet Supabase Free `King School Security Lab` (`rwlauafxswyuxwortzeo`), jamais sur le projet actif.
 
 ## 1. Cloisonnement de notes_log (P0)
 
@@ -24,8 +24,8 @@ Créer deux écoles synthétiques A et B et des comptes synthétiques Préfet, D
 | Gestion classe | Direction A → classe B | Refusée |
 | Professeur | Professeur A → classes/matières affectées | Autorisée |
 | Professeur hors affectation | Professeur A → classe non affectée | Refusée |
-| Parent lié | Parent A → son enfant, données publiées | Autorisée |
-| Parent non lié | Parent A → enfant d'une autre famille | Refusée |
+| Parent lié | Parent authentifié → bulletins publiés des enfants reliés via `listerBulletinsPubliesParent` | Autorisée uniquement via cette fonction serveur ; pas d'accès direct aux tables brutes |
+| Parent non lié | Parent authentifié → élève non relié dans `student_parents` | Aucun bulletin renvoyé par la fonction serveur |
 | Parent brouillon | Parent lié → résultat non publié | Refusé |
 | Compte désactivé | Tout rôle → opération sensible | Refusée |
 | École suspendue | Tout rôle de l'école → opération sensible | Refusée |
@@ -81,10 +81,35 @@ Le test n'imprime jamais la valeur sentinelle et ne lit pas les secrets réels d
 
 OmniRoute et OPT Gateway sont exclus comme demandé. Le schéma V2 des rôles multi-appartenances constitue un arbitrage séparé et n'est pas modifié ici.
 
-## Limites de cette livraison
+## Résultats de la recette en laboratoire — 30 décembre 2026
 
-- Propositions SQL préparées, non appliquées au projet Supabase actif.
-- Le bucket n'est pas encore provisionné.
-- Les scénarios multi-écoles nécessitent des comptes synthétiques dans un environnement isolé.
-- Le contrôle de bundle doit passer sur la CI GitHub avant de considérer le risque service_role comme levé.
-- Aucune fusion dans `main`, aucun déploiement de production et aucune donnée réelle modifiée.
+Environnement : projet Supabase Free séparé, sans branche payante et sans copie des lignes de production. Seules les définitions de schéma, contraintes, fonctions, déclencheurs, policies et grants ont été reproduites. Le jeu de test contient 2 établissements fictifs et 14 identités synthétiques.
+
+### Résultats par lot
+
+| Lot | Résultat laboratoire | Limite avant clôture |
+|---|---|---|
+| 1. `notes_log` RLS | Policy tenant appliquée ; Préfet, Direction et professeurs affectés voient uniquement leur école ; discipline et parents n'ont pas accès au journal ; profil/école inactifs sans lignes. | Migration timestampée à intégrer puis validation en production après approbation. |
+| 2. Matrice multi-écoles | 14 identités testées sur classes, matières, élèves, évaluations et journal ; aucun croisement A/B ; professeur non affecté, compte inactif et école inactive sans accès. | La fonction Parent authentifiée `listerBulletinsPubliesParent` a été revue dans le code, pas encore appelée de bout en bout dans le laboratoire. Les essais REST/RPC complets restent à finir. |
+| 3. Trigger disciplinaire | Insertion valide réussie ; rôle incorrect, tenant incorrect et dépassement du capital rejetés ; modifications immuables et DELETE rejetés ; EXECUTE non accordé à anon/authenticated/service_role. | Intégrer la correction dans une migration et la déployer après approbation. |
+| 4. Bucket privé | `dossiers-eleves` créé privé, 10 MiB, JPEG/PDF ; aucune policy directe sur `storage.objects`. Code serveur revu : authentification, rôles et périmètre école ; chemins préfixés par l'ID établissement. | Upload, téléchargement, remplacement et suppression de fichiers à tester de bout en bout sur les fonctions serveur ; vérifier les limites globales Storage. |
+| 5. Grants et avertissements | Droits existants TRUNCATE/REFERENCES/TRIGGER/MAINTAIN retirés pour anon/authenticated ; zéro droit de ces catégories constaté sur les tables du laboratoire. Default privileges du rôle courant postgres ajustés. | Les 8 ACL par défaut non-CRUD détenues par `supabase_admin` ne sont pas modifiables par le rôle de migration courant ; 10 avertissements de policies SELECT multiples restent à analyser sans fusion aveugle. |
+| 6. Bundle navigateur | CI #23 : 86 tests, build réussi, 22 assets inspectés, aucune sentinelle ni marqueur client admin trouvé. | Contrôle automatisé acquis pour le commit testé ; maintenir la vérification CI sur les PR. |
+
+### Détails de tests et constats
+
+- La matrice a utilisé 14 identités synthétiques : Préfet, Direction, professeur affecté et Directeur de discipline dans chaque école ; parents lié et non lié dans chaque école ; un compte inactif ; un professeur non affecté.
+- Les profils Préfet, Direction et professeur affecté voient exactement les lignes de leur établissement et aucune ligne de l'autre établissement sur les tables testées.
+- Les parents n'ont aucun accès direct aux tables brutes classes/matières/élèves/évaluations/notes_log. Le code serveur possède une fonction distincte qui ne renvoie que les bulletins publiés des enfants liés au parent. Ce comportement de cette fonction n'a pas encore été exécuté en test d'intégration.
+- L'accès aux résultats publics par matricule + code est également séparé : empreinte du code, limitation de débit, école active et publication vérifiée ; seule la ligne de l'élève demandé est retournée. Revue statique du code, pas test dynamique.
+- Sur le laboratoire, les dix avertissements « multiple permissive SELECT policies » persistent sur classes, discipline_bands, discipline_measures, evaluations, matieres, notes, periodes_scolaires, student_changements, student_parents et students. Ils ne sont pas automatiquement fusionnés car lecture et gestion n'ont pas les mêmes prédicats.
+- Les avis « foreign keys non indexées » et « index inutilisés » proviennent d'une base de test fraîchement créée et sans charge réelle ; ils nécessitent un workload représentatif avant toute optimisation.
+- Le rôle géré `supabase_admin` conserve 8 privilèges par défaut non-CRUD (4 types × 2 rôles bénéficiaires) que le rôle `postgres` du projet géré ne peut pas révoquer. Ce point est explicitement réservé à une opération via rôle propriétaire/provider ou à un arbitrage d'administration.
+- Le contrôle bundle ne constitue pas à lui seul une revue exhaustive de chaque route serveur ; les handlers Storage ont également fait l'objet d'une revue statique.
+
+## Limites restantes
+
+- Les migrations de recette ont été appliquées au seul projet `King School Security Lab` ; aucune migration n'a été appliquée au projet Supabase actif.
+- Les essais d'intégration Storage (upload/download/remplacement/suppression) et l'appel réel de la fonction Parent restent à exécuter.
+- Les grants par défaut détenus par `supabase_admin` et les dix policies SELECT multiples nécessitent une résolution séparée.
+- La PR reste en brouillon, non fusionnée ; aucun déploiement de production et aucune donnée réelle modifiée.
