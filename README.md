@@ -1,34 +1,33 @@
-# KIN SCHOOL
+# KING SCHOOL
 
-KING SCHOOL est la plateforme scolaire de SCHOOLING TECHNOLOGIES pour les établissements de la RDC. L’interface est en français, conçue d’abord pour téléphone. Le cahier des charges développeur V2.0 du 28 décembre 2026 est la référence produit actuelle; il remplace le modèle antérieur de frais scolaires et d’abonnements SaaS.
+KING SCHOOL est la plateforme de gestion scolaire de SCHOOLING TECHNOLOGIES pour les établissements de la RDC. L'interface est en français et pensée mobile d'abord.
 
 ## Développement local
-
-Le projet utilise React, TypeScript, TanStack Start, Supabase et Bun. `bun.lock` verrouille les dépendances.
-
-1. Installer Bun et ouvrir le dossier dans VS Code.
-2. Copier `.env.example` vers `.env` et saisir les paramètres Supabase d’un environnement de développement.
+Le projet utilise React, TypeScript, TanStack Start, Supabase et Bun.
+1. Installer Bun.
+2. Copier `.env.example` en `.env` et renseigner uniquement les paramètres d'un environnement de développement.
 3. Exécuter `bun install --frozen-lockfile`, puis `bun run dev`.
 
-Ne partagez pas `.env` et ne publiez jamais `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur ou dans Git.
+Ne partagez jamais `.env`. Ne publiez jamais `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur ou dans Git.
 
-## Base Supabase
+## Modèle produit et commercial
+Le modèle SaaS d'établissement et les règles du pilote sont décrits dans :
+- [Décisions produit SaaS et segmentation](docs/DECISIONS_PRODUIT_SAAS_PILOTE_2026-12-29.md)
+- [Architecture OPT Gateway et OmniRoute](docs/ARCHITECTURE_OPT_GATEWAY_OMNIROUTE_2026-12-29.md)
+- [Plan d'exécution de l'équipe](docs/PLAN_EQUIPE_PILOTE_SAAS_2026-12-29.md)
+- [BUSINESS_RULES.md](BUSINESS_RULES.md) et [roadmap.md](roadmap.md)
 
-Les migrations locales `0000` à `0006` reflètent des états historiques du code. Les migrations `0004_finances.sql` et les propositions SaaS/abonnements ne correspondent plus à la V2 et ne doivent pas être appliquées au projet connecté. L’état de la base distante n’a pas été vérifié dans cette synchronisation; ne lancez pas `bun run db:migrate` avant inventaire, sauvegarde et plan de migration approuvé par Lovable.
+L'abonnement est payé par l'établissement. Le portail Parent est inclus. Aucun abonnement parent, aucune contribution numérique par élève et aucun encaissement de minerval/frais scolaires ordinaires ne sont prévus. La comptabilité complète et le secrétariat avancé relèvent de prestations sur mesure, sur demande et avec permissions séparées.
 
-La V2 remplace les anciens frais scolaires et abonnements par une contribution numérique de 5 USD par élève et par année scolaire (3 USD SCHOOLING TECHNOLOGIES, 1 USD EquityBCDC, 1 USD école). La demande de schéma est dans [`docs/DEMANDE_SCHEMA_CONTRIBUTION_V2.md`](docs/DEMANDE_SCHEMA_CONTRIBUTION_V2.md); elle n’a pas été appliquée à Supabase. EquityBCDC reste en Sandbox jusqu’à convention signée et documentation API.
+Paiements SaaS via OPT Gateway ; IA via OmniRoute. Les intégrations restent Sandbox/à tester jusqu'à validation du marchand, des contrats API, des webhooks et des contrôles de sécurité.
+
+## État Supabase connu à l'inventaire du 29 décembre 2026
+Le projet distant est actif. Des tables historiques `ks3_*` existent encore pour les abonnements, quotas et transactions FlexMobile. La contrainte existante n'autorise que les abonnements trimestriels (`billing_period_months = 3`) et les providers historiques `mock/flexmobile`. Le Edge Function `quota-gate` est ACTIVE et gère encore les audiences école et parent. Les tables publiques inspectées ne contenaient aucune ligne au moment de l'inventaire.
+
+Ces éléments doivent être migrés de façon versionnée et testée sur Preview ; ne pas appliquer les propositions SQL historiques ni un `db:migrate` aveugle au projet connecté. Une migration candidate, sauvegarde, revue RLS et procédure de retour arrière sont requises avant production. Aucun changement de schéma live n'est déclaré appliqué par cette branche documentaire.
 
 ## État du code
-
-- Fondations, authentification par téléphone, rôles et gestion des comptes, y compris création des comptes `minedu_admin` par la Plateforme.
-- Élèves, classes, dossiers, inscriptions, notes, bulletins, présences, discipline et justificatifs présents dans le code local.
-- Le cumul de rôles suit la V2 : seul `admin` + `direction` est permis; un rôle est actif à la fois.
-- Les écrans d’abonnement SaaS et de frais scolaires ordinaires ne sont pas exposés; les anciennes API de frais renvoient un refus et les quotas commerciaux sont désactivés.
-- Le Parent a des panneaux de lecture pour les bulletins publiés et les appels entièrement renseignés de ses enfants; la conduite publiée reste à raccorder. Les RLS inter-écoles, le stockage privé des fichiers et l’état réel des migrations restent à recetter sur un projet Supabase de test avec des comptes dédiés.
-- Les statistiques MINEDU-NC sont anonymisées côté base, accessibles par le rôle `minedu_admin` seulement; la validation des fonctions et des seuils RLS sur Supabase reste requise.
+Le dépôt contient les modules scolaires décrits dans le cahier V2.0, mais la présence d'un écran ou d'une fonction dans le code ne constitue pas une preuve de recette RLS, d'utilisation multi-écoles ou de disponibilité en production. Voir les tâches de recette et le plan de pilote.
 
 ## Vérifications
-
-Le workflow GitHub `.github/workflows/verification.yml` exécute `bun run test` puis `bun run build`. Dans cet environnement, l’installation des dépendances a échoué à cause d’une erreur TLS de vérification de certificat; les contrôles locaux restent à relancer dans un environnement Bun disposant de la chaîne de certificats valide.
-
-Les décisions produit sont dans [`BUSINESS_RULES.md`](BUSINESS_RULES.md) et les jalons dans [`roadmap.md`](roadmap.md).
+Le workflow GitHub `.github/workflows/verification.yml` exécute les tests et le build. Exécuter les contrôles depuis un environnement Bun disposant des certificats réseau nécessaires. Toute PR doit contenir preuves de tests, build, revue sécurité et absence de secrets dans le bundle.
