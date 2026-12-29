@@ -122,3 +122,15 @@ Ordre de référence :
 3. Cahiers de charges historiques et démos V10/V11, qui ne sont pas des sources d'autorité pour les règles de sécurité ou de facturation.
 
 Toute nouvelle décision orale doit être ajoutée ici ou dans un nouveau journal daté, puis répercutée dans `BUSINESS_RULES.md`, les tâches Trello et les critères de tests.
+
+## 9. Clarification technique — OPT Gateway et OmniRoute (29/12/2026)
+
+Le Product Owner confirme deux passerelles distinctes :
+- **OPT Gateway / OPTGateway** pour les paiements autorisés de KING SCHOOL, à commencer par les abonnements SaaS d'établissement. L'intégration démarre en mode test; les clés restent côté serveur; le paiement n'est confirmé que par un webhook signé et contrôlé, jamais par la seule URL de retour. Le rôle Préfet et le DA peuvent initier le paiement; le Parent ne paie pas l'abonnement de l'école.
+- **OmniRoute** pour l'orchestration IA. KING SCHOOL dispose d'un agent logique par compte/établissement et de trois modèles candidats : Mistral Large 4, Gemini 3.1 Flash-Lite et DeepSeek V4 Pro. La sélection doit être routée selon l'intention, la complexité et le coût; aucun envoi systématique à tous les modèles.
+
+L'hypothèse de charge IA est de 10 millions de tokens d'entrée et 2 millions de sortie par compte/établissement par mois. Elle reste à mesurer/valider et ne constitue pas encore un quota commercial. La DB/RAG doit rester filtrée par établissement et rôle, avec RLS et autorisations serveur. Aucune donnée ni secret ne doit être exposé aux modèles sans nécessité.
+
+La contribution séparée EquityBCDC de 5 USD/élève/an demeure en standby, sans collecte ni webhook dans le sprint. Les frais scolaires ordinaires restent hors périmètre. Le détail technique, les critères de test et les dépendances sont consignés dans `docs/ARCHITECTURE_IA_OMNIROUTE_OPTGATEWAY_2026-12-29.md`.
+
+Cette clarification corrige les anciennes mentions d'une passerelle IA Lovable et d'une intégration de paiement directe EquityBCDC pour le SaaS.
