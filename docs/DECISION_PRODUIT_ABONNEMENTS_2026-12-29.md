@@ -31,3 +31,16 @@ Le parent ne paie pas l'abonnement de l'école. Aucune donnée fictive (compte, 
 Les paiements restent en simulation ou Sandbox tant que la convention bancaire, la documentation API et la validation serveur ne sont pas achevées. Aucune capture d'écran ni déclaration de paiement ne confirme un paiement réel.
 
 Cette décision remplace l'ancienne règle « aucun abonnement SaaS d'établissement » uniquement sur l'existence d'offres, les seuils, les montants confirmés et les acteurs payeurs. Elle ne réintroduit pas les frais scolaires ordinaires, le minerval, la caisse scolaire ou un paiement individuel des parents. La contribution EquityBCDC de 5 USD/élève/an demeure distincte et en attente selon la décision qui lui est propre.
+
+## Présentation commerciale et économie annuelle
+
+- Essentielle : « L'essentiel pour structurer la gestion de votre établissement jusqu'à 600 élèves. »
+- Pro : « Plus de capacité pour accompagner la croissance de votre école, de 601 à 1 200 élèves. »
+- Premium : « Une formule adaptée aux établissements de grande taille, à partir de 1 201 élèves. »
+- Message commun : **« Payez l'année à l'avance et économisez 20 USD par rapport à quatre paiements trimestriels. »**
+
+Le différentiel de 20 USD est vérifié pour les trois formules (4 paiements trimestriels moins l'année prépayée). Pour l'option semestrielle, 2×60 USD = 120 USD, contre 100 USD par an, soit 20 USD d'économie, sous réserve d'affectation définitive aux tailles d'école. Ne pas prétendre qu'il s'agit d'une économie par rapport au mensuel.
+
+## Hypothèse mensuelle non validée
+
+Piste issue du dernier échange oral : 60 USD/mois pour les établissements de moins de 1 200 élèves et 70 USD/mois au-delà de 1 200. Les bornes et l'affectation à trois formules restent ambiguës. Ce n'est pas un tarif approuvé : ne pas l'afficher, le facturer ou le coder avant confirmation. Les anciennes valeurs de 25/50/100 USD/mois sont historiques.
