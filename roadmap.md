@@ -1,38 +1,62 @@
-# Feuille de route — KIN SCHOOL
+# Feuille de route — KING SCHOOL
 
-Référence produit : Cahier des charges développeur V2.0 daté du 28 décembre 2026. Il remplace les clauses antérieures d’abonnement SaaS et de frais scolaires. Dépôt : `SCHOOLING-TECHNOLOGIES/King-School`, branche `main`.
+Référence de travail : décisions produit SaaS du 29 décembre 2026 et cahier développeur V2.0, modifié uniquement sur les points explicitement amendés. Dépôt : `SCHOOLING-TECHNOLOGIES/King-School`, branche de référence de cette mise à jour : `product/saas-pilot-2026-12-29`. `main` n'est pas modifiée par cette branche.
 
-## Architecture convenue
+## Architecture
+- React / TypeScript / TanStack Start, Supabase PostgreSQL/Auth/Storage/Edge Functions, GitHub.
+- OPT Gateway pour les paiements d'abonnement SaaS ; OmniRoute pour l'IA.
+- Toute logique métier et tout secret restent côté serveur. RLS par établissement et permissions revérifiées dans les fonctions serveur.
+- Vercel peut héberger le frontend si la stratégie de déploiement est confirmée ; il ne doit pas héberger les secrets ou la logique backend sensible.
+- Les nouvelles évolutions ne doivent pas dépendre de Lovable editor, Lovable database management ou Lovable AI Gateway.
 
-- Application web en français, mobile d’abord, Supabase pour PostgreSQL, Auth et Storage; GitHub pour le code et l’historique.
-- Vercel héberge uniquement le frontend; les données et la logique backend métier restent sur Supabase. Les fonctions TanStack serveur encore présentes doivent migrer vers des fonctions Supabase avant un déploiement frontend statique.
-- RLS par établissement et contrôles côté serveur. Aucun secret dans le navigateur.
-- Le compte Ministère utilise le rôle `minedu_admin`, en lecture seule sur les statistiques agrégées.
-- Le cumul permis est `admin` + `direction`; un seul rôle est actif à la fois.
+## Phases 0 à 4 — cœur scolaire
+- **Phase 0 — Reprise et fondations :** source de vérité Git, environnement Bun, CI, revue dépendances et build.
+- **Phase 1 — Accès et comptes :** authentification téléphone, espaces, rôles, permissions et RLS multi-écoles.
+- **Phase 2 — Élèves, classes et inscriptions :** dossiers, classes, liens parents, demandes d'inscription, détection des doublons et documents privés.
+- **Phase 3 — Notes et bulletins :** note absente = NULL, validation/publication, rapports et PDF haute qualité imprimable ; lecture parent limitée aux enfants liés.
+- **Phase 4 — Présences, conduite et justificatifs :** appel, clôture, justificatifs, discipline et accès parent aux informations publiées.
+Ces phases ne sont prêtes pour le pilote que lorsque leurs critères de recette et tests multi-écoles sont prouvés.
 
-## Phases 0 à 4 — périmètre de la synchronisation
+## Phase 5 — modèle SaaS d'établissement et paiements
+- Activer un abonnement payé par l'établissement, avec le portail Parent inclus et aucune souscription parent.
+- Tarifs : Essentielle 30/55/100 USD ; Pro 60/115/220 USD ; Premium 120/235/460 USD pour trimestre/semestre/année.
+- Les périodes autorisées sont 3, 6 et 12 mois ; pas de mensuel au lancement.
+- OPT Gateway côté serveur, frais prestataire ajoutés au payeur, montant de base net garanti à SCHOOLING TECHNOLOGIES, webhook signé et idempotent.
+- Requalifier les anciennes tables ks3_* et le quota-gate qui sont encore associés à FlexMobile, à un seul trimestre et à des quotas Parent. Préparer une migration additive et réversible.
+- Aucun débit réel ni déploiement paiement live sans compte marchand, documentation API, secrets test/live séparés, recette et validation.
+- Un impayé ne bloque pas automatiquement les notes, bulletins ou données scolaires existantes.
 
-- **Phase 0 — Reprise et fondations :** code principal rapproché de `main`; validations CI à remettre au vert.
-- **Phase 1 — Accès et comptes :** comptes établissement, compte Ministère créé par la Plateforme, rôles cumulables dans les limites V2 et sélecteur d’un rôle actif; RLS multi-école à recetter sur un projet Supabase isolé.
-- **Phase 2 — Élèves, classes et inscriptions :** dossiers, classes, parents liés, demandes d’inscription, contrôle des doublons, documents/photos privés. Les verrous transactionnels et le stockage Supabase restent à vérifier avant usage réel.
-- **Phase 3 — Notes et bulletins :** notes manquantes distinctes de zéro, validation/publication, bulletin et résultat public par matricule/code présents. Une lecture Parent des bulletins publiés de ses enfants est maintenant raccordée au code serveur et au panneau Parent; la recette RLS distante reste à faire.
-- **Phase 4 — Présences, conduite et justificatifs :** appels, journalisation et justificatifs présents. Le compte Parent peut maintenant lire les statuts de ses enfants dans les appels entièrement renseignés. Le schéma local ne comporte pas de marqueur explicite de clôture; le code masque donc une séance tant qu’un élève actif de la classe n’a pas de statut. La lecture Parent de conduite publiée reste à raccorder. Recette RLS avec comptes de test et deux écoles à faire.
+## Phase 6 — standardisation produit et segmentation
+- Socle commun : élèves/inscriptions/classes, notes, bulletins PDF HD, présence, discipline, emploi du temps, Parent, messagerie, statistiques de base, import/export CSV/XLSX.
+- Essentielle : rapports standards et gestion quotidienne.
+- Pro : rapports avancés, indicateurs opérationnels, alertes et permissions granulaires.
+- Premium : pilotage promoteur/multi-écoles consolidé, indicateurs stratégiques, permissions personnalisées et support prioritaire.
+- Effectif de référence : 1–600, 601–1 200, 1 201+. Tolérance de croissance de 10 % au renouvellement pour clients existants, sans changement de prix au milieu de la période ; règle à mesurer pendant le pilote.
+- Comptabilité générale et secrétariat avancé sur mesure seulement, avec contrat, cloisonnement et droits dédiés.
+- Import CSV/XLSX avec mapping, prévisualisation, validation, détection doublons et rapport d'erreurs ; impression bulletins testée sur matériel courant.
 
-Le code présent n’implique pas que les évolutions de schéma aient été appliquées au projet Supabase connecté. Les politiques RLS et permissions doivent être vérifiées avec des comptes de chaque rôle et au moins deux écoles avant mise en service.
+## Phase 7 — OmniRoute et IA métier
+- Appels IA exclusivement serveur, agent logique par établissement.
+- POC Mistral Large 4 pour l'assistant pédagogique ; Gemini 3.1 Flash-Lite pour tâches rapides/structurées ; DeepSeek V4 Pro pour analyses complexes et fallback.
+- IDs modèles vérifiés dans le catalogue OmniRoute.
+- RAG filtré par école, rôle, utilisateur et relation Parent-enfant.
+- Usage généreux sans quota visible au lancement, mais limites internes anti-abus et budgets mesurés.
+- Aucun agent ne valide ou ne publie seul une note, un bulletin, une sanction ou une opération financière.
 
-## Phase suivante — moteur de contribution numérique
+## Phase 8 — hors ligne, responsive et distribution pilote
+- Finaliser responsive téléphone/tablette/desktop.
+- Limiter le mode hors ligne à des opérations critiques dont la file d'attente, l'idempotence, la résolution de conflits et la reprise sont testées.
+- Onboarding initial, première importation raisonnable et première formation gratuits pendant le pilote ; coût de support suivi.
+- Pilote avec établissements de profils différents ; mesurer bulletins, saisie sans ressaisie, activation parent, support, coûts IA et engagement de renouvellement.
 
-- Remplacer les anciens modules de frais scolaires et d’abonnement SaaS par une contribution annuelle de 5 USD par élève, répartie 3 USD SCHOOLING TECHNOLOGIES, 1 USD EquityBCDC et 1 USD à l’école.
-- Gérer les échéances annuelle, semestrielle ou trimestrielle sans dérive d’arrondis; rattacher la référence de paiement à l’identifiant unique élève, école et année scolaire.
-- Construire un adaptateur EquityBCDC en Sandbox. Le passage en production dépend de la convention signée et de la documentation API.
-- Confirmer les paiements uniquement par webhook signé ou rapprochement bancaire validé, traiter chaque transaction de façon idempotente et garder un registre immuable avec contrepassations.
-- Ne pas bloquer l’accès scolaire ni exposer les paiements nominaux au MINEDU-NC. Pas de collecte des frais scolaires ordinaires.
-- Le pilote produit est gratuit pour dix écoles privées agréées volontaires; états d’école : `pilot`, `active`, `suspended`.
+## Hors périmètre
+- Aucun minerval, caisse, reçu de frais scolaires ordinaires ni comptabilité générale dans le produit standard.
+- Aucune contribution numérique par élève ; ancienne piste EquityBCDC abandonnée.
+- Une éventuelle participation parentale ≤5 USD peut être définie par chaque école avec son promoteur, mais assiette/période/consentement restent à valider. Aucun paiement parent automatisé ni encaissement par KING SCHOOL.
+- La comptabilité et le secrétariat sont des prestations personnalisées, non incluses par défaut.
 
-## État Supabase
+## État Supabase à la date d'inventaire
+Le projet est actif. Le schéma distant contient encore des tables historiques SaaS/FlexMobile. Les périodes sont contraintes à 3 mois et les providers à mock/FlexMobile ; le quota-gate actif prend en charge Parent et école. Ces éléments nécessitent une migration préparée, testée sur Preview et réversible. Aucun changement de schéma de production n'est déclaré réalisé par la présente branche documentaire.
 
-Les scripts dans `docs/propositions-schema/` viennent de la conception précédente et ne doivent pas être appliqués : ils incluent un ancien modèle SaaS et des droits Parent remplacés. Les migrations existantes 0004–0006 et l’état du schéma distant doivent être inventoriés, puis rapprochés d’une proposition V2 cohérente avant toute application. Aucune migration distante n’est déclarée appliquée par cette feuille de route.
-
-## État Vercel
-
-Le `vercel.json` actuel redirige `/` vers le fichier Pilot 3 historique. Le build Kin School actuel produit encore un runtime TanStack serveur et ne constitue pas encore un frontend statique autonome. Retirer la redirection legacy et déployer le frontend après migration des endpoints serveur vers Supabase; ne pas déployer le backend métier sur Vercel.
+## Gouvernance
+Chaque lot doit posséder un responsable, des critères d'acceptation, des tests, une revue sécurité et un compte rendu. Tout changement de schéma/RLS/paiement/IA contenant des données de mineurs nécessite une revue de Shadai. Aucun lancement production sans Go/No-Go explicite.
