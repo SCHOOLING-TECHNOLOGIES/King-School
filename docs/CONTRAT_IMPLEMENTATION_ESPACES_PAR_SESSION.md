@@ -154,7 +154,7 @@ Le schéma Supabase connecté présente encore :
 - une fonction `private.has_role()` qui lit `user_roles` par utilisateur ;
 - les policies SELECT `etablissements` et `user_roles` qui s'appuient sur ces helpers.
 
-Le code TypeScript appelle déjà `roles_attribues` avec fallback vers le rôle unique historique, mais `obtenirContexte` et `chargerActeur` utilisent encore le rôle unique. La RPC `choisir_role_actif` est appelée par le code ; son existence et sa définition doivent être inspectées avant toute dépendance à cette RPC.
+Le code TypeScript appelle déjà `roles_attribues` avec fallback vers le rôle unique historique, mais `obtenirContexte` et `chargerActeur` utilisent encore le rôle unique. Une recherche exacte dans `pg_proc` n'a trouvé aucune RPC `choisir_role_actif(uuid, app_role)` ou `choisir_role_actif(uuid, text)` dans les schémas `public` et `private`, alors que `src/lib/comptes.functions.ts` l'appelle. Il s'agit d'un écart code/base à corriger via Lovable avant l'activation du sélecteur.
 
 ## 9. Ordre obligatoire
 
