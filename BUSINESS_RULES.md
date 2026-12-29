@@ -19,7 +19,8 @@ Ce fichier suit le Cahier des charges développeur V2.0 du 28 décembre 2026. Le
 - La contribution numérique est de 5 USD par élève et par année scolaire, rattachée à une référence unique non devinable associée à l’élève, à l’école et à l’année.
 - La répartition annuelle est de 3 USD pour SCHOOLING TECHNOLOGIES, 1 USD pour EquityBCDC et 1 USD pour l’école concernée. Les versements annuels, semestriels ou trimestriels doivent conserver exactement ces totaux, avec des arrondis déterministes au centime.
 - Le pilote est gratuit pour dix établissements privés agréés volontaires. Les statuts d’école prévus sont `pilot`, `active` et `suspended`; aucune contribution ne bloque les données scolaires existantes.
-- EquityBCDC est le partenaire bancaire cible du cahier des charges. L’adaptateur reste en Sandbox derrière un indicateur désactivé tant que la convention et la documentation API ne sont pas validées.
+- **OPT Gateway / OPTGateway** est le fournisseur technique retenu pour les paiements applicatifs autorisés, à commencer par les abonnements SaaS d'établissement. Le connecteur doit utiliser l'API serveur, des clés secrètes côté serveur et un webhook signé vérifié avant confirmation; le mode test est obligatoire avant toute activation live. Aucun montant fourni par le navigateur ne fait autorité.
+- La contribution séparée de 5 USD/élève/an conserve son partenaire/répartition métier distincte avec EquityBCDC et demeure en **standby**. Aucune collecte, transaction, webhook ni activation de cette contribution n'est autorisée dans le sprint courant. Cela ne crée pas une intégration directe EquityBCDC pour l'abonnement SaaS.
 - Une capture d’écran ou une déclaration ne confirme jamais un paiement. Seul un webhook bancaire signé ou un rapprochement bancaire validé côté serveur peut marquer une transaction payée.
 - Les transactions sont idempotentes par identifiant bancaire. Le registre d’allocation est immuable; une correction s’effectue par contrepassation auditée, jamais par modification silencieuse.
 
@@ -30,3 +31,12 @@ Ce fichier suit le Cahier des charges développeur V2.0 du 28 décembre 2026. Le
 - Le travail hors ligne suit une file locale idempotente; les durées, effacements et règles d’envoi doivent correspondre à la V2.0, qui n’impose pas une purge après une heure.
 - Toute action dans l’interface montre clairement son succès ou son erreur.
 - Les demandes de migration Supabase sont vérifiées sur la base connectée avant toute application; aucune proposition SQL n’est une preuve d’application distante.
+
+## IA et traitement des données
+
+- La couche de routage IA retenue est **OmniRoute**, et non la passerelle IA Lovable.
+- Un agent logique par compte/établissement utilise trois modèles candidats : Mistral Large 4, Gemini 3.1 Flash-Lite et DeepSeek V4 Pro. Le choix du modèle est routé selon le type de tâche, la complexité, la latence, la disponibilité et le budget; aucun appel simultané aux trois modèles par défaut.
+- La base de travail prévoit 10 millions de tokens entrants et 2 millions de tokens sortants par compte/établissement/mois. Cette capacité est indicative et doit être mesurée avant de devenir un quota commercial ou une limite de formule.
+- L'agent et le RAG ne peuvent accéder qu'aux données que l'utilisateur courant peut déjà lire. L'établissement, le rôle actif et les relations Parent-enfant doivent être filtrés et contrôlés côté serveur avec RLS. Une réponse IA ne peut pas contourner les autorisations ni valider directement notes, bulletins, présences ou sanctions.
+- Les clés fournisseurs IA, l'URL interne OmniRoute et son jeton restent côté serveur. Enregistrer l'usage par établissement, modèle et période; aucune clé ni donnée sensible inutile dans les prompts ou les journaux.
+- Aucun quota IA distinct par formule Essentielle/Pro/Premium n'est établi à ce stade.
