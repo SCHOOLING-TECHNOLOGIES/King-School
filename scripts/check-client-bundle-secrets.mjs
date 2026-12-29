@@ -6,6 +6,12 @@ if (!sentinel) {
   throw new Error("KS_SERVICE_ROLE_SENTINEL is required for the client-bundle check.");
 }
 
+const forbiddenMarkers = [
+  { label: "server key sentinel", value: sentinel },
+  { label: "server-only environment variable name", value: "SUPABASE_SERVICE_ROLE_KEY" },
+  { label: "server admin client factory", value: "createSupabaseAdminClient" },
+];
+
 const candidates = [
   ".output/public",
   ".vercel/output/static",
@@ -39,7 +45,11 @@ async function walk(directory) {
     if (!entry.isFile() || !extensions.has(path.extname(entry.name))) continue;
     const content = await readFile(fullPath, "utf8");
     scanned += 1;
-    if (content.includes(sentinel)) matches.push(fullPath);
+    for (const marker of forbiddenMarkers) {
+      if (content.includes(marker.value)) {
+        matches.push(`${fullPath} (${marker.label})`);
+      }
+    }
   }
 }
 
@@ -49,8 +59,8 @@ if (scanned === 0) {
 }
 if (matches.length > 0) {
   throw new Error(
-    `Possible server secret included in browser assets: ${matches.join(", ")}`,
+    `Server-only Supabase material found in browser assets: ${matches.join(", ")}`,
   );
 }
 
-console.log(`Client bundle check passed: ${scanned} browser assets inspected; server sentinel absent.`);
+console.log(`Client bundle check passed: ${scanned} browser assets inspected; all server-only markers absent.`);
