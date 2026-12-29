@@ -1,6 +1,6 @@
 # Règles métier — KIN SCHOOL
 
-Ce fichier suit le Cahier des charges développeur V2.0 du 28 décembre 2026, déclaré prioritaire sur les versions précédentes. Le business plan investisseur du 28 décembre est cohérent avec ce modèle. Les versions antérieures qui décrivent des frais scolaires, des abonnements SaaS d’établissement ou l’ancien Pass Parent sont remplacées.
+Ce fichier suit le Cahier des charges développeur V2.0 du 28 décembre 2026. Les décisions du Product Owner consignées dans `docs/DECISIONS_PRODUIT_VERBALES_2026-12-29.md` constituent un amendement daté qui remplace les clauses expressément désignées, notamment l'exclusion des abonnements SaaS d'établissement. Les règles d'exclusion des frais scolaires ordinaires et de l'ancien Pass Parent restent en vigueur.
 
 ## Produit et accès
 
@@ -15,7 +15,7 @@ Ce fichier suit le Cahier des charges développeur V2.0 du 28 décembre 2026, d�
 ## Modèle économique et paiements
 
 - KING SCHOOL ne gère pas et n’encaisse pas les frais scolaires ordinaires. La caisse scolaire, les soldes et les reçus de minerval sont hors périmètre; `SCHOOL_FEES_ENABLED=false`.
-- Aucun abonnement SaaS n’est facturé aux établissements. Les offres Essentiel, Pro et Premium, leurs quotas payants, essais et verrous de type `read_only` sont supprimés.
+- Abonnements SaaS d'établissement : amendement Product Owner du 29/12/2026. Essentielle : 30 USD/trimestre ou 100 USD/an; Pro : 60 USD/trimestre ou 220 USD/an; Premium : 120 USD/trimestre ou 460 USD/an. Une offre à périodicité semestrielle séparée est prévue à 60 USD/semestre ou 100 USD/an; son nom, ses plafonds et ses services restent à définir. Ne pas inventer les quotas ou différenciations. L'établissement est le payeur; le Préfet et le DA peuvent déclarer/payer l'abonnement. Les parents ne paient pas l'abonnement de l'école. La confirmation bancaire et l'activation technique restent à cadrer; aucune transaction fictive ou intégration de paiement réelle n'est autorisée sur la seule base de cette grille.
 - La contribution numérique est de 5 USD par élève et par année scolaire, rattachée à une référence unique non devinable associée à l’élève, à l’école et à l’année.
 - La répartition annuelle est de 3 USD pour SCHOOLING TECHNOLOGIES, 1 USD pour EquityBCDC et 1 USD pour l’école concernée. Les versements annuels, semestriels ou trimestriels doivent conserver exactement ces totaux, avec des arrondis déterministes au centime.
 - Le pilote est gratuit pour dix établissements privés agréés volontaires. Les statuts d’école prévus sont `pilot`, `active` et `suspended`; aucune contribution ne bloque les données scolaires existantes.
