@@ -4,23 +4,29 @@ Ce document centralise les informations données oralement par le Product Owner 
 
 ## 1. Abonnements de l'établissement — grille communiquée
 
-| Offre / périodicité | Trimestre | Semestre | Année |
-|---|---:|---:|---:|
-| Essentielle | 30 USD | — | 100 USD |
-| Pro | 60 USD | — | 220 USD |
-| Premium | 120 USD | — | 460 USD |
-| Offre à périodicité semestrielle (nom/niveau à définir) | — | 60 USD | 100 USD |
+La formule est déterminée par le nombre d'élèves inscrits dans l'établissement :
 
-Les trois offres Essentielle, Pro et Premium utilisent les périodicités trimestrielle et annuelle. Une offre alternative pour les établissements fonctionnant au semestre doit accepter 60 USD par semestre ou 100 USD par an. Son nom, son niveau/équivalence, ses plafonds et ses services ne sont pas encore définis : ne rien inventer. Ne pas assimiler cette offre semestrielle à la formule Pro sans validation.
+| Offre | Effectif de référence | Trimestre | Année |
+|---|---:|---:|---:|
+| Essentielle | Jusqu'à 600 élèves inclus | 30 USD | 100 USD |
+| Pro | De 601 à 1 200 élèves inclus | 60 USD | 220 USD |
+| Premium | À partir de 1 201 élèves | 120 USD | 460 USD |
+
+Les bornes sont sans chevauchement : 600 relève d'Essentielle, 601 à 1 200 relève de Pro et 1 201 et plus relève de Premium.
+
+Une modalité semestrielle a également été évoquée à 60 USD par semestre ou 100 USD par année, pour des établissements utilisant un calendrier semestriel. Son application exacte aux trois niveaux d'effectif et son éventuelle coexistence avec la tarification trimestrielle ne sont pas documentées de façon suffisamment précise : conserver cette modalité comme option à paramétrer, mais ne pas l'assigner à un niveau ou la généraliser sans règle explicite.
+
+Le prix mensuel reste à confirmer. Les dossiers investisseurs historiques et la démo V11 indiquaient 25 USD/mois pour Essentielle, 50 USD/mois pour Pro et 100 USD/mois pour Premium. Ce sont des valeurs historiques, pas une confirmation de la grille mensuelle actuelle. Le Product Owner a évoqué oralement 60 USD et 70 USD mais n'a pas arrêté le barème. Ne pas activer ni afficher de tarif mensuel tant que les montants par niveau ne sont pas confirmés.
+
+Les quotas, services différenciants, nombres de comptes, stockage, usage IA et conditions de dépassement par formule restent à définir séparément. Ne pas inventer de différences fonctionnelles entre les formules.
 
 Le parent ne paie pas l'abonnement de l'établissement. Le payeur est l'établissement, avec la possibilité pour le Préfet et le Directeur Administratif (DA) de déclarer/effectuer le paiement. Le DA ne doit pas être bloqué sous prétexte que le Préfet n'est pas disponible. La gestion du prix, la validation bancaire et l'activation technique doivent rester des permissions distinctes; l'autorité qui confirme définitivement le paiement doit encore être explicitement validée.
 
-Cette décision remplace l'ancienne règle « aucun abonnement SaaS d'établissement » uniquement sur l'existence des offres, leurs montants, périodicités et les acteurs autorisés à payer. Elle ne réintroduit ni frais scolaires ordinaires, ni minerval, ni caisse scolaire, ni paiement parent par parent.
+Cette décision remplace l'ancienne règle « aucun abonnement SaaS d'établissement » uniquement sur l'existence des offres, leurs montants trimestriels/annuels, les seuils d'effectif et les acteurs autorisés à payer. Elle ne réintroduit ni frais scolaires ordinaires, ni minerval, ni caisse scolaire, ni paiement parent par parent.
 
 Aucune donnée de compte, élève, paiement ou abonnement fictive ne doit être insérée dans Supabase. La démo V12 utilise des données fictives locales uniquement. La grille tarifaire est une décision produit; aucune intégration de paiement réelle, aucun débit, aucun webhook ni activation de production ne sont autorisés sur la seule base de cette décision tarifaire.
 
 Le pilote gratuit de dix établissements mentionné dans la V2 reste un point à concilier avec les nouvelles offres : déterminer si la grille s'applique après le pilote ou à des écoles hors pilote. Ne pas choisir arbitrairement.
-
 ## 2. Rôles prévus dans l'espace établissement
 
 La liste de rôles exprimée dans l'échange est :
@@ -66,7 +72,24 @@ Le DA ne doit pas recevoir automatiquement toutes les permissions du Préfet; le
 
 Les comptes et données évoqués pour démonstration sont fictifs. Ils ne doivent jamais être créés dans la base Supabase de production. Les onze comptes de démo mentionnés n'ont pas été livrés comme pièce source exploitable dans la bibliothèque ou la présente conversation; aucun identifiant ni mot de passe ne doit être inventé. Ils peuvent être ajoutés ultérieurement comme données locales de démonstration ou comme fixtures de tests isolées.
 
-## 6. État de réalisation au 29 décembre 2026
+## 6. Rendement brut indicatif — hypothèse de mix 60/30/10
+
+Pour illustrer le chiffre d'affaires brut (et non le bénéfice), on utilise un mix hypothétique de 60 % Essentielle, 30 % Pro et 10 % Premium. Ce mix n'est pas une prévision validée ni une répartition client observée.
+
+- En paiement annuel prépayé : moyenne pondérée = 0,60×100 + 0,30×220 + 0,10×460 = 172 USD/établissement/an.
+- En paiement trimestriel (quatre périodes par an) : moyenne pondérée = 0,60×120 + 0,30×240 + 0,10×480 = 192 USD/établissement/an.
+- L'annuel prépayé réduit le revenu brut théorique de 20 USD par école et par an par rapport à quatre paiements trimestriels.
+
+| Écoles payantes | Revenu brut annuel si toutes paient annuellement | Revenu brut annuel si toutes paient trimestriellement |
+|---:|---:|---:|
+| 10 | 1 720 USD | 1 920 USD |
+| 20 | 3 440 USD | 3 840 USD |
+| 50 | 8 600 USD | 9 600 USD |
+| 100 | 17 200 USD | 19 200 USD |
+
+Ces montants sont hors frais de paiement, impôts, support, hébergement, acquisition commerciale, coûts IA, impayés, remises et écoles pilotes gratuites. Ils ne constituent ni un bénéfice net ni une garantie de vente. Les revenus mensuels et semestriels ne sont pas projetés tant que leur barème et leur affectation aux niveaux d'effectif ne sont pas fixés.
+
+## 7. État de réalisation au 29 décembre 2026
 
 - Les décisions tarifaires ont été consignées dans le dépôt GitHub sur la branche `backup/abonnements-2026-12-29`.
 - Un inventaire structurel Supabase en lecture seule existe dans le notebook `KING SCHOOL — inventaire sauvegarde structurelle — 2026-12-29`.
@@ -74,7 +97,7 @@ Les comptes et données évoqués pour démonstration sont fictifs. Ils ne doive
 - Le workspace Lovable a refusé la transmission du message d'implémentation pour cause de crédits épuisés. L'application connectée n'a donc pas reçu les changements de tarifs et de permissions.
 - Aucun compte ou élève fictif n'a été écrit dans Supabase; aucune migration, aucun paiement et aucun déploiement de production n'ont été effectués.
 
-## 7. Règle de gestion des contradictions
+## 8. Règle de gestion des contradictions
 
 Ordre de référence :
 1. Décisions du Product Owner consignées dans ce journal, avec date et statut;
