@@ -53,23 +53,32 @@ La contribution EquityBCDC de 5 USD/élève/an est distincte de l'abonnement Saa
 
 L'équipe de développement n'est pas mise en standby : ses tâches de sécurisation et le lot SaaS restent actifs. Le standby concerne la contribution EquityBCDC uniquement.
 
-## 5. Répartition du travail et calendrier Trello
+## 5. Répartition du travail — calendrier resserré
 
-Carte principale : https://trello.com/c/Xn75i3xo/tarifs-saas-par-effectif-integrer-la-decision-product-owner-et-clarifier-les-periodicites
-Carte de planification : https://trello.com/c/xIFW9WOT/planning-accelere-pilote-au-7-janvier-date-butoir-10-janvier
-Carte de requalification quota-gate : https://trello.com/c/XhC6Y6fW/p1-requalifier-le-quota-gate-pour-le-nouvel-abonnement-saas
-Carte contribution EquityBCDC en attente : https://trello.com/c/G4fMdY56/contribution-numerique-equitybcdc-5-usd-eleve-an-standby
+Le Product Owner demande de ne pas attendre le 7 janvier : **cible de livraison du lot pilote au 5 janvier 2027**. Le périmètre visé est un parcours d'abonnement testable en Sandbox et un POC IA connecté aux trois modèles; ce n'est pas une autorisation de mise en production. Les sujets non bloquants qui ne tiennent pas dans cette fenêtre passent au sprint suivant au lieu de repousser automatiquement la cible.
 
-Répartition convenue :
-- **Emmanuel Gbagba** — avant le 3 janvier : inventaire des tables ks3_subscriptions, RPC, fonctions, guards et quota-gate; proposition de modèle par effectif; revue des besoins de schéma. Aucune migration distante manuelle.
-- **Junior Ntonto** — avant le 5 janvier : résolution de formule par effectif; période et validations côté serveur; permissions Préfet/DA; refus Parent; tests backend.
-- **Donat Tamouk** — avant le 5–6 janvier : interface d'abonnement par tranche, choix trimestre/année, message et économie annuelle, prix mensuels non confirmés masqués.
-- **Jordy Lubini** — avant le 6–7 janvier : tests des seuils 600/601/1 200/1 201, économies, périodicités, permissions, refus Parent, absence de données fictives et CI/build.
-- **Emmanuel + Junior** — avant le 6 janvier : requalifier le quota-gate; identifier les dépendances; décider d'une adaptation ou d'un remplacement. Ne pas supprimer le moteur historique sans preuve.
-- **Donat** — avant le 6 janvier : support commercial court valorisant la gestion adaptée à la taille de l'école et l'économie annuelle de 20 USD.
-- **Shadai** — arbitrer l'affectation de l'offre semestrielle aux tranches, le mensuel, les différences de services, la fin du pilote gratuit de dix écoles et l'autorité d'activation.
+### Intégrations techniques confirmées
+- Paiements : **OPT Gateway / OPTGateway API**, côté serveur, en mode test uniquement.
+- IA : **OmniRoute**, comme point d'entrée de routage vers Mistral Large 4, Gemini 3.1 Flash-Lite et DeepSeek V4 Pro.
+- Un agent logique par compte/établissement; sélection du modèle selon tâche et budget, sans appeler systématiquement les trois modèles.
+- DB/RAG strictement filtrée par établissement et rôle actif. L'IA ne contourne jamais RLS.
+- Charge de planification IA : 10 M tokens entrée + 2 M sortie par compte/établissement/mois, hypothèse à mesurer et non quota commercial approuvé.
 
-Pause d'équipe : 31 décembre 2026 au 2 janvier 2027. Reprise le 3 janvier. Jalons de recette pilote le 7 janvier; stabilisation au plus tard le 10 janvier.
+### Répartition et dates
+- **Emmanuel Gbagba — 30 décembre 2026** : architecture serveur des deux passerelles, audit des dépendances et des tables existantes; frontières serveur/client; variables secrètes nécessaires; confirmer l'isolation RAG et la source du nombre d'élèves. Aucune migration distante manuelle.
+- **Jordy Lubini — 3 janvier 2027** : POC OmniRoute avec les trois modèles; vérifier leur présence réelle dans le catalogue, établir les tests de routage, latence, erreurs, fallback et comptabilisation tokens; comparer les résultats sur un jeu de prompts.
+- **Junior Ntonto — 4 janvier 2027** : fonctions serveur pour calculer la formule et créer une session OPT Gateway en mode test; webhook signé/idempotent; permissions Préfet/DA et refus Parent; vérifications DB/RAG côté serveur sous revue d'Emmanuel.
+- **Donat Tamouk — 4 janvier 2027** : UI des formules, périodicités confirmées trimestre/année, redirection checkout et états en attente/réussi/échoué; pour l'IA, aucun secret ni appel direct au fournisseur depuis le navigateur.
+- **Jordy Lubini — 4 janvier 2027** : recette des bornes 600/601/1 200/1 201, périodes, refus Parent, webhook valide/invalide/dupliqué, isolation de deux écoles, usage IA par établissement, CI et build.
+- **Shadai — 5 janvier 2027** : arbitrages restants, revue sécurité, validation de la recette et décision Go/No-Go du lot testable.
+
+### Liens Trello
+- Abonnement SaaS : https://trello.com/c/Xn75i3xo/30-abonnement-saas-grilles-par-effectif-modele-economique-et-integration
+- Architecture IA OmniRoute : carte à créer dans le tableau.
+- Quota-gate : https://trello.com/c/XhC6Y6fW/25-p1-requalifier-le-quota-gate-pour-le-nouvel-abonnement-saas
+- Contribution EquityBCDC en attente : https://trello.com/c/G4fMdY56/contribution-numerique-equitybcdc-5-usd-eleve-an-standby
+
+La pause d'équipe du 31 décembre 2026 au 2 janvier 2027 est conservée. Reprise le 3 janvier. La recette cible est avancée au 5 janvier, sans échéance générale au 7 ou au 10 janvier.
 
 ## 6. Conditions de sécurité et de livraison
 
