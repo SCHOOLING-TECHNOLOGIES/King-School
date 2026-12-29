@@ -44,3 +44,8 @@ Le différentiel de 20 USD est vérifié pour les trois formules (4 paiements tr
 ## Hypothèse mensuelle non validée
 
 Piste issue du dernier échange oral : 60 USD/mois pour les établissements de moins de 1 200 élèves et 70 USD/mois au-delà de 1 200. Les bornes et l'affectation à trois formules restent ambiguës. Ce n'est pas un tarif approuvé : ne pas l'afficher, le facturer ou le coder avant confirmation. Les anciennes valeurs de 25/50/100 USD/mois sont historiques.
+
+
+## Passerelle technique de paiement
+
+Le parcours de paiement des abonnements SaaS utilise **OPT Gateway / OPTGateway** comme API de paiement. L'intégration doit d'abord fonctionner en mode test, avec clé serveur et webhook signé. La confirmation et l'activation sont faites côté serveur après vérification de l'événement, de la référence, du montant et de la devise. Le navigateur ne constitue pas une preuve de paiement. Aucune clé ne doit être stockée dans le code ou le navigateur. La contribution distincte EquityBCDC reste en attente; elle n'est pas incluse dans ce lot. Voir `docs/ARCHITECTURE_IA_OMNIROUTE_OPTGATEWAY_2026-12-29.md`.
