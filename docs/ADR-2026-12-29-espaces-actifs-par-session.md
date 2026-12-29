@@ -94,6 +94,7 @@ Lecture du schéma distant le 29 décembre 2026 :
 - `public.roles_attribues` n'a pas été trouvé dans `information_schema.columns` ; le code l'interroge pourtant déjà et prévoit un repli sur l'ancien rôle unique.
 - l'enum distant `app_role` observé dans la table `user_roles` ne contient pas les valeurs `admin` et `minedu_admin` présentes dans le code TypeScript et attendues par les règles V2.0.
 - `private.current_etablissement_id()` et `private.has_role()` lisent encore `public.user_roles` sans notion de session.
+- La vérification de catalogue au 29 décembre n'a trouvé aucune surcharge `choisir_role_actif(uuid, app_role)` ni `choisir_role_actif(uuid, text)` dans les schémas `public` ou `private`, alors que le code TypeScript appelle cette RPC. Son absence doit être résolue dans le flux Lovable ; le code ne doit pas supposer qu'elle existe.
 
 Ces écarts doivent être réconciliés avant toute activation de l'option B. Ils interdisent de considérer le choix d'architecture comme déjà déployé.
 
