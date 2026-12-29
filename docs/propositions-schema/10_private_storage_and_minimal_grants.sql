@@ -43,11 +43,15 @@ revoke truncate, references, trigger, maintain
   on all tables in schema public
   from anon, authenticated;
 
--- Prevent the same excess table privileges from returning on future objects.
-alter default privileges for role postgres in schema public
+-- Prevent the same excess table privileges from returning on objects created
+-- by the role executing this migration (normally postgres).
+alter default privileges in schema public
   revoke truncate, references, trigger, maintain on tables from anon, authenticated;
-alter default privileges for role supabase_admin in schema public
-  revoke truncate, references, trigger, maintain on tables from anon, authenticated;
+
+-- Managed Supabase note: supabase_admin owns a separate default ACL. The
+-- migration role postgres may not have permission to ALTER DEFAULT PRIVILEGES
+-- FOR ROLE supabase_admin. Verify that ACL separately with the owning/provider
+-- role; do not assume the statement above changes supabase_admin defaults.
 
 -- IMPORTANT: review current/global Storage max upload size before applying the 10 MiB cap.
 -- Do not create broad storage.objects policies: service_role is the only current storage actor.
