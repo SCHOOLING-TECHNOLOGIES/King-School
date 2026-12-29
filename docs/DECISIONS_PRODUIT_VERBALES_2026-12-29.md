@@ -27,6 +27,23 @@ Cette décision remplace l'ancienne règle « aucun abonnement SaaS d'établisse
 Aucune donnée de compte, élève, paiement ou abonnement fictive ne doit être insérée dans Supabase. La démo V12 utilise des données fictives locales uniquement. La grille tarifaire est une décision produit; aucune intégration de paiement réelle, aucun débit, aucun webhook ni activation de production ne sont autorisés sur la seule base de cette décision tarifaire.
 
 Le pilote gratuit de dix établissements mentionné dans la V2 reste un point à concilier avec les nouvelles offres : déterminer si la grille s'applique après le pilote ou à des écoles hors pilote. Ne pas choisir arbitrairement.
+
+## 1.1. Présentation commerciale et avantage du prépaiement annuel
+
+Messages courts à utiliser dans les supports commerciaux :
+- **Essentielle** — « L'essentiel pour structurer la gestion de votre établissement jusqu'à 600 élèves. »
+- **Pro** — « Plus de capacité pour accompagner la croissance de votre école, de 601 à 1 200 élèves. »
+- **Premium** — « Une formule adaptée aux établissements de grande taille, à partir de 1 201 élèves. »
+- **Avantage annuel** — « Payez l'année à l'avance et économisez 20 USD par rapport à quatre paiements trimestriels. »
+
+L'économie de 20 USD est exacte pour les trois formules : Essentielle (4×30 = 120, annuel 100), Pro (4×60 = 240, annuel 220), Premium (4×120 = 480, annuel 460). Pour les écoles utilisant la modalité semestrielle, deux paiements de 60 USD totalisent 120 USD, contre 100 USD à l'année, soit également 20 USD d'économie, sous réserve de confirmer l'affectation de cette modalité à leur niveau d'effectif. Ne pas présenter les 20 USD comme une économie par rapport au mensuel : le tarif mensuel n'est pas finalisé.
+
+## 1.2. Hypothèse de travail pour le tarif mensuel — NON VALIDÉE
+
+Le dernier échange oral a fait émerger une piste à vérifier : 60 USD/mois pour un établissement de moins de 1 200 élèves et 70 USD/mois pour un établissement au-dessus de 1 200 élèves. Cette piste ne précise pas clairement la borne à 1 200, ni la cohérence avec trois niveaux de formule. Elle est conservée pour arbitrage interne uniquement. Ne pas l'afficher, la facturer ni la coder comme tarif approuvé tant que le Product Owner ne l'a pas confirmée.
+
+Les documents investisseurs précédents contiennent une grille mensuelle historique de 25/50/100 USD. Elle n'est pas la grille actuelle confirmée.
+
 ## 2. Rôles prévus dans l'espace établissement
 
 La liste de rôles exprimée dans l'échange est :
