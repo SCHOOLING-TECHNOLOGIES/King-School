@@ -27,8 +27,7 @@ export function ChoixRoles({
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        Avec plusieurs rôles, la personne travaille dans un seul à la fois et en change depuis « Mon compte ».
-        {" Parent peut être associé à un rôle professionnel. La personne change d'espace depuis « Mon compte »."}
+        Le compte garde une seule connexion. Parent peut être associé au rôle professionnel ; la personne change d'espace depuis « Mon compte ».
       </p>
     </fieldset>
   );
