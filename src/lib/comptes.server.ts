@@ -154,14 +154,18 @@ export async function chargerCible(userId: string, etablissementId?: string | nu
     rolesAttribues([userId], etablissementId === undefined ? undefined : etablissementId),
   ]);
   if (!r || !p || !estRole(r.role)) throw new ErreurMetier("Compte introuvable.");
-  const roles = attribues.get(userId) ?? [r.role];
-  const role = roles.includes(r.role) && (etablissementId === undefined || r.etablissement_id === etablissementId)
+  const roles = attribues.get(userId) ?? [];
+  if (etablissementId !== undefined && roles.length === 0) {
+    throw new ErreurMetier("Ce compte n'a pas d'espace dans votre école.");
+  }
+  const rolesSurs = roles.length ? roles : [r.role];
+  const role = rolesSurs.includes(r.role) && (etablissementId === undefined || r.etablissement_id === etablissementId)
     ? r.role
-    : roles[0]!;
+    : rolesSurs[0]!;
   return {
     userId,
     role,
-    roles,
+    roles: rolesSurs,
     etablissementId: etablissementId === undefined ? r.etablissement_id : etablissementId,
     nom: p.nom,
     telephone: p.telephone,
