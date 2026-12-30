@@ -75,7 +75,7 @@ function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
           onChange={(e) => setTelephone(e.target.value)}
           autoComplete="off"
         />
-        <ChoixRoles roles={roles} onChange={setRoles} avecParent />
+        <ChoixRoles roles={roles} onChange={setRoles} />
         <Champ
           label="Mot de passe provisoire"
           type="text"
