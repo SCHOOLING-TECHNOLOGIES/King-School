@@ -50,3 +50,8 @@ La production ne possède toujours pas ces colonnes : les migrations de producti
 - Aucun rôle, aucun rattachement parent-enfant et aucune colonne de production n'ont été modifiés.
 
 **Conclusion :** la structure SQL testée supporte une seule identité, plusieurs espaces Parent/professionnels et cinq enfants ou davantage. La recette interface et l'onboarding d'une identité déjà existante dans une école différente restent à finaliser.
+
+
+## CI du code — run #50 (30/12/2026)
+
+Le dernier lot de code incluant le libellé « Personnaliser les rôles » passe le workflow GitHub Actions #50 sur le commit `6c7909218478270789b3ff2fc91c7705cca93015` : 14 fichiers de tests, 86 tests réussis, compilation réussie et 22 assets navigateur inspectés sans marqueur server-only contrôlé. Cette preuve porte sur les tests/build/bundle ; la recette navigateur Parent et Storage reste à effectuer en Preview.
