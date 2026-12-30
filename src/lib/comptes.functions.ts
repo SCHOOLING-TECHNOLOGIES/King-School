@@ -226,9 +226,10 @@ export const definirRolesCompte = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
+      const rolesOrdonnes = [...data.roles].sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
       exigerGestion(acteur, await chargerCible(data.userId, acteur.role === "dir" ? acteur.etablissementId : undefined));
       const { error } = await db.rpc("definir_roles_compte", {
-        _acteur_id: acteur.userId, _cible_id: data.userId, _roles: listeSql(data.roles),
+        _acteur_id: acteur.userId, _cible_id: data.userId, _roles: listeSql(rolesOrdonnes),
       });
       if (error) erreurCompte(error);
       return {};
