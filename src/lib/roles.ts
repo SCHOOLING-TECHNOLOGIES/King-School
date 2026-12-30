@@ -16,10 +16,10 @@ export type Role = (typeof ROLES)[number];
 export const LIBELLE_ROLE: Record<Role, string> = {
   plateforme: "Plateforme",
   dir: "Préfet",
-  direction: "Direction",
+  direction: "Direction des études",
   admin: "Directeur administratif",
   disc: "Directeur de discipline",
-  prof: "Professeur",
+  prof: "Enseignant",
   caisse: "Caisse",
   surv: "Surveillant",
   parent: "Parent",
