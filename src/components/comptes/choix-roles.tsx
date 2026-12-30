@@ -17,7 +17,7 @@ export function ChoixRoles({
   }
   return (
     <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1.5 text-[13px] font-semibold text-muted-foreground">Rôles</legend>
+      <legend className="mb-1.5 text-[13px] font-semibold text-muted-foreground">Personnaliser les espaces et les rôles</legend>
       <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
         {choix.map((role) => (
           <label key={role} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
