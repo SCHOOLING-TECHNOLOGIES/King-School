@@ -69,7 +69,7 @@ export const deposerDemande = createServerFn({ method: "POST" })
     if (erreurAjout) await effacerFichiers(data.etablissementId, [photo]);
     if (erreurAjout && erreurAjout.code !== "23505") throw erreurAjout;
     // La fiche rendue est celle qui est enregistrée, même après un second envoi.
-    const { data: enregistree, error: erreurLecture } = await db.from("demandes_inscription").select(COLONNES).eq("empreinte", cle).maybeSingle();
+    const { data: enregistree, error: erreurLecture } = await db.from("demandes_inscription").select(COLONNES).eq("empreinte", cle).eq("etablissement_id", data.etablissementId).maybeSingle();
     if (erreurLecture) throw erreurLecture;
     if (!enregistree) {
       throw new ErreurMetier("Une demande est déjà en attente pour cet enfant dans cette école. Suivez-la avec son numéro de dossier ou adressez-vous à l'école.");
@@ -103,13 +103,13 @@ function versFiche(d: any, ecole: string, eleve: { matricule: string; classe: st
   };
 }
 
-async function elevesInscrits(ids: string[]) {
+async function elevesInscrits(ids: string[], etablissementId: string) {
   const eleves = new Map<string, { matricule: string; classe: string }>();
   if (!ids.length) return eleves;
-  const { data, error } = await db.from("students").select("id, matricule, classe_id").in("id", ids);
+  const { data, error } = await db.from("students").select("id, matricule, classe_id").in("id", ids).eq("etablissement_id", etablissementId);
   if (error) throw error;
   const { data: classes, error: erreurClasses } = await db.from("classes").select("id, niveau, section")
-    .in("id", [...new Set((data ?? []).map((e) => e.classe_id).filter(Boolean))]);
+    .in("id", [...new Set((data ?? []).map((e) => e.classe_id).filter(Boolean))]).eq("etablissement_id", etablissementId);
   if (erreurClasses) throw erreurClasses;
   const noms = new Map((classes ?? []).map((c) => [c.id, `${c.niveau} ${c.section}`]));
   for (const e of data ?? []) eleves.set(e.id, { matricule: e.matricule, classe: noms.get(e.classe_id) ?? "" });
@@ -130,7 +130,7 @@ export const suivreDemande = createServerFn({ method: "POST" })
     if (!d) throw new ErreurMetier("Aucun dossier ne correspond à ce numéro et à cette date de naissance.");
     const { data: ecole, error: erreurEcole } = await db.from("etablissements").select("nom").eq("id", d.etablissement_id).single();
     if (erreurEcole) throw erreurEcole;
-    const eleve = d.student_id ? (await elevesInscrits([d.student_id])).get(d.student_id) ?? null : null;
+    const eleve = d.student_id ? (await elevesInscrits([d.student_id], d.etablissement_id)).get(d.student_id) ?? null : null;
     return documents(d, versFiche(d, ecole.nom, eleve), d.etablissement_id, code!);
   }));
 
@@ -158,7 +158,7 @@ export const listerDemandes = createServerFn({ method: "GET" })
     if (error) throw error;
     if (erreurDemandes) throw erreurDemandes;
     const lignes = (demandes ?? []) as any[];
-    const eleves = await elevesInscrits(lignes.map((d) => d.student_id).filter(Boolean));
+    const eleves = await elevesInscrits(lignes.map((d) => d.student_id).filter(Boolean), etablissementId);
     return {
       inscriptionsOuvertes: ecole.inscriptions_ouvertes, resultatsEnLigne: ecole.resultats_en_ligne, abonne,
       demandes: lignes.map((d) => ({ id: d.id, niveau: d.niveau, fiche: versFiche(d, ecole.nom, eleves.get(d.student_id) ?? null) })),
@@ -179,7 +179,7 @@ export const lireDemande = createServerFn({ method: "GET" })
     if (error) throw error;
     if (erreurEcole) throw erreurEcole;
     if (!d) throw new ErreurMetier("Demande introuvable.");
-    const eleve = d.student_id ? (await elevesInscrits([d.student_id])).get(d.student_id) ?? null : null;
+    const eleve = d.student_id ? (await elevesInscrits([d.student_id], etablissementId)).get(d.student_id) ?? null : null;
     return documents(d, versFiche(d, ecole.nom, eleve), etablissementId);
   }));
 
@@ -219,7 +219,7 @@ export const refuserDemande = createServerFn({ method: "POST" })
     // L'école ne garde pas la photo d'un enfant qu'elle n'inscrit pas.
     if (d.photo_chemin) {
       await effacerFichiers(etablissementId, [d.photo_chemin]);
-      const { error: erreurPhoto } = await db.from("demandes_inscription").update({ photo_chemin: null }).eq("id", data.demandeId);
+      const { error: erreurPhoto } = await db.from("demandes_inscription").update({ photo_chemin: null }).eq("id", data.demandeId).eq("etablissement_id", etablissementId).eq("statut", "refusee");
       if (erreurPhoto) throw erreurPhoto;
     }
     await ecrireJournal({ etablissementId, acteur, action: "Inscription en ligne refusée", cible: `${d.nom} ${d.prenom}`, apres: { demande: data.demandeId, motif: data.motif } });
