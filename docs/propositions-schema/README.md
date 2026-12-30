@@ -47,3 +47,22 @@ La recette détaillée est dans `docs/tests/RECETTE_STORAGE_DOCUMENTS_TENANT_LAB
 ### Privilèges SQL minimaux pour les documents
 
 La migration complémentaire `supabase/migrations/20261230231504_documents_eleves_service_role_minimal_crud.sql` retire les privilèges superflus à `service_role` sur `documents_eleves` et ne conserve que SELECT/INSERT/UPDATE/DELETE. La vérification dans le Lab confirme TRUNCATE, REFERENCES, TRIGGER et MAINTAIN refusés, sans droit direct pour `anon/authenticated`. Cette migration est appliquée au Lab uniquement.
+
+
+## Inscriptions en ligne — migration dédiée Lab (31 décembre 2026)
+
+Les scripts historiques 06_inscriptions_en_ligne.sql et 07_dossier_et_bulletin.sql ne doivent pas être exécutés tels quels. Leur périmètre a été repris dans une migration ciblée, adaptée aux handlers actuels et sans recréer documents_eleves :
+
+- migration versionnée : supabase/migrations/20261230233257_inscriptions_online_secure_tenant.sql ;
+- appliquée uniquement au projet King School Security Lab ;
+- crée demandes_inscription, acces_resultats, tentatives_publiques et les deux RPC privés ;
+- RLS activée sans policy directe ; aucune permission de lecture/écriture accordée à anon ou authenticated ;
+- service_role reçoit seulement SELECT/INSERT/UPDATE sur les tables métier ; la table de limitation est accessible uniquement par le RPC ;
+- la fonction d'acceptation vérifie le rôle actif, l'établissement et l'année scolaire de la classe choisie ;
+- les chemins photo et la liaison d'élève sont cloisonnés par établissement.
+
+Les tests SQL transactionnels du 31 décembre ont validé le dépôt/acceptation, le matricule, le transfert de dossier/photo, le code de résultats, le journal, les refus inter-écoles/acteur inactif/année incorrecte, 8 chemins invalides, la FK inter-tenant et la limite de tentatives. Les tests ont été annulés par ROLLBACK ; aucun enregistrement de recette ne subsiste.
+
+Le code applicatif filtre désormais les reprises de demande et les recherches d'élèves/classes par établissement. La recette détaillée est dans docs/tests/RECETTE_INSCRIPTIONS_LAB_2026-12-31.md.
+
+**Limites :** l'E2E HTTP authentifié des handlers reste à faire faute de Preview/staging relié au Lab. La migration n'a pas été appliquée à la production ; Vercel n'a pas été touché. L'issue #7 reste ouverte jusqu'à la recette HTTP et la revue de déploiement.
