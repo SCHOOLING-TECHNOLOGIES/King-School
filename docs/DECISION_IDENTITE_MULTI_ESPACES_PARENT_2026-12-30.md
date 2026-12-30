@@ -47,6 +47,10 @@ Dans `King School Security Lab` (projet Free isolé) :
 - test transactionnel de cinq enfants pour une seule identité Parent ;
 - tests de bascule Enseignant école A → Parent école B → Parent école A ;
 - test du cumul DA + DE + Parent ;
-- refus d'une tentative de switching vers un rôle non attribué.
+- refus d'une tentative de switching vers un rôle non attribué ;
+- retrait de Parent en espace actif avec retour automatique vers Professeur ;
+- refus d'une modification de compte hors établissement ;
+- RLS `roles_attribues` vérifiée : lecture de sa propre ligne uniquement, aucune écriture directe par `authenticated` ;
+- RPC de gestion non exécutables par `authenticated`.
 
 Tous les jeux de données synthétiques de ces tests ont été annulés avec `ROLLBACK`. La production est restée en lecture seule. Le parcours navigateur complet attend un environnement Preview et la recette d'interface finale.
