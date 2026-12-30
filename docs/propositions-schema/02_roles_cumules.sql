@@ -1,3 +1,8 @@
+-- HISTORIQUE — NE PAS EXÉCUTER.
+-- Ce script précède l'amendement V2.1 du 30 décembre 2026 et n'inclut pas
+-- le modèle Parent multi-espaces ni les appartenances par établissement.
+-- Référence actuelle : 12a_app_role_enum_extend.sql puis
+-- 12b_multi_spaces_parent_and_matiere_domain.sql.
 -- PROPOSITION : non appliquée à Supabase. Rôles métier cumulables au sein d'une école.
 -- user_roles garde une seule ligne par compte : le rôle ACTIF. Toutes les politiques RLS et
 -- fonctions existantes restent donc valables et ne voient jamais que ce rôle.
