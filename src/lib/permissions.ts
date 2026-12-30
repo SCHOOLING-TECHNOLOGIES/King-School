@@ -15,7 +15,7 @@ export interface CibleCompte {
   etablissementId: string | null;
 }
 
-/** Cumul professionnel autorisé, sans rôle Parent : Directeur administratif + Direction des études. */
+/** Cumul de deux fonctions professionnelles : Directeur administratif + Direction des études. Parent est un espace complémentaire. */
 export const ROLES_CUMULABLES: readonly Role[] = ["direction", "admin"];
 const ROLES_ETABLISSEMENT: readonly Role[] = ["dir", "direction", "admin", "disc", "prof", "caisse", "surv"];
 
