@@ -56,3 +56,6 @@ Le modèle de compte a été précisé après revue du parcours Parent et du swi
 - `docs/ROADMAP_ET_CAHIER_DES_CHARGES_KIN_SCHOOL_V2_0.md` — section Addendum V2.1 ajoutée ; les règles V2.0 non concernées restent applicables.
 
 Les documents investisseurs et la présentation externe restent des livrables distincts. Le document sensible interne reste restreint et ne doit pas être transmis aux nouveaux intervenants non autorisés.
+
+
+Dernière vérification code au 30/12/2026 : GitHub Actions #50 réussie sur le commit de code `6c7909218478270789b3ff2fc91c7705cca93015` (14 fichiers, 86 tests, build et scan de 22 assets). La PR #6 reste draft/non fusionnée. La recette navigateur Parent/Storage et l'onboarding inter-écoles restent à terminer.
