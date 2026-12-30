@@ -223,7 +223,7 @@ export const listerParentsDisponibles = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<{ id: string; nom: string }[]> => {
     const acteur = await chargerActeur(context.supabase, context.userId);
     if (!acteur.etablissementId || !peutInscrire(acteur.role)) return [];
-    const { data: roles, error } = await db.from("user_roles").select("user_id")
+    const { data: roles, error } = await db.from("roles_attribues").select("user_id")
       .eq("etablissement_id", acteur.etablissementId).eq("role", "parent");
     if (error) throw error;
     const ids = (roles ?? []).map((x: any) => x.user_id);
@@ -359,7 +359,7 @@ export const creerEleve = createServerFn({ method: "POST" })
 
       if (data.parents.length) {
         const { data: roles, error } = await db
-          .from("user_roles")
+          .from("roles_attribues")
           .select("user_id")
           .eq("etablissement_id", etablissementId)
           .eq("role", "parent")
@@ -512,7 +512,7 @@ export const creerMatiere = createServerFn({ method: "POST" })
       nom: data.nom,
       coefficient: data.coefficient,
       professeur_id: data.professeurId,
-      domaine: data.domaine,
+      domaine: data.domaine || "Autres branches",
     }).select("id").single();
     if (error) {
       if (error.code === "23505") throw new ErreurMetier("Cette matière existe déjà dans la classe.");
