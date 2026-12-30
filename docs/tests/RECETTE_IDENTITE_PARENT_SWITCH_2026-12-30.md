@@ -55,3 +55,16 @@ La production ne possède toujours pas ces colonnes : les migrations de producti
 ## CI du code — run #50 (30/12/2026)
 
 Le dernier lot de code incluant le libellé « Personnaliser les rôles » passe le workflow GitHub Actions #50 sur le commit `6c7909218478270789b3ff2fc91c7705cca93015` : 14 fichiers de tests, 86 tests réussis, compilation réussie et 22 assets navigateur inspectés sans marqueur server-only contrôlé. Cette preuve porte sur les tests/build/bundle ; la recette navigateur Parent et Storage reste à effectuer en Preview.
+
+## Contrôles complémentaires de révocation et d'isolation
+
+| Cas | Résultat observé | Verdict |
+|---|---|---|
+| Retrait de Parent alors que Parent est l'espace actif | Le Préfet conserve uniquement Professeur ; `user_roles` revient automatiquement à Professeur | PASS |
+| Réutilisation de l'ancien espace Parent après révocation | La fonction SQL refuse : espace non attribué | REFUS attendu |
+| Tentative d'un Préfet de l'école A de modifier le compte de l'école B | La fonction SQL refuse : compte n'appartenant pas à l'école | REFUS attendu |
+| Lecture de `roles_attribues` par `authenticated` | Le compte lit uniquement ses propres attributions | PASS |
+| Écriture directe dans `roles_attribues` par `authenticated` | INSERT, UPDATE et DELETE non accordés | PASS |
+| Exécution des RPC de gestion par `authenticated` | `choisir_role_actif` et `definir_roles_compte` non exécutables par authenticated ; exécution serveur privilégiée uniquement | PASS |
+
+Tous ces contrôles ont été exécutés dans une transaction annulée (`ROLLBACK`). Aucun changement persistant des rôles synthétiques n'a été conservé.
