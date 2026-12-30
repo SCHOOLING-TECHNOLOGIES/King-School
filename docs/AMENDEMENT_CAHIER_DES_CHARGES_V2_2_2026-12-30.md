@@ -38,7 +38,7 @@ KING SCHOOL ne crée pas un deuxième compte de connexion lorsqu’un enseignant
 ### 2.1 Création d’un nouveau compte
 - Le Préfet commence par créer le compte établissement : nom, téléphone et mot de passe provisoire.
 - Il sélectionne le rôle professionnel de départ (par exemple Enseignant, DA ou DE).
-- Dans le bloc « Personnaliser les rôles », il peut cocher « Parent » si la personne a des enfants scolarisés dans cette école.
+- Dans le bloc « Personnaliser les espaces et les rôles », il peut cocher « Parent » si la personne a des enfants scolarisés dans cette école.
 - KING SCHOOL crée une seule identité Auth et lui associe les espaces choisis. Il n’y a pas de deuxième téléphone ou mot de passe Parent. Si Parent est coché avec un rôle professionnel, le compte démarre dans l’espace établissement.
 
 ### 2.2 Personnalisation d’un compte existant
