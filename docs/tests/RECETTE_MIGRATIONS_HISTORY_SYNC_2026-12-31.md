@@ -52,3 +52,10 @@ Les 6 fichiers de ces migrations candidates ont été alignés sur l'historique 
 - Supabase estime une branche de développement à 0,01344 USD/heure. Aucune branche payante supplémentaire n'a été créée.
 
 Le chantier reste ouvert jusqu'à validation d'une CI verte sur la tête courante, de la Preview, des appels HTTP réels et de la revue des écarts de sécurité Production.
+
+
+## Policies RLS — candidate de consolidation (non appliquée à Production)
+
+L'audit courant sur Production confirme 10 avertissements `multiple_permissive_policies`. Les policies `ALL` (gestion) et `SELECT` (lecture) se chevauchent pour les mêmes rôles sur 10 tables. Le SQL exact de la migration Lab `20261230000006_security_lab_consolidate_select_policies` a été ajouté à la branche. Il fusionne les prédicats de lecture en une policy SELECT par table et recrée séparément INSERT/UPDATE/DELETE avec les mêmes garde-fous d'établissement et de rôle. Le Lab avait déjà cette migration appliquée et l'Advisor du Lab ne retourne plus cette catégorie de warning.
+
+Production reste intacte : les 10 warnings y sont encore présents, dans l'attente de validation Preview et d'une approbation explicite de déploiement.

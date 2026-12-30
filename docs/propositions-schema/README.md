@@ -79,3 +79,10 @@ Le contrôle `scripts/check-supabase-migration-files.mjs` est exécuté par GitH
 Rapport détaillé : `docs/tests/RECETTE_MIGRATIONS_HISTORY_SYNC_2026-12-31.md`.
 
 **Important :** cette opération corrige uniquement les fichiers Git de la branche de travail. Aucune migration, commande `migration repair`, écriture Auth, ou modification de schéma n'a été exécutée sur Production. Les 6 migrations ajoutées après l'historique principal restent candidates dans la PR et ne doivent pas être déployées sans validation/approbation.
+
+
+## Avertissements de policies SELECT — migration candidate
+
+Le contrôle Production en lecture seule confirme encore 10 avertissements `multiple_permissive_policies` sur les policies de lecture et de gestion. Le Laboratoire a déjà exécuté la consolidation versionnée `20261230000006_security_lab_consolidate_select_policies` : les prédicats SELECT sont regroupés sans retirer les contrôles d'accès, et des policies INSERT/UPDATE/DELETE distinctes sont recréées selon les mêmes fonctions de périmètre. La vérification du Lab ne remonte plus de doublons de policies (seul l'avertissement Auth lié au plan Free demeure).
+
+Le SQL de cette migration Lab est désormais versionné comme candidate dans cette PR sous `supabase/migrations/20261230000006_security_lab_consolidate_select_policies.sql`. Il n'a pas été appliqué à Production. La Production continue donc de remonter 10 warnings jusqu'à approbation et déploiement contrôlé.
