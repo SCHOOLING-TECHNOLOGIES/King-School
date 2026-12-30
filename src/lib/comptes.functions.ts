@@ -18,6 +18,7 @@ import {
   exigerGestion,
   motDePasseValide,
   rolesAttribues,
+  espacesAttribues,
   baseAJour,
   supabaseAdmin,
 } from "./comptes.server";
@@ -54,8 +55,10 @@ export interface Contexte {
   telephone: string;
   /** Rôle actif : le seul utilisé pour les écrans et les contrôles d'accès. */
   role: Role | null;
-  /** Rôles entre lesquels le compte peut choisir. */
+  /** Rôles présents dans les espaces attribués (compatibilité d'affichage). */
   roles: Role[];
+  /** Espaces précis : même rôle possible dans plusieurs écoles. */
+  espaces: { role: Role; etablissementId: string | null; etablissementNom: string | null }[];
   doitChangerMdp: boolean;
   /** Faux si la base en ligne attend encore une mise à jour : certaines pages ne peuvent pas répondre. */
   baseAJour?: boolean;
@@ -82,11 +85,11 @@ export const obtenirContexte = createServerFn({ method: "GET" })
       doitChangerMdp: p?.doit_changer_mdp ?? false,
     };
     if (!p || !r || !estRole(r.role)) {
-      return { ...base, statut: "non_configure", role: null, roles: [], etablissement: null };
+      return { ...base, statut: "non_configure", role: null, roles: [], espaces: [], etablissement: null };
     }
     const valide = await accesValide(supabase, { role: r.role, actif: p.actif, etablissementId: r.etablissement_id });
     if (!valide) {
-      return { ...base, statut: "desactive", role: r.role, roles: [r.role], etablissement: null };
+      return { ...base, statut: "desactive", role: r.role, roles: [r.role], espaces: [], etablissement: null };
     }
     let etablissement: Contexte["etablissement"] = null;
     if (r.etablissement_id) {
@@ -99,18 +102,24 @@ export const obtenirContexte = createServerFn({ method: "GET" })
         etablissement = { id: e.id, nom: e.nom, ville: e.ville, anneeScolaire: e.annee_scolaire };
       }
     }
-    const [attribues, aJour] = await Promise.all([rolesAttribues([userId]), baseAJour()]);
-    return { ...base, statut: "actif", role: r.role, roles: attribues.get(userId) ?? [r.role], baseAJour: aJour, etablissement };
+    const [espacesAttribuesListe, aJour] = await Promise.all([espacesAttribues(userId), baseAJour()]);
+    const espaces = espacesAttribuesListe.length ? espacesAttribuesListe : [{
+      role: r.role, etablissementId: r.etablissement_id, etablissementNom: etablissement?.nom ?? null,
+    }];
+    const roles = [...new Set(espaces.map((x) => x.role))];
+    return { ...base, statut: "actif", role: r.role, roles, espaces, baseAJour: aJour, etablissement };
   });
 
 /** Change le rôle actif du compte connecté, parmi ceux que le Préfet lui a attribués. */
 export const choisirRoleActif = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ role: z.enum(ROLES) }).parse(d))
+  .inputValidator((d) => z.object({ role: z.enum(ROLES), etablissementId: idSchema.nullable() }).parse(d))
   .handler(({ context, data }) =>
     executer(async () => {
       await chargerActeur(context.supabase, context.userId);
-      const { error } = await db.rpc("choisir_role_actif", { _user_id: context.userId, _role: data.role });
+      const { error } = await db.rpc("choisir_role_actif", {
+        _user_id: context.userId, _role: data.role, _etablissement_id: data.etablissementId,
+      });
       if (error) erreurCompte(error);
       return {};
     }),
@@ -135,12 +144,10 @@ export const listerComptes = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const acteur = await chargerActeur(supabase, userId);
     if (acteur.role !== "dir" || !acteur.etablissementId) return [];
-    const { data: roles, error } = await supabase
-      .from("user_roles")
-      .select("user_id, role")
-      .eq("etablissement_id", acteur.etablissementId);
+    const { data: lignes, error } = await db.from("roles_attribues")
+      .select("user_id").eq("etablissement_id", acteur.etablissementId);
     if (error) throw error;
-    const ids = roles.map((x) => x.user_id);
+    const ids = [...new Set((lignes ?? []).map((x: any) => x.user_id as string))];
     if (ids.length === 0) return [];
     // La base ne laisse chacun lire que sa propre fiche : rôle et école sont vérifiés ci-dessus.
     const { data: profils, error: erreurProfils } = await supabaseAdmin
@@ -148,19 +155,19 @@ export const listerComptes = createServerFn({ method: "GET" })
       .select("id, nom, telephone, actif, doit_changer_mdp")
       .in("id", ids);
     if (erreurProfils) throw erreurProfils;
-    const roleDe = new Map(roles.map((x) => [x.user_id, x.role]));
-    const attribues = await rolesAttribues(ids);
+    const attribues = await rolesAttribues(ids, acteur.etablissementId);
     return profils
       .flatMap((p): CompteListe[] => {
-        const role = roleDe.get(p.id);
-        if (!estRole(role)) return [];
+        const rolesCompte = attribues.get(p.id) ?? [];
+        const role = rolesCompte[0];
+        if (!estRole(role) || !rolesCompte.length) return [];
         return [
           {
             id: p.id,
             nom: p.nom,
             telephone: masquerTelephone(p.telephone),
             role,
-            roles: attribues.get(p.id) ?? [role],
+            roles: rolesCompte,
             actif: p.actif,
             doitChangerMdp: p.doit_changer_mdp,
             estMoi: p.id === userId,
@@ -217,7 +224,7 @@ export const definirRolesCompte = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
-      exigerGestion(acteur, await chargerCible(data.userId));
+      exigerGestion(acteur, await chargerCible(data.userId, acteur.role === "dir" ? acteur.etablissementId : undefined));
       const { error } = await db.rpc("definir_roles_compte", {
         _acteur_id: acteur.userId, _cible_id: data.userId, _roles: listeSql(data.roles),
       });
