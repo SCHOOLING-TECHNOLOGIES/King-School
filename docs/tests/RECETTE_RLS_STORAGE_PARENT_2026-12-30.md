@@ -72,9 +72,9 @@ Cette absence de policy est cohérente avec la conception proposée dans `docs/p
 
 ## 5. Écart de schéma à traiter avant validation complète des bulletins
 
-Le code de `src/lib/bulletins.functions.ts` demande `matieres.domaine` dans son chargement de classe (`select("id, nom, coefficient, domaine")`). Or l'introspection effectuée sur le laboratoire **et** sur la production montre que `public.matieres` ne possède pas de colonne `domaine`.
+Lors de la première introspection de cette recette, `public.matieres.domaine` était absent du Lab et de la production. Depuis, la migration `20261230061409_school_spaces_parent_prof_and_bulletin_domain` a ajouté cette colonne dans le seul Lab. Le code de `src/lib/bulletins.functions.ts` peut donc retrouver ce champ dans le Lab ; la colonne reste absente en production et doit être traitée dans une migration future après revue et approbation.
 
-La page Parent courante appelle une autre fonction, `listerBulletinsPubliesParent`, dont le calcul de période sélectionne `id, nom, coefficient` et ne requiert pas cette colonne. Cependant, le parcours distinct de génération/réglage de bulletins de `bulletins.functions.ts` peut échouer lorsqu'il est invoqué. Il faut décider si le champ `domaine` doit être ajouté par migration versionnée ou si le code doit cesser de le demander, puis tester sur le Lab avant toute production.
+La page Parent courante utilise `listerBulletinsPubliesParent`, dont le calcul de période sélectionne `id, nom, coefficient` et ne requiert pas cette colonne.
 
 ## 6. Alertes Supabase au moment de la recette
 
@@ -102,3 +102,17 @@ La page Parent courante appelle une autre fonction, `listerBulletinsPubliesParen
 
 ---
 Rapport généré depuis les résultats d'exécution du 30 décembre 2026. Les tests « non exécutés » sont expressément distingués des contrôles réussis.
+
+
+## Addendum d'exécution — documents privés et Storage (30 décembre 2026, 23 h)
+
+- Migration `20261230230749_documents_eleves_private_tenant` appliquée au seul Lab ; le fichier est versionné dans `supabase/migrations/`.
+- La table `documents_eleves` est tenant-aware par clés étrangères composites vers l'élève et la classe ; sa colonne `chemin` doit commencer par l'identifiant exact de l'établissement.
+- Transaction Lab : insertion d'un document valide et répétition via l'upsert acceptées ; chemin préfixé par une autre école refusé ; relation élève/classe/établissement croisée refusée. `ROLLBACK` : zéro ligne résiduelle.
+- La table possède RLS activée, zéro policy directe, aucun privilège `anon/authenticated` et les droits nécessaires de `service_role` uniquement.
+- Le code serveur a été durci : le helper `cheminStorageDansEtablissement` valide les chemins de lecture/suppression ; le rangement, le nettoyage de photos, les fonctions d'inscription et les lectures de documents reçoivent maintenant l'identifiant de l'école active.
+- Le bucket Lab `dossiers-eleves` reste privé, limite 10 MiB et MIME JPEG/PDF. `storage.objects` garde RLS activée sans policy directe.
+- **Non testé en E2E** : upload/téléchargement/remplacement/suppression des octets réels via HTTP authentifié. Les tests SQL vérifient le schéma, les privilèges et les contraintes, pas le transport fichier de l'application.
+- En production, `documents_eleves` et le bucket `dossiers-eleves` sont absents ; aucune modification n'a été faite. `demandes_inscription` est également absente du Lab et de la production, écart de schéma distinct à traiter séparément.
+- Rapport détaillé : `docs/tests/RECETTE_STORAGE_DOCUMENTS_TENANT_LAB_2026-12-30.md`.
+
