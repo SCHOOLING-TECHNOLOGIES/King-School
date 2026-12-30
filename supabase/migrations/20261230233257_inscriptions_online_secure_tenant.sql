@@ -1,6 +1,3 @@
--- Private online registration requests and per-student result access.
--- Server-only access: authenticated public visitors use validated server functions;
--- no anon/authenticated table grants or RLS policies are created.
 
 ALTER TABLE public.etablissements
   ADD COLUMN inscriptions_ouvertes boolean NOT NULL DEFAULT false,
@@ -23,7 +20,7 @@ CREATE TABLE public.demandes_inscription (
   ecole_provenance text NOT NULL DEFAULT '' CHECK (char_length(ecole_provenance) <= 120),
   responsable_nom text NOT NULL CHECK (char_length(btrim(responsable_nom)) BETWEEN 2 AND 120),
   responsable_lien text NOT NULL CHECK (responsable_lien IN ('Père', 'Mère', 'Tuteur ou tutrice')),
-  responsable_telephone text NOT NULL CHECK (responsable_telephone ~ '^\\+[0-9]{8,15}$'),
+  responsable_telephone text NOT NULL CHECK (responsable_telephone ~ '^\+[0-9]{8,15}$'),
   details jsonb NOT NULL DEFAULT '{}'::jsonb
     CHECK (jsonb_typeof(details) = 'object' AND pg_column_size(details) < 16000),
   photo_chemin text
@@ -31,7 +28,7 @@ CREATE TABLE public.demandes_inscription (
       photo_chemin IS NULL OR (
         char_length(photo_chemin) BETWEEN 1 AND 1024
         AND left(photo_chemin, char_length(etablissement_id::text) + 1) = etablissement_id::text || '/'
-        AND photo_chemin !~ '(^/|//|(^|/)\\.{1,2}(/|$))'
+        AND photo_chemin !~ '(^/|//|(^|/)\.{1,2}(/|$))'
         AND position(chr(92) IN photo_chemin) = 0
         AND photo_chemin ~ '^[A-Za-z0-9_./-]+$'
       )

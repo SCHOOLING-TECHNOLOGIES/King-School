@@ -16,6 +16,8 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Installer les dépendances
         run: bun install --frozen-lockfile
+      - name: Vérifier les identifiants des migrations Supabase
+        run: node scripts/check-supabase-migration-files.mjs
       - name: Lancer les tests
         run: bun run test
       - name: Vérifier la compilation

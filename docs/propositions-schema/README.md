@@ -66,3 +66,16 @@ Les tests SQL transactionnels du 31 décembre ont validé le dépôt/acceptation
 Le code applicatif filtre désormais les reprises de demande et les recherches d'élèves/classes par établissement. La recette détaillée est dans docs/tests/RECETTE_INSCRIPTIONS_LAB_2026-12-31.md.
 
 **Limites :** l'E2E HTTP authentifié des handlers reste à faire faute de Preview/staging relié au Lab. La migration n'a pas été appliquée à la production ; Vercel n'a pas été touché. L'issue #7 reste ouverte jusqu'à la recette HTTP et la revue de déploiement.
+
+
+## Synchronisation de l'historique Supabase — 31 décembre 2026
+
+La référence de vérité pour les migrations déjà appliquées est `supabase_migrations.schema_migrations`, pas les anciens noms de fichiers. L'historique du projet principal contient 13 versions appliquées ; les fichiers Git ont été réalignés sur leurs versions à 14 chiffres et sur le SQL enregistré par Supabase. Les anciennes entrées mal nommées (préfixes à 8 chiffres ou horodatages différents) ont été retirées afin d'éviter des migrations rejouées ou ignorées.
+
+Le Security Lab a 6 migrations supplémentaires de préparation produit et de sécurité. Les 6 fichiers de la branche reprennent maintenant leurs versions et leur SQL enregistrés dans le Lab. Les migrations de bootstrap propres au laboratoire (création du jeu synthétique et consolidation initiale) ne sont pas des migrations produit et restent hors du dossier versionné.
+
+Le contrôle `scripts/check-supabase-migration-files.mjs` est exécuté par GitHub Actions pour empêcher le retour de noms non conformes ou de versions dupliquées.
+
+Rapport détaillé : `docs/tests/RECETTE_MIGRATIONS_HISTORY_SYNC_2026-12-31.md`.
+
+**Important :** cette opération corrige uniquement les fichiers Git de la branche de travail. Aucune migration, commande `migration repair`, écriture Auth, ou modification de schéma n'a été exécutée sur Production. Les 6 migrations ajoutées après l'historique principal restent candidates dans la PR et ne doivent pas être déployées sans validation/approbation.
