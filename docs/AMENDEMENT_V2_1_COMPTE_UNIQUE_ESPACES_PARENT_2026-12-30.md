@@ -102,3 +102,10 @@ Le test est un test de base/droits sur le Lab. L'interface complète et les appe
 6. Conserver les résultats de test dans GitHub et refaire la CI après chaque mise à jour.
 
 **Statut de production : inchangé.** La migration, les tables, les policies, les données et les paramètres Auth du projet Supabase de production restent intacts.
+
+
+## 8. Vérification du code et de la CI — 30 décembre 2026
+
+Après la mise à jour de l'interface de personnalisation (« Personnaliser les rôles »), le workflow GitHub Actions **#50** a réussi sur le commit de code `6c7909218478270789b3ff2fc91c7705cca93015` : 14 fichiers de tests, 86 tests réussis, build réussi et 22 assets navigateur inspectés sans marqueur server-only contrôlé.
+
+Cette validation confirme les tests automatisés et le build du code. Elle ne remplace pas la recette navigateur/HTTP des fonctions Parent et Storage. La PR #6 reste ouverte en brouillon et non fusionnée ; le projet Supabase de production reste inchangé.
