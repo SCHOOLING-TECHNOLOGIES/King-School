@@ -95,3 +95,29 @@ L'absence de \`demandes_inscription\` est un écart distinct qui concerne les ha
 4. Refaire les advisors après les premiers scénarios réels ; les avis « unused index » du nouveau tableau sont attendus tant qu'aucun document réel n'a encore sollicité ces index.
 
 Ce document ne vaut ni validation E2E complète, ni autorisation de fusion ou de migration en production.
+
+
+## 8. Complément de vérification — 30 décembre 2026
+
+Une deuxième passe transactionnelle a complété le contrôle des contraintes de chemin. Les sept formes ci-dessous ont toutes été rejetées (7/7) :
+
+1. chemin absolu ;
+2. segment de traversée \`..\` ;
+3. double slash ;
+4. segment \`.\` ;
+5. antislash ;
+6. espace dans un segment ;
+7. tentative encodée \`%2e%2e\`.
+
+Les tentatives ont utilisé une fiche élève/classe valide du Lab et ont été annulées par \`ROLLBACK\`. Aucun enregistrement temporaire ni objet Storage n'a été conservé.
+
+### CI GitHub
+
+Deux exécutions GitHub Actions sur cette passe sont terminées avec succès :
+
+- **CI #68** — validation du correctif des handlers et du helper tenant-aware ;
+- **CI #69** — validation du commit de migration \`documents_eleves_private_tenant\`.
+
+Les étapes tests, compilation et vérification d'absence de secret serveur dans les assets navigateur ont réussi sur ces commits.
+
+Ces validations ne remplacent pas le test d'upload/téléchargement HTTP avec une session réelle. Cette dernière partie reste bloquée tant qu'un environnement applicatif Preview/staging connecté au Lab n'est pas disponible.
