@@ -37,3 +37,9 @@ Le projet King School Security Lab a reçu et testé les changements corresponda
 - Appliquée au seul projet `King School Security Lab` : crée `documents_eleves`, ses clés étrangères composites par établissement, sa contrainte de chemin tenant-aware, ses index et l'accès exclusif à `service_role`.
 - RLS est activée sans policy directe et les privilèges `anon/authenticated` sont révoqués, car les lectures/écritures passent par les handlers TanStack authentifiés utilisant `supabaseAdmin`.
 - Le projet Supabase de production n'a pas été modifié : la table et le bucket `dossiers-eleves` y sont toujours absents. Voir `docs/tests/RECETTE_STORAGE_DOCUMENTS_TENANT_LAB_2026-12-30.md`.
+
+### Recette de stockage privée
+
+La recette détaillée est dans `docs/tests/RECETTE_STORAGE_DOCUMENTS_TENANT_LAB_2026-12-30.md`. Les sept chemins malformés testés en transaction sont rejetés (7/7), la contrainte composite empêche de rattacher un document à un élève/classe d'un autre établissement, et la transaction de test est annulée. Les CI #68 et #69 (tests, build, vérification des assets navigateur) sont passées.
+
+**Production : inchangée.** Le Lab possède la table `documents_eleves` et le bucket privé ; en production, la table et le bucket sont toujours absents. Ne pas appliquer cette migration ni provisionner le bucket en production sans revue de déploiement et validation explicite.
