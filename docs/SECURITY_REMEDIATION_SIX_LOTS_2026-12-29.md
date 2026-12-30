@@ -113,3 +113,13 @@ Environnement : projet Supabase Free séparé, sans branche payante et sans copi
 - Les essais d'intégration Storage (upload/download/remplacement/suppression) et l'appel réel de la fonction Parent restent à exécuter.
 - Les grants par défaut détenus par `supabase_admin` nécessitent une résolution propriétaire/provider. Les policies SELECT multiples, elles, sont résolues dans le laboratoire et documentées dans `docs/propositions-schema/11_consolidate_select_rls_policies.sql`.
 - La PR reste en brouillon, non fusionnée ; aucun déploiement de production et aucune donnée réelle modifiée.
+
+
+## Mise à jour du 30 décembre 2026 — identité multi-espaces et schéma applicatif
+
+- Le modèle cible est désormais une identité unique avec des espaces attribués par établissement : `roles_attribues`. `user_roles` conserve le seul espace actif, et chaque changement est vérifié côté serveur par le rôle ET l'établissement.
+- Parent peut coexister avec un espace professionnel dans la même école : Enseignant, DA, DE, DD, surveillant ou autre rôle établissement autorisé. Le cumul professionnel reste limité à DA + DE. Les droits Parent ne sont jamais fusionnés avec les droits professionnels.
+- Le compte démarre par défaut dans l'espace établissement lorsque Parent est également attribué. Le sélecteur de « Mon compte » permet ensuite de passer à Parent ou à un autre établissement attribué. Les comptes dans plusieurs écoles restent séparés par `etablissement_id`.
+- `student_parents` autorise plusieurs enfants pour une même identité sans plafond de cinq. Le test transactionnel de cinq enfants et les changements d'espace Parent/Enseignant/école ont réussi dans le Lab ; les lignes synthétiques ont été annulées par `ROLLBACK`.
+- Le laboratoire a également reçu `matieres.domaine` et `students.details`, deux colonnes utilisées par le code applicatif mais absentes du schéma initial. Les migrations additives sont versionnées dans `supabase/migrations/`.
+- Aucun changement n'a été appliqué au projet Supabase de production. Le parcours complet de switching dans l'interface doit encore être validé en Preview ; la validation SQL ne remplace pas ce test navigateur.
