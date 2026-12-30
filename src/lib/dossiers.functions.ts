@@ -56,8 +56,8 @@ export const enregistrerDossier = createServerFn({ method: "POST" })
     const { error: erreurMaj } = await db.from("students").update({
       details: data.details, ...(data.photo === undefined ? {} : { photo_url: chemin ?? null }),
     }).eq("id", data.eleveId).eq("etablissement_id", etablissementId);
-    if (erreurMaj) { await effacerFichiers([chemin]); throw erreurMaj; }
-    if (data.photo !== undefined) await effacerFichiers([e.photo_url]);
+    if (erreurMaj) { await effacerFichiers(etablissementId, [chemin]); throw erreurMaj; }
+    if (data.photo !== undefined) await effacerFichiers(etablissementId, [e.photo_url]);
     // Le journal cite les champs, jamais les données de santé ou les numéros.
     await ecrireJournal({ etablissementId, acteur, action: "Dossier d'élève mis à jour", cible: `${e.nom} ${e.prenom} · ${e.matricule}`,
       apres: { champs: Object.keys(data.details), photo: data.photo === undefined ? "inchangée" : data.photo ? "ajoutée" : "retirée" } });
@@ -84,7 +84,8 @@ export const listerDossierClasse = createServerFn({ method: "GET" })
     if (erreurEleves) throw erreurEleves;
     const ids = [...new Set([...(actuels ?? []).map((e) => e.id), ...(documents ?? []).map((d) => d.student_id)])];
     if (!ids.length) return { eleves: [], sansFiche: [] };
-    const { data: eleves, error: erreurNoms } = await db.from("students").select("id, nom, postnom, prenom, matricule").in("id", ids).order("nom").order("prenom");
+    const { data: eleves, error: erreurNoms } = await db.from("students").select("id, nom, postnom, prenom, matricule")
+        .eq("etablissement_id", etablissementId).in("id", ids).order("nom").order("prenom");
     if (erreurNoms) throw erreurNoms;
     const avecFiche = new Set((documents ?? []).filter((d) => d.type === "fiche").map((d) => d.student_id));
     return {
@@ -118,7 +119,7 @@ export const lireDocument = createServerFn({ method: "GET" })
     const { data: d, error } = await db.from("documents_eleves").select("chemin, type").eq("id", data.documentId).eq("etablissement_id", etablissementId).maybeSingle();
     if (error) throw error;
     if (!d || (acteur.role === "admin" && d.type === "bulletin")) throw new ErreurMetier("Document introuvable.");
-    const octets = await lireFichier(d.chemin);
+    const octets = await lireFichier(etablissementId, d.chemin);
     if (!octets) throw new ErreurMetier("Ce document n'est plus disponible. Générez-le à nouveau.");
     return { pdf: versBase64(octets) };
   }));
