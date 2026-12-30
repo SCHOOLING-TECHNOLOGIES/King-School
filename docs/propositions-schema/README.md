@@ -43,3 +43,7 @@ Le projet King School Security Lab a reçu et testé les changements corresponda
 La recette détaillée est dans `docs/tests/RECETTE_STORAGE_DOCUMENTS_TENANT_LAB_2026-12-30.md`. Les sept chemins malformés testés en transaction sont rejetés (7/7), la contrainte composite empêche de rattacher un document à un élève/classe d'un autre établissement, et la transaction de test est annulée. Les CI #68 et #69 (tests, build, vérification des assets navigateur) sont passées.
 
 **Production : inchangée.** Le Lab possède la table `documents_eleves` et le bucket privé ; en production, la table et le bucket sont toujours absents. Ne pas appliquer cette migration ni provisionner le bucket en production sans revue de déploiement et validation explicite.
+
+### Privilèges SQL minimaux pour les documents
+
+La migration complémentaire `supabase/migrations/20261230231504_documents_eleves_service_role_minimal_crud.sql` retire les privilèges superflus à `service_role` sur `documents_eleves` et ne conserve que SELECT/INSERT/UPDATE/DELETE. La vérification dans le Lab confirme TRUNCATE, REFERENCES, TRIGGER et MAINTAIN refusés, sans droit direct pour `anon/authenticated`. Cette migration est appliquée au Lab uniquement.
