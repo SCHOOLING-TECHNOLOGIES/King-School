@@ -11,9 +11,13 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => mocks.choisir,
-}));
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-start")>();
+  return {
+    ...actual,
+    useServerFn: () => mocks.choisir,
+  };
+});
 
 vi.mock("@tanstack/react-router", async () => {
   const React = await import("react");
