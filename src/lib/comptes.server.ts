@@ -102,8 +102,15 @@ export async function baseAJour(): Promise<boolean> {
   const essais = await Promise.all(
     ["paiements", "convocations", "horaires_cours", "documents_eleves", "roles_attribues"].map((table) => db.from(table).select("id").limit(1)),
   );
-  const domaine = await db.from("matieres").select("domaine").limit(1);
-  if (essais.some(({ error }) => baseAncienne(error)) || baseAncienne(domaine.error)) return false;
+  const [domaine, detailsEleve] = await Promise.all([
+    db.from("matieres").select("domaine").limit(1),
+    db.from("students").select("details").limit(1),
+  ]);
+  if (
+    essais.some(({ error }) => baseAncienne(error)) ||
+    baseAncienne(domaine.error) ||
+    baseAncienne(detailsEleve.error)
+  ) return false;
   // Une panne de réseau ne dit rien de l'état de la base : on revérifiera.
   if (essais.every(({ error }) => !error)) baseVerifieeLe = Date.now();
   return true;
