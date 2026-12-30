@@ -29,3 +29,11 @@ La règle produit complète et à jour est décrite dans [`docs/AMENDEMENT_CAHIE
 5. Préparer une migration versionnée et revue avant toute production.
 
 Le projet King School Security Lab a reçu et testé les changements correspondants le 30 décembre 2026 : rôles applicatifs, espaces par établissement, `matieres.domaine` et `students.details`. Le projet Supabase de production n'a reçu aucune modification. Les propositions `12a` et `12b` restent une référence de travail, pas une autorisation de les exécuter en production.
+
+
+## Documents élèves privés — migration Lab du 30 décembre 2026
+
+- Migration versionnée : `supabase/migrations/20261230230749_documents_eleves_private_tenant.sql`.
+- Appliquée au seul projet `King School Security Lab` : crée `documents_eleves`, ses clés étrangères composites par établissement, sa contrainte de chemin tenant-aware, ses index et l'accès exclusif à `service_role`.
+- RLS est activée sans policy directe et les privilèges `anon/authenticated` sont révoqués, car les lectures/écritures passent par les handlers TanStack authentifiés utilisant `supabaseAdmin`.
+- Le projet Supabase de production n'a pas été modifié : la table et le bucket `dossiers-eleves` y sont toujours absents. Voir `docs/tests/RECETTE_STORAGE_DOCUMENTS_TENANT_LAB_2026-12-30.md`.
