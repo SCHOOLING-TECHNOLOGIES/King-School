@@ -41,7 +41,7 @@ Les versions DOCX et PDF sont fournies en pièces téléchargeables dans la conv
 | `KING_SCHOOL_Presentation_Non_Confidentielle_2026-12-30.pdf` | `38cfc8058b87ee1efd6469551361e26ad0c8698f1f8de824f1e6bc16c1cb77e2` |
 | `KING_SCHOOL_Dossier_Investisseurs_Confidentiel_2026-12-30.docx` | `e2092448bbf1097bd066cdaf903292a82747e33fe6f17a1d92b41fae6a6e18d2` |
 | `KING_SCHOOL_Dossier_Investisseurs_Confidentiel_2026-12-30.pdf` | `889e33d1e0c046a4eba41bf26a453f4ed4aaff56880b85bfbe234517865d35a2` |
-| `KING_SCHOOL_Document_Sensible_Interne_2026-12-30.docx` | `5d42d2a10b48a4f0becdd2f003c9ff2125d632938ae5069d5d028f5ecc1f1796` |
-| `KING_SCHOOL_Document_Sensible_Interne_2026-12-30.pdf` | `03157eb242d808af79d830464797cd0fdcd8832f9292481de7afb8b01bc52f5d` |
+| `KING_SCHOOL_Document_Sensible_Interne_2026-12-30.docx` | `091044e18539733cdc22b51ad611d942037f1abdac324472c9fbe9e74f26f0e8` |
+| `KING_SCHOOL_Document_Sensible_Interne_2026-12-30.pdf` | `bfbbe933d2015e098b44c10d8364a8e1bdac807826c0e4e2cc9d41a5e0432b7f` |
 
 **Règle de diffusion :** ne pas joindre le document sensible interne au dossier destiné aux investisseurs ou partenaires. Le présent registre ne contient pas le texte sensible.
