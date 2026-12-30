@@ -66,7 +66,7 @@ export const deposerDemande = createServerFn({ method: "POST" })
       ecole_provenance: ecoleProvenance, responsable_nom: responsableNom, responsable_lien: responsableLien,
       responsable_telephone: responsableTelephone, details, photo_chemin: photo,
     });
-    if (erreurAjout) await effacerFichiers([photo]);
+    if (erreurAjout) await effacerFichiers(data.etablissementId, [photo]);
     if (erreurAjout && erreurAjout.code !== "23505") throw erreurAjout;
     // La fiche rendue est celle qui est enregistrée, même après un second envoi.
     const { data: enregistree, error: erreurLecture } = await db.from("demandes_inscription").select(COLONNES).eq("empreinte", cle).maybeSingle();
@@ -74,18 +74,18 @@ export const deposerDemande = createServerFn({ method: "POST" })
     if (!enregistree) {
       throw new ErreurMetier("Une demande est déjà en attente pour cet enfant dans cette école. Suivez-la avec son numéro de dossier ou adressez-vous à l'école.");
     }
-    return documents(enregistree, versFiche(enregistree, ecole.nom, null), data.numero);
+    return documents(enregistree, versFiche(enregistree, ecole.nom, null), data.etablissementId, data.numero);
   }));
 
 /** La demande est déjà enregistrée : un PDF impossible à produire ne doit pas la faire échouer. */
-async function documents(d: any, fiche: Fiche, code?: string): Promise<{ fiche: Fiche; photo: string | null; pdf: string | null }> {
+async function documents(d: any, fiche: Fiche, etablissementId: string, code?: string): Promise<{ fiche: Fiche; photo: string | null; pdf: string | null }> {
   let chemin: string | null = d.photo_chemin;
   if (d.student_id) {
-    const { data: eleve, error } = await db.from("students").select("photo_url").eq("id", d.student_id).maybeSingle();
+    const { data: eleve, error } = await db.from("students").select("photo_url").eq("id", d.student_id).eq("etablissement_id", etablissementId).maybeSingle();
     if (error) throw error;
     chemin = eleve?.photo_url ?? null;
   }
-  const photo = chemin ? await lireFichier(chemin) : null;
+  const photo = chemin ? await lireFichier(etablissementId, chemin) : null;
   const complete = code ? { ...fiche, numero: `INS-${code.slice(0, 5)}-${code.slice(5)}` } : fiche;
   const pdf = await fichePdf(complete, photo).then(versBase64).catch((e) => { console.error("PDF non produit", e); return null; });
   return { fiche: complete, photo: photo && versBase64(photo), pdf };
@@ -131,7 +131,7 @@ export const suivreDemande = createServerFn({ method: "POST" })
     const { data: ecole, error: erreurEcole } = await db.from("etablissements").select("nom").eq("id", d.etablissement_id).single();
     if (erreurEcole) throw erreurEcole;
     const eleve = d.student_id ? (await elevesInscrits([d.student_id])).get(d.student_id) ?? null : null;
-    return documents(d, versFiche(d, ecole.nom, eleve), code!);
+    return documents(d, versFiche(d, ecole.nom, eleve), d.etablissement_id, code!);
   }));
 
 // ——— Partie école : Préfet, Direction et Directeur administratif ———
@@ -180,7 +180,7 @@ export const lireDemande = createServerFn({ method: "GET" })
     if (erreurEcole) throw erreurEcole;
     if (!d) throw new ErreurMetier("Demande introuvable.");
     const eleve = d.student_id ? (await elevesInscrits([d.student_id])).get(d.student_id) ?? null : null;
-    return documents(d, versFiche(d, ecole.nom, eleve));
+    return documents(d, versFiche(d, ecole.nom, eleve), etablissementId);
   }));
 
 export const accepterDemande = createServerFn({ method: "POST" })
@@ -218,7 +218,7 @@ export const refuserDemande = createServerFn({ method: "POST" })
     if (!d) throw new ErreurMetier("Cette demande a déjà été traitée.");
     // L'école ne garde pas la photo d'un enfant qu'elle n'inscrit pas.
     if (d.photo_chemin) {
-      await effacerFichiers([d.photo_chemin]);
+      await effacerFichiers(etablissementId, [d.photo_chemin]);
       const { error: erreurPhoto } = await db.from("demandes_inscription").update({ photo_chemin: null }).eq("id", data.demandeId);
       if (erreurPhoto) throw erreurPhoto;
     }
