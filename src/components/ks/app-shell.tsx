@@ -74,34 +74,40 @@ function ChoixRoleActif({ compte, onChange }: { compte: Contexte; onChange: () =
   const router = useRouter();
   const choisir = useServerFn(choisirRoleActif);
   const mutation = useMutation({
-    mutationFn: (role: Role) => choisir({ data: { role } }),
-    onSuccess: async (r, role) => {
+    mutationFn: (espace: Contexte["espaces"][number]) => choisir({
+      data: { role: espace.role, etablissementId: espace.etablissementId },
+    }),
+    onSuccess: async (r, espace) => {
       if (!r.ok) return void toast.error(r.erreur);
       onChange();
-      // Rien de ce que l'ancien rôle a chargé ne doit rester affichable.
+      // Rien de ce que l'ancien espace a chargé ne doit rester affichable.
       await queryClient.cancelQueries();
       queryClient.clear();
-      await router.navigate({ to: "/app/$onglet", params: { onglet: premierOnglet(role) }, replace: true });
+      await router.navigate({ to: "/app/$onglet", params: { onglet: premierOnglet(espace.role) }, replace: true });
       await router.invalidate();
-      toast.success(`Vous travaillez maintenant en tant que ${LIBELLE_ROLE[role]}.`);
+      const suffixe = espace.etablissementNom ? ` · ${espace.etablissementNom}` : "";
+      toast.success(`Espace actif : ${LIBELLE_ROLE[espace.role]}${suffixe}.`);
     },
     onError: () => void toast.error("Le rôle n'a pas pu être changé."),
   });
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-[13px] font-semibold text-muted-foreground">Travailler en tant que</p>
-      {compte.roles.map((role) => {
-        const actif = role === compte.role;
+      {compte.espaces.map((espace) => {
+        const actif = espace.role === compte.role && espace.etablissementId === (compte.etablissement?.id ?? null);
+        const libelle = espace.etablissementNom
+          ? `${LIBELLE_ROLE[espace.role]} · ${espace.etablissementNom}`
+          : LIBELLE_ROLE[espace.role];
         return (
           <Button
-            key={role}
+            key={`${espace.role}-${espace.etablissementId ?? "global"}`}
             variant={actif ? "secondary" : "outline"}
             className="justify-between"
             aria-pressed={actif}
             disabled={mutation.isPending || actif}
-            onClick={() => mutation.mutate(role)}
+            onClick={() => mutation.mutate(espace)}
           >
-            {LIBELLE_ROLE[role]} {actif && <Check />}
+            {libelle} {actif && <Check />}
           </Button>
         );
       })}
@@ -149,7 +155,7 @@ function MenuCompte({ compte }: { compte: Contexte }) {
                 {compte.etablissement && <Chip>{compte.etablissement.nom}</Chip>}
               </div>
             </div>
-            {compte.roles.length > 1 && <ChoixRoleActif compte={compte} onChange={fermer} />}
+            {compte.espaces.length > 1 && <ChoixRoleActif compte={compte} onChange={fermer} />}
             <Button variant="outline" onClick={() => setVue("mdp")}>
               Changer le mot de passe
             </Button>
@@ -227,7 +233,7 @@ export function AppShell({ compte, role, children }: { compte: Contexte; role: R
         <p className="mt-1 truncate text-xs text-muted-foreground md:mt-0 md:min-w-0 md:text-sm">
           {compte.etablissement ? `${compte.etablissement.nom} · ` : ""}
           {LIBELLE_ROLE[role]}
-          {compte.roles.length > 1 && ` (${compte.roles.length} rôles)`}
+          {compte.espaces.length > 1 && ` (${compte.espaces.length} espaces)`}
         </p>
       </header>
       <BandeauReseau key={role} userId={compte.userId} role={role} />
