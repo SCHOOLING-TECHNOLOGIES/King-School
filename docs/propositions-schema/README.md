@@ -5,6 +5,7 @@ Les scripts `01` à `07` sont des propositions historiques antérieures à la V2
 Le script `02_roles_cumules.sql` est lui aussi historique : il ne représente plus le modèle Parent multi-espaces. **Ne pas l'exécuter.** Pour le modèle d'identité unique, de switching et d'espace Parent, la proposition actuelle est :
 - `12a_app_role_enum_extend.sql` : ajoute les valeurs ENUM applicatives manquantes (`admin`, `minedu_admin`). À appliquer et COMMITTER séparément.
 - `12b_multi_spaces_parent_and_matiere_domain.sql` : ajoute `roles_attribues`, ses contrôles et RPC de switching, et la colonne `matieres.domaine`.
+- `12c_students_details_jsonb.sql` : ajoute la colonne JSONB `students.details` attendue par les fonctions d'inscription et de dossier élève.
 
 ## Modèle actuel visé
 
@@ -19,8 +20,8 @@ Le script `02_roles_cumules.sql` est lui aussi historique : il ne représente pl
 
 1. Comparer le schéma et les migrations de la base cible ; sauvegarder.
 2. Appliquer `12a` et valider son commit avant `12b`.
-3. Tester `12b` dans un projet de test isolé avec comptes et élèves synthétiques.
+3. Appliquer `12b`, puis `12c`, dans un projet de test isolé.
 4. Vérifier le switch rôle/école, la révocation, l'isolation inter-écoles et les parcours Parent.
 5. Préparer une migration versionnée et revue avant toute production.
 
-Le projet King School Security Lab a reçu et testé les changements correspondants le 30 décembre 2026. Le projet Supabase de production n'a reçu aucune modification. Les propositions `12a` et `12b` restent une référence de travail, pas une autorisation de les exécuter en production.
+Le projet King School Security Lab a reçu et testé les changements correspondants le 30 décembre 2026 : rôles applicatifs, espaces par établissement, `matieres.domaine` et `students.details`. Le projet Supabase de production n'a reçu aucune modification. Les propositions `12a` et `12b` restent une référence de travail, pas une autorisation de les exécuter en production.
