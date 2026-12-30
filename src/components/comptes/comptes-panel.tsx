@@ -11,7 +11,6 @@ import { Chip } from "@/components/ks/chip";
 import { Button } from "@/components/ui/button";
 import { comptesQueryOptions } from "@/lib/comptes-queries";
 import { creerCompte, type Contexte } from "@/lib/comptes.functions";
-import { ROLES_CUMULABLES } from "@/lib/permissions";
 import { LIBELLE_ROLE, type Role } from "@/lib/roles";
 import { normaliserTelephone } from "@/lib/telephone";
 
@@ -167,7 +166,7 @@ export function ComptesPanel({ compte }: { compte: Contexte }) {
                   nom: c.nom,
                   telephone: c.telephone,
                   libelleRole: c.roles.map((r) => LIBELLE_ROLE[r]).join(", "),
-                  ...(ROLES_CUMULABLES.includes(c.role) ? { roles: c.roles } : {}),
+                  roles: c.roles,
                   actif: c.actif,
                   doitChangerMdp: c.doitChangerMdp,
                 })
