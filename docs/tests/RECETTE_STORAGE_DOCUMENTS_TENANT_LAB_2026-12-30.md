@@ -121,3 +121,18 @@ Deux exécutions GitHub Actions sur cette passe sont terminées avec succès :
 Les étapes tests, compilation et vérification d'absence de secret serveur dans les assets navigateur ont réussi sur ces commits.
 
 Ces validations ne remplacent pas le test d'upload/téléchargement HTTP avec une session réelle. Cette dernière partie reste bloquée tant qu'un environnement applicatif Preview/staging connecté au Lab n'est pas disponible.
+
+
+## 9. Durcissement des privilèges SQL — 31 décembre 2026
+
+Une migration complémentaire a été appliquée au Lab :
+
+- Version : `20261230231504`
+- Fichier : `supabase/migrations/20261230231504_documents_eleves_service_role_minimal_crud.sql`
+- `service_role` conserve uniquement SELECT, INSERT, UPDATE et DELETE sur `documents_eleves`.
+- TRUNCATE, REFERENCES, TRIGGER et MAINTAIN sont explicitement refusés à `service_role`.
+- `anon` et `authenticated` n'ont aucun droit de lecture ou d'écriture ; RLS reste activée, sans policy directe.
+
+Vérification SQL après migration : les huit privilèges correspondent à l'état attendu et la table contient toujours zéro ligne. Aucun objet Storage ni fixture n'a été créé.
+
+La migration est aussi versionnée dans GitHub ; elle n'est pas appliquée à la production.
