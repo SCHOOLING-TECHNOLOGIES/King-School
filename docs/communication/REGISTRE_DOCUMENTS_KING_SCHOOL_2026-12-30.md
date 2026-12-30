@@ -45,3 +45,14 @@ Les versions DOCX et PDF sont fournies en pièces téléchargeables dans la conv
 | `KING_SCHOOL_Document_Sensible_Interne_2026-12-30.pdf` | `bfbbe933d2015e098b44c10d8364a8e1bdac807826c0e4e2cc9d41a5e0432b7f` |
 
 **Règle de diffusion :** ne pas joindre le document sensible interne au dossier destiné aux investisseurs ou partenaires. Le présent registre ne contient pas le texte sensible.
+
+
+## Addendum fonctionnel et technique — 30 décembre 2026
+
+Le modèle de compte a été précisé après revue du parcours Parent et du switching. La version de référence est maintenant :
+- `docs/AMENDEMENT_V2_1_COMPTE_UNIQUE_ESPACES_PARENT_2026-12-30.md` — identité unique, cumul Parent avec un rôle établissement, choix d'espace, rattachement des enfants et critères de sécurité.
+- `docs/tests/RECETTE_IDENTITE_PARENT_SWITCH_2026-12-30.md` — résultats des essais transactionnels dans le Supabase Security Lab.
+- `docs/propositions-schema/12a_app_role_enum_extend.sql` et `12b_multi_spaces_parent_and_matiere_domain.sql` — proposition de schéma testée dans le Lab, pas en production.
+- `docs/ROADMAP_ET_CAHIER_DES_CHARGES_KIN_SCHOOL_V2_0.md` — section Addendum V2.1 ajoutée ; les règles V2.0 non concernées restent applicables.
+
+Les documents investisseurs et la présentation externe restent des livrables distincts. Le document sensible interne reste restreint et ne doit pas être transmis aux nouveaux intervenants non autorisés.
