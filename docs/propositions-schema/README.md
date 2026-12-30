@@ -7,9 +7,9 @@ Le script `02_roles_cumules.sql` est lui aussi historique : il ne représente pl
 - `12b_multi_spaces_parent_and_matiere_domain.sql` : ajoute `roles_attribues`, ses contrôles et RPC de switching, et la colonne `matieres.domaine`.
 - `12c_students_details_jsonb.sql` : ajoute la colonne JSONB `students.details` attendue par les fonctions d'inscription et de dossier élève.
 
-## Référence fonctionnelle V2.2
+## Référence fonctionnelle actuelle — V2.3
 
-La règle produit complète est décrite dans [`docs/AMENDEMENT_CAHIER_DES_CHARGES_V2_2_2026-12-30.md`](../AMENDEMENT_CAHIER_DES_CHARGES_V2_2_2026-12-30.md) : identité unique, personnalisation des espaces, rôle Parent complémentaire, rattachement multi-enfants et switching par établissement.
+La règle produit complète et à jour est décrite dans [`docs/AMENDEMENT_CAHIER_DES_CHARGES_V2_3_2026-12-30.md`](../AMENDEMENT_CAHIER_DES_CHARGES_V2_3_2026-12-30.md). Elle formalise l’identité unique, la personnalisation « espaces et rôles », le rôle Parent complémentaire, le rattachement multi-enfants, le switching multi-écoles, ainsi que les critères de révocation et de contrôle inter-écoles. La V2.2 reste un jalon historique.
 
 ## Modèle actuel visé
 
