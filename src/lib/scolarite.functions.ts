@@ -393,7 +393,7 @@ export const creerEleve = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (error) {
-        await effacerFichiers([photo]);
+        await effacerFichiers(etablissementId, [photo]);
         throw error;
       }
 
@@ -418,7 +418,7 @@ export const creerEleve = createServerFn({ method: "POST" })
         });
       } catch (e) {
         await db.from("students").delete().eq("id", eleve.id).eq("etablissement_id", etablissementId);
-        await effacerFichiers([photo]);
+        await effacerFichiers(etablissementId, [photo]);
         throw e;
       }
       return { id: eleve.id, matricule, rangee: await rangerFiche(etablissementId, eleve.id, acteur.userId) };
