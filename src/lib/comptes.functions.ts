@@ -196,11 +196,13 @@ export const creerCompte = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
-      const role = data.roles[0]!;
-      exigerGestion(acteur, { role, roles: data.roles, etablissementId: acteur.etablissementId });
+      // Par défaut, démarrer dans l'espace établissement ; Parent est un espace complémentaire.
+      const rolesOrdonnes = [...data.roles].sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
+      const role = rolesOrdonnes.find((r) => r !== "parent") ?? "parent";
+      exigerGestion(acteur, { role, roles: rolesOrdonnes, etablissementId: acteur.etablissementId });
       const id = await creerCompteInterne({ ...data, role, etablissementId: acteur.etablissementId });
-      if (data.roles.length > 1) {
-        const { error } = await db.rpc("definir_roles_compte", { _acteur_id: acteur.userId, _cible_id: id, _roles: listeSql(data.roles) });
+      if (rolesOrdonnes.length > 1) {
+        const { error } = await db.rpc("definir_roles_compte", { _acteur_id: acteur.userId, _cible_id: id, _roles: listeSql(rolesOrdonnes) });
         if (error) {
           await supabaseAdmin.auth.admin.deleteUser(id);
           erreurCompte(error);
@@ -210,8 +212,8 @@ export const creerCompte = createServerFn({ method: "POST" })
         etablissementId: acteur.etablissementId,
         acteur,
         action: "Compte créé",
-        cible: `${data.nom} · ${libelles(data.roles)}`,
-        apres: { nom: data.nom, telephone: masquerTelephone(data.telephone), roles: data.roles },
+        cible: `${data.nom} · ${libelles(rolesOrdonnes)}`,
+        apres: { nom: data.nom, telephone: masquerTelephone(data.telephone), roles: rolesOrdonnes },
       });
       return { id };
     }),
