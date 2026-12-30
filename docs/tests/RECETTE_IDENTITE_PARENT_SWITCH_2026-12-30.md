@@ -3,7 +3,7 @@
 **Date :** 30 décembre 2026  
 **Environnement :** Supabase `King School Security Lab` (`rwlauafxswyuxwortzeo`)  
 **État production :** lecture seule ; aucune migration appliquée  
-**Migration de laboratoire :** `school_spaces_parent_prof_and_bulletin_domain`  
+**Migrations de laboratoire :** `add_admin_and_minedu_app_roles`, `school_spaces_parent_prof_and_bulletin_domain`, `add_student_details_jsonb`  
 **Identifiant de référence :** `KS-QA-20261230-0658-X8DDUK`
 
 ## Résultats
@@ -13,6 +13,8 @@
 | Enseignant + Parent dans la même école | Attribution de Parent au compte Enseignant A, puis changement de contexte Parent → Enseignant | PASS |
 | Tentative de changement non autorisé | Le même compte demande l'espace Parent de l'école B sans appartenance dans B | REFUS attendu |
 | Parent dans deux écoles | Attribution temporaire d'un espace Parent B à un parent A, changement Parent A → Parent B → Parent A | PASS |
+| DA + DE + Parent | Attribution via le Préfet à un compte Direction, vérification des trois rôles et du maintien de l'espace professionnel actif | PASS |
+| Rôle non attribué | Tentative de bascule vers Admin sans attribution préalable | REFUS attendu — espace non attribué |
 | Famille avec cinq enfants | Création temporaire de quatre élèves supplémentaires et de quatre liens pour un parent ayant déjà un enfant rattaché | PASS — total observé : 5 |
 | Nettoyage | `ROLLBACK` de la transaction de test, puis nouvelle lecture des données | PASS — aucun des quatre élèves ou liens temporaires ne reste |
 | Contexte actif après rollback | Lecture des comptes Enseignant et Parent synthétiques | PASS — Enseignant A reste Enseignant A ; Parent A reste Parent A |
@@ -24,18 +26,22 @@
 - Un même utilisateur peut avoir un espace Parent dans deux établissements et changer de contexte sans changer d'identifiant.
 - La table `student_parents` n'impose aucun plafond du nombre d'enfants rattachés au même parent.
 - Le test de cinq enfants a été exécuté dans une transaction annulée ; il n'a pas créé de données persistantes.
+- À la création ou à la personnalisation d'un compte, le rôle professionnel est sélectionné comme espace initial lorsqu'il coexiste avec Parent. L'utilisateur peut ensuite basculer vers Parent depuis « Mon compte ».
 
 ## Conditions d'utilisation dans l'interface
 
 Dans une même école, le Préfet peut créer le compte avec le rôle établissement puis cocher Parent, ou ouvrir un compte existant de l'école et ajouter Parent. Le Parent voit les enfants que l'établissement a réellement rattachés à son compte dans `student_parents`.
 
-Le parent n'a pas à saisir « 5 enfants » ni à enregistrer lui-même des élèves. La liste est produite à partir des liens vérifiés de la base.
+Le parent n'a pas à saisir « 5 enfants » ni à enregistrer lui-même des élèves. La liste et le compteur sont produits à partir des liens vérifiés de la base. L'école demeure responsable du rattachement de chaque fiche ; un matricule seul ne donne aucun droit d'accès.
 
 Pour une personne qui a déjà un compte dans une autre école, l'appartenance à la deuxième école doit elle aussi être autorisée par cette école. Le modèle SQL accepte plusieurs espaces par école ; la recherche sécurisée d'une identité existante d'une autre école et sa demande de rattachement inter-écoles restent un parcours à compléter. Il ne faut pas contourner ce contrôle en exposant une recherche publique de profils.
 
-## Correctif de schéma
+## Correctifs de schéma
 
-`public.matieres.domaine` a été ajouté au Lab avec `NOT NULL DEFAULT 'Autres branches'`. Le code de création utilise également ce domaine de repli si aucune valeur n'est choisie. La production ne possède toujours pas cette colonne : la migration de production reste à préparer et à approuver.
+- `public.matieres.domaine` a été ajouté au Lab avec `NOT NULL DEFAULT 'Autres branches'`. Le code de création utilise ce domaine de repli si aucune valeur n'est choisie.
+- `public.students.details` a été ajouté au Lab en `jsonb NOT NULL DEFAULT '{}'`, car les fonctions d'inscription et de dossier élève l'utilisent pour les renseignements complémentaires.
+
+La production ne possède toujours pas ces colonnes : les migrations de production restent à préparer, à revoir et à approuver.
 
 ## Limites restantes
 
