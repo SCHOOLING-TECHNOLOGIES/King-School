@@ -71,7 +71,9 @@ La reprise doit partir de l’état local existant et préserver les changements
 
 - Une personne possède un seul identifiant King School et une seule authentification par téléphone/mot de passe.
 - L’identité peut porter plusieurs appartenances : parent à plusieurs établissements et personnel dans un ou plusieurs établissements, selon les règles V2.0.
-- Au sein d’un établissement, le cumul professionnel autorisé est DA + DE. Les combinaisons Parent + rôle établissement restent des espaces distincts; aucune donnée ne se mélange.
+- Au sein d’un établissement, le cumul professionnel autorisé reste DA + DE. L’espace Parent peut être attribué en plus d’un rôle établissement (Enseignant, DA, DE, DD ou autre rôle autorisé), y compris avec DA + DE. Il reste un espace distinct : les permissions professionnelles ne sont jamais ajoutées aux permissions Parent, et un seul espace est actif à la fois.
+- Une même identité peut être parent de plusieurs enfants, sans plafond de cinq enfants. L'école rattache chaque élève au compte Parent dans `student_parents`; l'accueil Parent affiche tous les élèves effectivement liés de l'école active.
+- Si les enfants sont scolarisés dans plusieurs écoles, la personne conserve un espace Parent par établissement et le choisit dans « Mon compte » ; elle ne crée pas de nouveaux comptes.
 - Après connexion, le serveur retourne uniquement les espaces effectivement autorisés : Parent/établissement lié, Enseignant/établissement, DA, DE, DD, Préfet, Plateforme ou MINEDU-NC selon l’appartenance.
 - Un sélecteur « Changer d’espace » reste disponible. Le contexte d’espace envoyé par le navigateur est un choix, jamais une preuve d’autorisation. Chaque requête serveur revalide utilisateur, rôle, école, état du compte et ressource cible.
 - La révocation d’une appartenance ou suspension d’école doit bloquer immédiatement les fonctions métier et les liens de notification vers cet espace.
@@ -80,7 +82,7 @@ La reprise doit partir de l’état local existant et préserver les changements
 
 | Espace / rôle | Accès cible | Interdictions majeures |
 |---|---|---|
-| Préfet / Recteur (`dir`) | Administration de son école, comptes autorisés, configuration, validation/publication selon V2 | Aucune lecture/écriture d’une autre école; pas de cumul avec parent dans le même espace. |
+| Préfet / Recteur (`dir`) | Administration de son école, comptes autorisés, configuration, validation/publication selon V2 | Aucune lecture/écriture d’une autre école; l'espace Parent éventuel est séparé et soumis à un rattachement contrôlé. |
 | Directeur administratif (`admin` / DA) | Administration métier définie par V2; cumul DA+DE autorisé | Pas de données hors établissement; droits financiers stricts et journalisés. |
 | Directeur des études (`direction` / DE) | Validation pédagogique, présence/rectification et publication des bulletins selon V2 | Pas d’administration globale ni de données d’autres écoles. |
 | Directeur de discipline (`disc` / DD) | Discipline et sanctions autorisées; sanction unique par incident validé | Ne crée pas de sanction en double; pas de notes ou de caisse hors droit explicite. |
@@ -219,3 +221,16 @@ La mise en pilote est autorisée seulement après les lots 0 à 4 et une recette
 - `King School audit technique du 28 décembre 2026.pdf` — audit Claude, constats C1-C3/E1-E6 et proposition d’affectation.
 - `Texte collé.txt` — architecture comptes, espaces et notifications.
 - `AGENTS.md`, `BUSINESS_RULES.md`, `roadmap.md` et code du clone local — règles du dépôt et état local examinés.
+
+
+## Addendum V2.1 — compte unique, espace Parent et changement d'espace (30 décembre 2026)
+
+Cet addendum précise le modèle de comptes sans remplacer les autres règles V2.0.
+
+1. Le Préfet crée d'abord le compte établissement avec le rôle professionnel. Il peut cocher **Parent** dans la même fiche. Pour un compte existant, il peut ajouter Parent depuis la gestion des comptes de l'école. Le compte Auth, le téléphone et le mot de passe ne sont pas dupliqués.
+2. À la connexion, la personne choisit son espace dans **Mon compte → Changer d'espace**. Le libellé distingue rôle et école (par exemple « Parent · École A » et « Enseignant · École A »).
+3. Les appartenances sont conservées dans `roles_attribues` par utilisateur, rôle et établissement. `user_roles` ne conserve que le contexte actif. Le serveur vérifie l'appartenance exacte et l'état de l'école à chaque changement.
+4. Dans l'espace Parent, l'accueil identifie tous les enfants réellement liés à ce compte dans l'école active. L'école confirme les rattachements ; le matricule seul n'est pas un moyen d'accès ou de revendication.
+5. Un compte Parent de plusieurs écoles peut basculer d'une école à l'autre sans second compte. Les données d'une école ne sont jamais mélangées à celles d'une autre.
+
+La proposition SQL correspondante est documentée dans `docs/propositions-schema/12a_app_role_enum_extend.sql` et `12b_multi_spaces_parent_and_matiere_domain.sql`. Ces scripts ont été testés sur le Supabase Security Lab uniquement ; la production reste intacte.
