@@ -92,7 +92,7 @@ function ChoixRoleActif({ compte, onChange }: { compte: Contexte; onChange: () =
   });
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-[13px] font-semibold text-muted-foreground">Travailler en tant que</p>
+      <p className="text-[13px] font-semibold text-muted-foreground">Changer d'espace</p>
       {compte.espaces.map((espace) => {
         const actif = espace.role === compte.role && espace.etablissementId === (compte.etablissement?.id ?? null);
         const libelle = espace.etablissementNom
