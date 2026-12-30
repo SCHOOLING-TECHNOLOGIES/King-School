@@ -240,7 +240,7 @@ export const voirTelephoneCompte = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
-      const cible = await chargerCible(data.userId);
+      const cible = await chargerCible(data.userId, acteur.role === "dir" ? acteur.etablissementId : undefined);
       exigerGestion(acteur, cible);
       await ecrireJournal({
         etablissementId: cible.etablissementId,
@@ -259,7 +259,7 @@ export const definirCompteActif = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
-      const cible = await chargerCible(data.userId);
+      const cible = await chargerCible(data.userId, acteur.role === "dir" ? acteur.etablissementId : undefined);
       exigerGestion(acteur, cible);
       await definirActif(cible.userId, data.actif);
       await ecrireJournal({
@@ -281,7 +281,7 @@ export const reinitialiserMotDePasse = createServerFn({ method: "POST" })
   .handler(({ context, data }) =>
     executer(async () => {
       const acteur = await chargerActeur(context.supabase, context.userId);
-      const cible = await chargerCible(data.userId);
+      const cible = await chargerCible(data.userId, acteur.role === "dir" ? acteur.etablissementId : undefined);
       exigerGestion(acteur, cible);
       await definirMotDePasse(cible.userId, data.motDePasse, true);
       await ecrireJournal({
