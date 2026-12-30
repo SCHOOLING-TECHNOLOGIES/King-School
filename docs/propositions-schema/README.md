@@ -1,9 +1,26 @@
-# Propositions de schéma historiques — ne pas appliquer
+# Propositions de schéma — état et ordre de référence
 
-Les scripts `01` à `07` et leurs scripts de retour arrière sont des propositions antérieures à la Version 2.0 du cahier des charges du 28 décembre 2026. Ils ne sont pas appliqués à Supabase et ne constituent plus un plan de migration valable.
+Les scripts `01` à `07` sont des propositions historiques antérieures à la V2.0. Ils ne sont pas appliqués à Supabase et ne constituent plus un plan de migration valide.
 
-La V2 supprime les frais scolaires ordinaires et les abonnements SaaS d’établissement, puis les remplace par une contribution numérique de 5 USD par élève et par année scolaire, répartie entre SCHOOLING TECHNOLOGIES, EquityBCDC et l’école. Voir [DEMANDE_SCHEMA_CONTRIBUTION_V2.md](../DEMANDE_SCHEMA_CONTRIBUTION_V2.md) pour la demande fonctionnelle de schéma à examiner avec Lovable.
+Le script `02_roles_cumules.sql` est lui aussi historique : il ne représente plus le modèle Parent multi-espaces. **Ne pas l'exécuter.** Pour le modèle d'identité unique, de switching et d'espace Parent, la proposition actuelle est :
+- `12a_app_role_enum_extend.sql` : ajoute les valeurs ENUM applicatives manquantes (`admin`, `minedu_admin`). À appliquer et COMMITTER séparément.
+- `12b_multi_spaces_parent_and_matiere_domain.sql` : ajoute `roles_attribues`, ses contrôles et RPC de switching, et la colonne `matieres.domaine`.
 
-Les rôles cumulatifs doivent suivre la V2 : seul `admin` + `direction` peut être attribué au même compte; un rôle à la fois est actif. L’espace Ministère utilise `minedu_admin`. Les scripts historiques utilisent des hypothèses et parfois un identifiant Ministère `ministere` qui ne correspond pas aux types Supabase actuels.
+## Modèle actuel visé
 
-Ne pas exécuter ces fichiers, les migrations 0004–0006 ou leurs scripts de retour arrière sur le projet connecté. Première étape requise : inventaire de l’état distant, sauvegarde, migration V2 conçue pour le schéma réellement présent, puis recette dans un projet de test.
+- Une personne = un profil, un numéro de connexion et une authentification.
+- `roles_attribues` conserve les rôles par établissement ; le rôle Parent peut coexister comme espace séparé avec Enseignant, DA, DE ou un autre rôle établissement autorisé.
+- Le cumul professionnel reste limité à DA + DE. Parent peut s'ajouter au cumul DA + DE.
+- `user_roles` conserve le seul espace actif, consommé par les contrôles et politiques existants. Le changement d'espace doit être vérifié côté serveur avec le rôle ET l'établissement.
+- `student_parents` contient le rattachement réel des enfants à leur parent. Il n'y a pas de limite de cinq enfants par parent. Un Parent ayant des enfants dans plusieurs écoles possède un espace Parent par école et peut basculer entre eux.
+- Un matricule ne doit jamais, à lui seul, autoriser l'accès ou la revendication d'un élève.
+
+## Ordre et garde-fous
+
+1. Comparer le schéma et les migrations de la base cible ; sauvegarder.
+2. Appliquer `12a` et valider son commit avant `12b`.
+3. Tester `12b` dans un projet de test isolé avec comptes et élèves synthétiques.
+4. Vérifier le switch rôle/école, la révocation, l'isolation inter-écoles et les parcours Parent.
+5. Préparer une migration versionnée et revue avant toute production.
+
+Le projet King School Security Lab a reçu et testé les changements correspondants le 30 décembre 2026. Le projet Supabase de production n'a reçu aucune modification. Les propositions `12a` et `12b` restent une référence de travail, pas une autorisation de les exécuter en production.
