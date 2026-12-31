@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -7,7 +6,7 @@ import { BottomSheet } from "@/components/ks/bottom-sheet";
 import { Champ } from "@/components/ks/champ";
 import { Chip } from "@/components/ks/chip";
 import { Button } from "@/components/ui/button";
-import { definirCompteActif, definirRolesCompte, reinitialiserMotDePasse, voirTelephoneCompte } from "@/lib/comptes.functions";
+import { definirCompteActif, definirRolesCompte, reinitialiserMotDePasse, voirTelephoneCompte } from "@/lib/comptes-client";
 import type { Role } from "@/lib/roles";
 import { formaterTelephone } from "@/lib/telephone";
 
@@ -42,10 +41,6 @@ export function CompteActions({
   onFermer: () => void;
 }) {
   const queryClient = useQueryClient();
-  const basculer = useServerFn(definirCompteActif);
-  const reinitialiser = useServerFn(reinitialiserMotDePasse);
-  const enregistrerRoles = useServerFn(definirRolesCompte);
-  const voirNumero = useServerFn(voirTelephoneCompte);
   const [motDePasse, setMotDePasse] = useState("");
   const [roles, setRoles] = useState<Role[] | null>(null);
   const [numero, setNumero] = useState<string | null>(null);
@@ -59,7 +54,7 @@ export function CompteActions({
   }
 
   const actif = useMutation({
-    mutationFn: (valeur: boolean) => basculer({ data: { userId: compte?.id ?? "", actif: valeur } }),
+    mutationFn: (valeur: boolean) => definirCompteActif({ data: { userId: compte?.id ?? "", actif: valeur } }),
     onSuccess: async (resultat, valeur) => {
       if (!resultat.ok) return void toast.error(resultat.erreur);
       toast.success(valeur ? "Compte réactivé." : "Compte désactivé.");
@@ -70,7 +65,7 @@ export function CompteActions({
   });
 
   const mdp = useMutation({
-    mutationFn: () => reinitialiser({ data: { userId: compte?.id ?? "", motDePasse } }),
+    mutationFn: () => reinitialiserMotDePasse({ data: { userId: compte?.id ?? "", motDePasse } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) return void toast.error(resultat.erreur);
       toast.success("Mot de passe provisoire enregistré.");
@@ -81,7 +76,7 @@ export function CompteActions({
   });
 
   const changerRoles = useMutation({
-    mutationFn: () => enregistrerRoles({ data: { userId: compte?.id ?? "", roles: rolesAffiches } }),
+    mutationFn: () => definirRolesCompte({ data: { userId: compte?.id ?? "", roles: rolesAffiches } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) return void toast.error(resultat.erreur);
       toast.success("Rôles enregistrés.");
@@ -92,7 +87,7 @@ export function CompteActions({
   });
 
   const telephone = useMutation({
-    mutationFn: () => voirNumero({ data: { userId: compte?.id ?? "" } }),
+    mutationFn: () => voirTelephoneCompte({ data: { userId: compte?.id ?? "" } }),
     onSuccess: (resultat) => {
       if (!resultat.ok) return void toast.error(resultat.erreur);
       setNumero(resultat.telephone);

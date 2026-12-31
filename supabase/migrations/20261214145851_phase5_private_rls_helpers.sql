@@ -1,5 +1,5 @@
 -- Move RLS-only SECURITY DEFINER helpers out of the exposed public API schema.
--- ALTER FUNCTION preserves policy dependencies; PostgreSQL updates their schema references.
+-- RLS policies keep their function dependencies when the functions are moved by OID.
 create schema if not exists private;
 revoke all on schema private from public, anon;
 grant usage on schema private to authenticated, service_role;

@@ -1,11 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { changerMotDePasse } from "@/lib/comptes.functions";
+import { changerMotDePasse } from "@/lib/comptes-client";
 import { identifiantInterne } from "@/lib/telephone";
 
 import { Champ } from "./champ";
@@ -20,7 +19,6 @@ export function MotDePasseForm({
   provisoire?: boolean;
   onTermine: () => void | Promise<void>;
 }) {
-  const changer = useServerFn(changerMotDePasse);
   const [actuel, setActuel] = useState("");
   const [nouveau, setNouveau] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -28,7 +26,7 @@ export function MotDePasseForm({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const resultat = await changer({ data: { actuel, nouveau } });
+      const resultat = await changerMotDePasse({ data: { actuel, nouveau } });
       if (!resultat.ok) return resultat;
       // Rouvre la session avec le nouveau mot de passe pour rester connecté.
       await supabase.auth.signInWithPassword({

@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { Landmark, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -10,7 +9,7 @@ import { Champ } from "@/components/ks/champ";
 import { Chip } from "@/components/ks/chip";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import { creerCompteMinistere, listerComptesMinistere } from "@/lib/comptes.functions";
+import { creerCompteMinistere, listerComptesMinistere } from "@/lib/comptes-client";
 import { LIBELLE_ROLE } from "@/lib/roles";
 import { formaterTelephone } from "@/lib/telephone";
 
@@ -21,7 +20,6 @@ const CLE = ["comptes-ministere"] as const;
 export function ComptesMinisterePanel() {
   const queryClient = useQueryClient();
   const comptes = useQuery({ queryKey: CLE, queryFn: () => listerComptesMinistere() });
-  const creer = useServerFn(creerCompteMinistere);
   const [creation, setCreation] = useState(false);
   const [cible, setCible] = useState<CompteCible | null>(null);
   const [nom, setNom] = useState("");
@@ -36,7 +34,7 @@ export function ComptesMinisterePanel() {
   }
 
   const mutation = useMutation({
-    mutationFn: () => creer({ data: { nom, telephone, motDePasse } }),
+    mutationFn: () => creerCompteMinistere({ data: { nom, telephone, motDePasse } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) return void toast.error(resultat.erreur);
       toast.success("Compte Ministère créé.");

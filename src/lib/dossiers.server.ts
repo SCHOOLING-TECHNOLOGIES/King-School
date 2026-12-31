@@ -5,6 +5,8 @@ import { ErreurMetier, supabaseAdmin } from "./comptes.server";
 import { TAILLE_PHOTO_MAX } from "./dossier";
 import type { Fiche } from "./inscription";
 import { fichePdf } from "./pdf.server";
+import { cheminStorageDansEtablissement } from "./chemin-storage";
+import { retirerObjetsStorage } from "./storage-nettoyage";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 const fichiers = () => db.storage.from("dossiers-eleves");
@@ -27,16 +29,23 @@ export async function toutLire(page: (debut: number, fin: number) => PromiseLike
   }
 }
 
-export async function lireFichier(chemin: string): Promise<Uint8Array | null> {
+export async function lireFichier(
+  etablissementId: string,
+  chemin: string | null | undefined,
+): Promise<Uint8Array | null> {
+  if (!cheminStorageDansEtablissement(etablissementId, chemin)) {
+    console.error("Lecture Storage refusée : chemin hors établissement.");
+    return null;
+  }
   const { data, error } = await fichiers().download(chemin);
-  if (error || !data) { console.error("Fichier illisible", chemin, error?.message); return null; }
+  if (error || !data) { console.error("Fichier illisible", error?.message); return null; }
   return new Uint8Array(await data.arrayBuffer());
 }
-export async function effacerFichiers(chemins: (string | null | undefined)[]): Promise<void> {
-  const liste = chemins.filter((c): c is string => Boolean(c));
-  if (!liste.length) return;
-  const { error } = await fichiers().remove(liste);
-  if (error) console.error("Fichier non effacé", error.message);
+export async function effacerFichiers(
+  etablissementId: string,
+  chemins: (string | null | undefined)[],
+): Promise<void> {
+  await retirerObjetsStorage(etablissementId, chemins, (liste) => fichiers().remove(liste));
 }
 
 export async function enregistrerPhoto(etablissementId: string, base64: string): Promise<string> {
@@ -57,8 +66,13 @@ export async function rangerDocument(o: {
 }): Promise<void> {
   const dossier = [o.etablissementId, nomDossier(o.annee), nomDossier(o.classe.nom), `${nomDossier(o.eleve.matricule)}_${nomDossier(o.eleve.nom)}`].join("/");
   const chemin = `${dossier}/${o.type === "fiche" ? "fiche-inscription" : "bulletin"}.pdf`;
+  if (!cheminStorageDansEtablissement(o.etablissementId, chemin)) {
+    throw new ErreurMetier("Chemin de document invalide.");
+  }
   // La fiche suit l'élève dans sa classe actuelle ; un bulletin reste dans la classe où il a été établi.
-  let ancien = db.from("documents_eleves").select("id, chemin, classe_id").eq("student_id", o.eleve.id).eq("annee_scolaire", o.annee).eq("type", o.type);
+  let ancien = db.from("documents_eleves").select("id, chemin, classe_id")
+    .eq("etablissement_id", o.etablissementId).eq("student_id", o.eleve.id)
+    .eq("annee_scolaire", o.annee).eq("type", o.type);
   if (o.type === "bulletin") ancien = ancien.eq("classe_id", o.classe.id);
   const { data: anciens, error: erreurAnciens } = await ancien;
   if (erreurAnciens) throw erreurAnciens;
@@ -70,11 +84,13 @@ export async function rangerDocument(o: {
   }, { onConflict: "student_id,classe_id,annee_scolaire,type" });
   if (erreurLigne) throw erreurLigne;
   const deplaces = (anciens ?? []).filter((a) => a.classe_id !== o.classe.id);
+  // Conserver les anciennes lignes tant que les objets Storage n'ont pas été supprimés.
+  // En cas d'échec, leurs chemins restent disponibles pour une reprise du nettoyage.
+  await effacerFichiers(o.etablissementId, (anciens ?? []).map((a) => a.chemin).filter((c) => c !== chemin));
   if (deplaces.length) {
     const { error: erreurEffacement } = await db.from("documents_eleves").delete().in("id", deplaces.map((a) => a.id));
     if (erreurEffacement) throw erreurEffacement;
   }
-  await effacerFichiers((anciens ?? []).map((a) => a.chemin).filter((c) => c !== chemin));
 }
 
 /** Fiche complète d'un élève inscrit, avec sa photo. */
@@ -104,7 +120,7 @@ export async function ficheEleve(etablissementId: string, eleveId: string) {
     ecole: ecole.nom, anneeScolaire: classe?.annee ?? ecole.annee_scolaire, statut: "inscrit", matricule: e.matricule, classe: classe?.nom ?? "Sans classe",
     nom: e.nom, postnom: e.postnom, prenom: e.prenom, sexe: e.sexe, dateNaissance: e.date_naissance, adresse: e.adresse, details,
   };
-  const photo = e.photo_url ? await lireFichier(e.photo_url) : null;
+  const photo = e.photo_url ? await lireFichier(etablissementId, e.photo_url) : null;
   return { fiche, photo, classe, pdf: () => fichePdf(fiche, photo) };
 }
 

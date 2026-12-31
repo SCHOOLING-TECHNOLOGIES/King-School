@@ -10,3 +10,4 @@ using (etablissement_id=public.current_etablissement_id() and public.has_role(au
 with check (etablissement_id=public.current_etablissement_id() and public.has_role(auth.uid(),'disc'::public.app_role));
 
 commit;
+

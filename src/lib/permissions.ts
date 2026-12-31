@@ -15,13 +15,27 @@ export interface CibleCompte {
   etablissementId: string | null;
 }
 
-/** La V2 n'autorise qu'un cumul : Directeur administratif et Direction des études. */
+/** Cumul de deux fonctions professionnelles : Directeur administratif + Direction des études. Parent est un espace complémentaire. */
 export const ROLES_CUMULABLES: readonly Role[] = ["direction", "admin"];
+const ROLES_ETABLISSEMENT: readonly Role[] = ["dir", "direction", "admin", "disc", "prof", "caisse", "surv"];
 
-/** Un seul rôle, ou plusieurs rôles métier différents. */
+/**
+ * Parent peut se cumuler avec un espace professionnel dans la même école.
+ * Le cumul professionnel reste limité à DA + DE ; les rôles plateforme et Ministère
+ * restent séparés. Un seul espace est actif à la fois.
+ */
 export function rolesCompatibles(roles: readonly Role[]): boolean {
   if (new Set(roles).size !== roles.length || !roles.length) return false;
-  return roles.length === 1 || roles.every((r) => ROLES_CUMULABLES.includes(r));
+  if (roles.length === 1) return true;
+  if (roles.some((r) => r === "plateforme" || r === "minedu_admin")) return false;
+
+  const professionnels = roles.filter((r) => r !== "parent");
+  if (professionnels.length === 1) return ROLES_ETABLISSEMENT.includes(professionnels[0]!);
+  return (
+    professionnels.length === 2 &&
+    professionnels.includes("admin") &&
+    professionnels.includes("direction")
+  );
 }
 
 /** Rôles que le Préfet peut créer et gérer dans sa propre école. */

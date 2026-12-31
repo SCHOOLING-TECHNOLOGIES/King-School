@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight, Plus, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -10,7 +9,7 @@ import { Champ } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { comptesMinistereQueryOptions } from "@/lib/comptes-queries";
-import { creerCompteMinistere } from "@/lib/comptes.functions";
+import { creerCompteMinistere } from "@/lib/comptes-client";
 import { normaliserTelephone } from "@/lib/telephone";
 
 import { CompteActions, EtatCompte, type CompteCible } from "./compte-actions";
@@ -19,7 +18,6 @@ const VIDE = { nom: "", telephone: "", motDePasse: "" };
 
 function NouveauCompteMinistere({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerCompteMinistere);
   const [f, setF] = useState(VIDE);
   const [erreur, setErreur] = useState<string | null>(null);
   const champ = (cle: keyof typeof VIDE) => ({
@@ -32,7 +30,7 @@ function NouveauCompteMinistere({ ouvert, onFermer }: { ouvert: boolean; onFerme
     onFermer();
   }
   const mutation = useMutation({
-    mutationFn: () => creer({ data: f }),
+    mutationFn: () => creerCompteMinistere({ data: f }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Compte Ministère créé.");

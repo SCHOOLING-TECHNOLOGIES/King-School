@@ -11,9 +11,8 @@ import { Imprimable } from "@/components/ks/impression";
 import { Alerte } from "@/components/ks/page-publique";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import type { Contexte } from "@/lib/comptes.functions";
-import { accepterDemande, definirServicesPublics, lireDemande, listerDemandes, refuserDemande, type DemandeListe } from "@/lib/inscriptions.functions";
-import { listerClasses } from "@/lib/scolarite.functions";
+import type { Contexte } from "@/lib/comptes-client";
+import { accepterDemande, definirServicesPublics, lireDemande, listerDemandes, refuserDemande, type ClasseInscription, type DemandeListe } from "@/lib/inscriptions-admin";
 
 import { BoutonPdf, FicheInscription } from "./fiche-inscription";
 
@@ -47,7 +46,7 @@ export function InscriptionsPanel({ compte }: { compte: Contexte }) {
       <Button className="mt-3" variant="outline" onClick={() => void query.refetch()}>Réessayer</Button>
     </EtatVide>
   );
-  const { demandes, inscriptionsOuvertes, resultatsEnLigne, abonne } = query.data;
+  const { demandes, inscriptionsOuvertes, resultatsEnLigne, abonne, classes } = query.data;
   const visibles = demandes.filter((d) => d.fiche.statut === filtre);
   const reglages = [
     { libelle: "Recevoir des inscriptions en ligne", texte: "L'école apparaît dans le formulaire public.", actif: inscriptionsOuvertes, suite: { inscriptionsOuvertes: !inscriptionsOuvertes, resultatsEnLigne } },
@@ -84,18 +83,17 @@ export function InscriptionsPanel({ compte }: { compte: Contexte }) {
         </Carte>
       ) : <EtatVide icone={<ClipboardPen />} titre="Aucune demande"><p>{VIDES[filtre]}</p></EtatVide>}
       {demandes.length === 500 && <p className="text-xs text-muted-foreground">Seules les 500 demandes les plus récentes sont affichées.</p>}
-      <Traitement key={choix} demande={demandes.find((d) => d.id === choix) ?? null} onFermer={() => setChoix(null)} />
+      <Traitement key={choix} demande={demandes.find((d) => d.id === choix) ?? null} classes={classes} onFermer={() => setChoix(null)} />
     </div>
   );
 }
 
-function Traitement({ demande, onFermer }: { demande: DemandeListe | null; onFermer: () => void }) {
+function Traitement({ demande, classes, onFermer }: { demande: DemandeListe | null; classes: ClasseInscription[]; onFermer: () => void }) {
   const queryClient = useQueryClient();
   const [classeId, setClasseId] = useState<string | null>(null);
   const [refus, setRefus] = useState(false);
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
-  const classes = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses() });
   // Photo et PDF : relus après l'accord, quand le matricule et la classe sont connus.
   const dossier = useQuery({
     queryKey: ["inscriptions", "dossier", demande?.id, demande?.fiche.statut],
@@ -103,7 +101,7 @@ function Traitement({ demande, onFermer }: { demande: DemandeListe | null; onFer
     enabled: Boolean(demande),
   });
   const joint = dossier.data?.ok ? dossier.data : null;
-  const actives = (classes.data ?? []).filter((c) => !c.archivee);
+  const actives = classes.filter((c) => !c.archivee);
   // Une seule section pour ce niveau : elle est proposée d'office.
   const memeNiveau = actives.filter((c) => c.niveau === demande?.niveau);
   const classe = classeId ?? (memeNiveau.length === 1 ? memeNiveau[0]!.id : "");

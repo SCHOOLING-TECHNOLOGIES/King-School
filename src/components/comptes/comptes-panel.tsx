@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -10,8 +9,7 @@ import { Champ } from "@/components/ks/champ";
 import { Chip } from "@/components/ks/chip";
 import { Button } from "@/components/ui/button";
 import { comptesQueryOptions } from "@/lib/comptes-queries";
-import { creerCompte, type Contexte } from "@/lib/comptes.functions";
-import { ROLES_CUMULABLES } from "@/lib/permissions";
+import { creerCompte, type Contexte } from "@/lib/comptes-client";
 import { LIBELLE_ROLE, type Role } from "@/lib/roles";
 import { normaliserTelephone } from "@/lib/telephone";
 
@@ -20,7 +18,6 @@ import { CompteActions, EtatCompte, type CompteCible } from "./compte-actions";
 
 function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerCompte);
   const [nom, setNom] = useState("");
   const [telephone, setTelephone] = useState("");
   const [roles, setRoles] = useState<Role[]>(["prof"]);
@@ -37,7 +34,7 @@ function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
   }
 
   const mutation = useMutation({
-    mutationFn: () => creer({ data: { nom, telephone, roles, motDePasse } }),
+    mutationFn: () => creerCompte({ data: { nom, telephone, roles, motDePasse } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) return setErreur(resultat.erreur);
       toast.success("Compte créé.");
@@ -75,7 +72,7 @@ function NouveauCompte({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
           onChange={(e) => setTelephone(e.target.value)}
           autoComplete="off"
         />
-        <ChoixRoles roles={roles} onChange={setRoles} avecParent />
+        <ChoixRoles roles={roles} onChange={setRoles} />
         <Champ
           label="Mot de passe provisoire"
           type="text"
@@ -167,7 +164,7 @@ export function ComptesPanel({ compte }: { compte: Contexte }) {
                   nom: c.nom,
                   telephone: c.telephone,
                   libelleRole: c.roles.map((r) => LIBELLE_ROLE[r]).join(", "),
-                  ...(ROLES_CUMULABLES.includes(c.role) ? { roles: c.roles } : {}),
+                  roles: c.roles,
                   actif: c.actif,
                   doitChangerMdp: c.doitChangerMdp,
                 })

@@ -1,0 +1,30 @@
+name: Export Codex handoff ZIP
+
+on:
+  push:
+    branches:
+      - security/fixes-nonintegrations-2026-12-29
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Create tracked source archive
+        run: |
+          git archive --format=zip --output=King-School-Codex-Handoff.zip HEAD
+
+      - name: Upload handoff archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: King-School-Codex-Handoff
+          path: King-School-Codex-Handoff.zip
+          if-no-files-found: error
+          retention-days: 7

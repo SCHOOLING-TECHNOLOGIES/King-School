@@ -1,1 +1,28 @@
 project_id = "movysiygwvockkgxamof"
+
+[functions.inscriptions-public]
+verify_jwt = false
+
+[functions.inscriptions-admin]
+verify_jwt = true
+
+[functions.resultats-public]
+verify_jwt = false
+
+[functions.scolarite-queries]
+verify_jwt = true
+
+[functions.resultats-admin]
+verify_jwt = true
+
+[functions.scolarite-admin]
+verify_jwt = true
+
+[functions.assistant]
+verify_jwt = true
+
+[functions.vie-scolaire]
+verify_jwt = true
+
+[functions.comptes-admin]
+verify_jwt = true

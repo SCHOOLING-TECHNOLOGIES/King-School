@@ -16,10 +16,10 @@ export type Role = (typeof ROLES)[number];
 export const LIBELLE_ROLE: Record<Role, string> = {
   plateforme: "Plateforme",
   dir: "Préfet",
-  direction: "Direction",
+  direction: "Direction des études",
   admin: "Directeur administratif",
   disc: "Directeur de discipline",
-  prof: "Professeur",
+  prof: "Enseignant",
   caisse: "Caisse",
   surv: "Surveillant",
   parent: "Parent",
@@ -69,6 +69,7 @@ const R = {
 
 const INSCRIPTIONS = o("inscriptions", "Inscriptions", "inscription", 2, "Demandes d'inscription reçues en ligne.");
 const ASSISTANT = o("assistant", "Kin Assistant", "assistant", 5, "Réponses sur les données de votre rôle.");
+const ABONNEMENT = o("abonnement", "Abonnement", "document", 5, "Tarifs de l’établissement selon l’effectif actif.");
 
 /** Onglets du bas par rôle. Un rôle ne voit et n'ouvre que les onglets listés ici. */
 export const ONGLETS: Record<Role, readonly Onglet[]> = {
@@ -90,7 +91,7 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("justificatifs", "Justificatifs", "document", 4, "Justificatifs d'absence à consulter."),
     o("convocations", "Convocations", "cloche", 6, R.convocations),
     ASSISTANT,
-    o("contribution", "Contribution numérique", "document", 5, "Statut annuel de contribution par élève."),
+    ABONNEMENT,
     o("plus", "Plus", "bouclier", 1, "Comptes de l'école et réglages."),
   ],
   direction: [
@@ -112,7 +113,7 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("eleves", "Élèves", "eleves", 2, R.eleves),
     INSCRIPTIONS,
     o("classes", "Classes", "classes", 2, "Classes de l'école en consultation."),
-    o("contribution", "Contribution numérique", "document", 5, "Statut annuel de contribution par élève."),
+    ABONNEMENT,
     ASSISTANT,
   ],
   disc: [
@@ -145,8 +146,8 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("accueil", "Accueil", "accueil", 6, "Résumé de la scolarité de vos enfants."),
     o("resultats", "Résultats", "document", 3, "Consulter les bulletins publiés de vos enfants."),
     o("presences", "Présences", "presence", 4, "Consulter les appels complets de vos enfants."),
+    o("convocations", "Convocations", "cloche", 6, R.convocations),
     o("justifier", "Signaler une absence", "document", 4, "Transmettre un signalement d'absence à l'école."),
-    o("contribution", "Contribution numérique", "document", 5, "Consulter le statut de contribution de vos enfants."),
   ],
   minedu_admin: [o("statistiques", "Statistiques", "statistiques", 5, "Chiffres d'ensemble anonymes.")],
 };

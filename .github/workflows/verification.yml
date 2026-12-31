@@ -1,7 +1,7 @@
 name: Vérifications
 on:
   push:
-    branches: [main]
+    branches: [main, security/fixes-nonintegrations-2026-12-29]
   pull_request:
     branches: [main, product/saas-pilot-2026-12-29]
 permissions:
@@ -16,10 +16,128 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Installer les dépendances
         run: bun install --frozen-lockfile
+      - name: Vérifier les identifiants des migrations Supabase
+        run: node scripts/check-supabase-migration-files.mjs
+      - name: Vérifier la syntaxe du runner E2E HTTP
+        run: node --check scripts/e2e-http-inscriptions.mjs
+      - name: Vérifier la syntaxe du smoke Scolarité
+        run: node --check scripts/check-scolarite-queries-edge.mjs
+      - name: Vérifier la syntaxe du smoke Kin Assistant
+        run: node --check scripts/check-assistant-edge.mjs
+      - name: Vérifier la syntaxe du smoke Vie scolaire
+        run: node --check scripts/check-vie-scolaire-edge.mjs
+      - name: Vérifier la syntaxe du smoke Comptes
+        run: node --check scripts/check-comptes-admin-edge.mjs
+      - name: Vérifier l'absence d'import de l'ancien module Kin Assistant
+        run: node scripts/check-no-legacy-assistant-imports.mjs
+      - name: Vérifier l'absence d'import de l'ancien module Scolarité
+        run: node scripts/check-no-legacy-scolarite-imports.mjs
+      - name: Vérifier l'absence d'import de l'ancien module Vie scolaire
+        run: node scripts/check-no-legacy-vie-scolaire-imports.mjs
+      - name: Vérifier l'absence d'import de l'ancien module Dossiers
+        run: node scripts/check-no-legacy-dossiers-imports.mjs
+      - name: Vérifier l'absence d'import de l'ancien module Finances
+        run: node scripts/check-no-legacy-finances-imports.mjs
+      - name: Vérifier l'absence d'import de l'ancien module Comptes
+        run: node scripts/check-no-legacy-comptes-imports.mjs
+      - name: Vérifier la syntaxe du scanner Convocations/Horaires
+        run: node --check scripts/check-no-legacy-convocations-horaires-imports.mjs
+      - name: Vérifier l'absence de handlers TanStack dans src
+        run: node scripts/check-no-tanstack-server-functions.mjs
+      - name: Auditer les derniers imports TanStack Start et modules serveur
+        run: node scripts/audit-start-runtime.mjs
+      - name: Vérifier l'absence d'import des handlers non provisionnés
+        run: node scripts/check-no-legacy-convocations-horaires-imports.mjs
+      - name: Vérifier l'absence des anciens modules TanStack résultats/bulletins
+        run: node scripts/check-no-legacy-results-imports.mjs
+      - name: Installer Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Vérifier la Edge Function quota-gate
+        run: deno check supabase/functions/quota-gate/index.ts
+      - name: Vérifier la Edge Function saas-catalog
+        run: deno check supabase/functions/saas-catalog/index.ts
+      - name: Vérifier la Edge Function saas-checkout
+        run: deno check supabase/functions/saas-checkout/index.ts
+      - name: Vérifier la Edge Function saas-opt-webhook
+        run: deno check supabase/functions/saas-opt-webhook/index.ts
+      - name: Vérifier la Edge Function ministere-statistiques
+        run: deno check supabase/functions/ministere-statistiques/index.ts
+      - name: Vérifier la Edge Function inscriptions-public
+        run: deno check supabase/functions/inscriptions-public/index.ts
+      - name: Vérifier la Edge Function inscriptions-admin
+        run: deno check supabase/functions/inscriptions-admin/index.ts
+      - name: Vérifier la Edge Function resultats-admin
+        run: deno check supabase/functions/resultats-admin/index.ts
+      - name: Vérifier le générateur PDF des bulletins
+        run: deno check supabase/functions/_shared/bulletins-pdf.ts
+      - name: Vérifier la Edge Function resultats-public
+        run: deno check supabase/functions/resultats-public/index.ts
+      - name: Vérifier la Edge Function scolarite-queries
+        run: deno check supabase/functions/scolarite-queries/index.ts
+      - name: Vérifier la Edge Function scolarite-admin
+        run: deno check supabase/functions/scolarite-admin/index.ts
+      - name: Vérifier la Edge Function assistant
+        run: deno check supabase/functions/assistant/index.ts
+      - name: Vérifier la Edge Function Comptes
+        run: deno check supabase/functions/comptes-admin/index.ts
+      - name: Vérifier la Edge Function vie-scolaire
+        run: deno check supabase/functions/vie-scolaire/index.ts
+      - name: Vérifier le générateur PDF de fiche élève
+        run: deno check supabase/functions/_shared/fiche-pdf.ts
+      - name: Tester les règles du parcours public inscriptions
+        run: deno test supabase/functions/_shared/inscriptions.test.ts
+      - name: Tester les autorisations des opérations Direction inscriptions
+        run: deno test supabase/functions/_shared/inscriptions-admin.test.ts
+      - name: Tester les autorisations et règles de saisie des résultats
+        run: deno test supabase/functions/_shared/resultats-admin.test.ts
+      - name: Tester la génération PDF des bulletins en Deno
+        run: deno test supabase/functions/_shared/bulletins-pdf.test.ts
+      - name: Tester les calculs de la consultation publique des résultats
+        run: deno test supabase/functions/_shared/resultats-public.test.ts
+      - name: Tester les règles d'accès en lecture Scolarité
+        run: deno test supabase/functions/_shared/scolarite.test.ts
+      - name: Tester les autorisations et validations Scolarité Direction
+        run: deno test supabase/functions/_shared/scolarite-admin.test.ts
+      - name: Tester la génération PDF des fiches élèves
+        run: deno test supabase/functions/_shared/fiche-pdf.test.ts
+      - name: Tester les règles de Kin Assistant
+        run: deno test supabase/functions/_shared/assistant.test.ts
+      - name: Tester les règles de Comptes
+        run: deno test supabase/functions/_shared/comptes.test.ts
+      - name: Tester les règles Vie scolaire
+        run: deno test supabase/functions/_shared/vie-scolaire.test.ts
+      - name: Tester l'Edge Function inscriptions-public dans le Lab
+        run: node scripts/check-inscriptions-public-edge.mjs
+      - name: Tester l'authentification de l'Edge Function inscriptions-admin dans le Lab
+        run: node scripts/check-inscriptions-admin-edge.mjs
+      - name: Tester l'Edge Function resultats-public dans le Lab
+        run: node scripts/check-resultats-public-edge.mjs
+      - name: Tester l'authentification de l'Edge résultats staff dans le Lab
+        run: node scripts/check-resultats-admin-edge.mjs
+      - name: Tester l'authentification de l'Edge Function scolarite-queries dans le Lab
+        run: node scripts/check-scolarite-queries-edge.mjs
+      - name: Tester l'authentification de l'Edge Function scolarite-admin dans le Lab
+        run: node scripts/check-scolarite-admin-edge.mjs
+      - name: Tester l'authentification de l'Edge Function Vie scolaire dans le Lab
+        run: node scripts/check-vie-scolaire-edge.mjs
+      - name: Tester l'authentification de l'Edge Function Comptes dans le Lab
+        run: node scripts/check-comptes-admin-edge.mjs
+      - name: Tester les helpers OPT Gateway
+        run: deno test supabase/functions/_shared/optgateway.test.ts
+      - name: Tester les règles d'anonymisation Ministère
+        run: deno test supabase/functions/_shared/ministere.test.ts
       - name: Lancer les tests
         run: bun run test
       - name: Vérifier la compilation
         run: bun run build
         env:
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: KING_SCHOOL_SERVER_ONLY_SENTINEL_NEVER_USE_AS_A_REAL_KEY
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      - name: Vérifier l'absence du secret serveur dans les assets navigateur
+        run: node scripts/check-client-bundle-secrets.mjs
+        env:
+          KS_SERVICE_ROLE_SENTINEL: KING_SCHOOL_SERVER_ONLY_SENTINEL_NEVER_USE_AS_A_REAL_KEY

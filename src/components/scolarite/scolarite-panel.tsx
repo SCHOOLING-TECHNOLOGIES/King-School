@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, FolderOpen, GraduationCap, Download, Plus, Search, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -17,13 +16,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useEnLigne } from "@/hooks/use-en-ligne";
 import { comptesQueryOptions } from "@/lib/comptes-queries";
 import { DOMAINES } from "@/lib/bulletin-rdc";
-import { type Contexte } from "@/lib/comptes.functions";
+import { type Contexte } from "@/lib/comptes-client";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
-import { creerCodeResultats } from "@/lib/inscriptions.functions";
+import { creerCodeResultats } from "@/lib/inscriptions-admin";
 import { detailsSchema, type Details } from "@/lib/dossier";
 import { telechargerCsv } from "@/lib/export-csv";
 import { enregistrerActionTemporaire } from "@/lib/mode-temporaire";
-import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import {
   creerClasse,
   creerEleve,
@@ -31,14 +29,16 @@ import {
   changerClasseEleve,
   definirArchiveClasse,
   definirArchiveEleve,
+  modifierEleve,
+} from "@/lib/scolarite-admin";
+import {
   listerClasses,
   listerEleves,
   listerMatieres,
   listerParentsDisponibles,
-  modifierEleve,
   type ClasseListe,
   type EleveListe,
-} from "@/lib/scolarite.functions";
+} from "@/lib/scolarite-queries";
 
 const niveaux = [
   "Maternelle",
@@ -58,13 +58,12 @@ const niveaux = [
 
 function NouveauClasse({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerClasse);
   const [niveau, setNiveau] = useState<(typeof niveaux)[number]>("1re Primaire");
   const [section, setSection] = useState("A");
   const [frais, setFrais] = useState("0");
   const [erreur, setErreur] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: () => creer({ data: { niveau, section, fraisUsd: Number(frais) } }),
+    mutationFn: () => creerClasse({ data: { niveau, section, fraisUsd: Number(frais) } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Classe créée.");
@@ -108,11 +107,10 @@ function NouvelEleve({
   onFermer: () => void;
   classes: ClasseListe[];
   userId: string;
-  modeAcces: "gratuit" | "abonne" | undefined;
+  modeAcces: "gratuit" | "abonne";
   role: Contexte["role"];
 }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerEleve);
   const enLigne = useEnLigne();
   const { data: parents = [] } = useQuery({
     queryKey: ["scolarite", "parents"],
@@ -149,7 +147,7 @@ function NouvelEleve({
         if (!espace) throw new Error("Le navigateur ne peut pas conserver l'action hors ligne.");
         return { mode: "hors_ligne" as const };
       }
-      return { mode: "serveur" as const, resultat: await creer({ data }) };
+      return { mode: "serveur" as const, resultat: await creerEleve({ data }) };
     },
     onSuccess: async (action) => {
       // La photo ou la santé d'un élève ne doit pas rester dans le formulaire du suivant.
@@ -237,7 +235,6 @@ function AffichageErreur({ reessayer }: { reessayer: () => void }) {
 
 function GestionMatieres({ classe, onFermer }: { classe: ClasseListe | null; onFermer: () => void }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerMatiere);
   const queryKey = ["scolarite", "matieres", classe?.id];
   const matieres = useQuery({
     queryKey,
@@ -252,7 +249,7 @@ function GestionMatieres({ classe, onFermer }: { classe: ClasseListe | null; onF
   const [domaine, setDomaine] = useState<"" | (typeof DOMAINES)[number]>("");
   const [erreur, setErreur] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: () => creer({ data: { classeId: classe!.id, nom, coefficient: Number(coefficient), professeurId: professeurId || null, domaine } }),
+    mutationFn: () => creerMatiere({ data: { classeId: classe!.id, nom, coefficient: Number(coefficient), professeurId: professeurId || null, domaine } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Matière ajoutée.");
@@ -308,9 +305,6 @@ function GestionEleve({ compte, eleve, classes, onFermer }: {
   onFermer: () => void;
 }) {
   const queryClient = useQueryClient();
-  const changer = useServerFn(changerClasseEleve);
-  const definirArchive = useServerFn(definirArchiveEleve);
-  const modifier = useServerFn(modifierEleve);
   const [nouvelleClasse, setNouvelleClasse] = useState("");
   const [motif, setMotif] = useState("");
   const [nom, setNom] = useState("");
@@ -334,7 +328,7 @@ function GestionEleve({ compte, eleve, classes, onFermer }: {
   const invalider = () => queryClient.invalidateQueries({ queryKey: ["scolarite"] });
   const signaler = (rangee: boolean) => { if (!rangee) toast.warning("La fiche PDF n'a pas été mise à jour dans le dossier de la classe."); };
   const mutationClasse = useMutation({
-    mutationFn: () => changer({ data: { eleveId: eleve!.id, nouvelleClasseId: nouvelleClasse, motif } }),
+    mutationFn: () => changerClasseEleve({ data: { eleveId: eleve!.id, nouvelleClasseId: nouvelleClasse, motif } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Changement de classe enregistré.");
@@ -347,7 +341,7 @@ function GestionEleve({ compte, eleve, classes, onFermer }: {
     onError: () => setErreur("Le changement de classe n'a pas abouti."),
   });
   const mutationArchive = useMutation({
-    mutationFn: () => definirArchive({ data: { eleveId: eleve!.id, archive: !eleve!.archive } }),
+    mutationFn: () => definirArchiveEleve({ data: { eleveId: eleve!.id, archive: !eleve!.archive } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success(eleve?.archive ? "Élève réactivé." : "Élève archivé.");
@@ -368,7 +362,7 @@ function GestionEleve({ compte, eleve, classes, onFermer }: {
     onError: () => setErreur("Le code n'a pas été créé."),
   });
   const mutationFiche = useMutation({
-    mutationFn: () => modifier({ data: {
+    mutationFn: () => modifierEleve({ data: {
       eleveId: eleve!.id, nom, postnom, prenom, dateNaissance: dateNaissance || null,
       sexe: sexe ? (sexe as "F" | "M") : null, adresse,
     } }),
@@ -448,13 +442,12 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
   const [classeDossier, setClasseDossier] = useState<ClasseListe | null>(null);
   const [eleveSelectionne, setEleveSelectionne] = useState<EleveListe | null>(null);
   const [recherche, setRecherche] = useState("");
-  const [modeAcces, setModeAcces] = useState<"gratuit" | "abonne" | undefined>(undefined);
   const espaceTemporaire = useEspaceTemporaire(compte.userId);
-  const modeQuery = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
-  useEffect(() => { setModeAcces(modeQuery.data?.mode); }, [modeQuery.data?.mode]);
+  // Same presentation rule as the former server function, using validated workspace context.
+  const modeAcces: "gratuit" | "abonne" =
+    compte.role !== "parent" && compte.etablissement?.id ? "abonne" : "gratuit";
   const [filtreClasse, setFiltreClasse] = useState("toutes");
   const [inclureArchives, setInclureArchives] = useState(false);
-  const archiverClasse = useServerFn(definirArchiveClasse);
   const classesQuery = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses() });
   const elevesQuery = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves() });
   const classes = classesQuery.data ?? [];
@@ -472,7 +465,7 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
   const identifiantsTemporaires = new Set(elevesTemporaires.map((eleve) => eleve.id));
   const eleves = [...elevesServeur, ...elevesTemporaires];
   const mutationClasseArchive = useMutation({
-    mutationFn: (valeurs: { classeId: string; archivee: boolean }) => archiverClasse({ data: valeurs }),
+    mutationFn: (valeurs: { classeId: string; archivee: boolean }) => definirArchiveClasse({ data: valeurs }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
       toast.success("État de la classe mis à jour.");

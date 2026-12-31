@@ -42,11 +42,16 @@ export function erreurCompte(error: { message?: string }): never {
 }
 
 /** Rôles attribués, par compte. Le rôle de user_roles est toujours le rôle actif. */
-export async function rolesAttribues(userIds: string[]): Promise<Map<string, Role[]>> {
+export async function rolesAttribues(
+  userIds: string[],
+  etablissementId?: string | null,
+): Promise<Map<string, Role[]>> {
   const roles = new Map<string, Role[]>();
   if (!userIds.length) return roles;
-  const { data, error } = await db.from("roles_attribues").select("user_id, role").in("user_id", userIds);
-  // Base pas encore mise à jour : chaque compte garde son rôle unique et peut se connecter.
+  let requete = db.from("roles_attribues").select("user_id, role").in("user_id", userIds);
+  if (etablissementId === null) requete = requete.is("etablissement_id", null);
+  else if (etablissementId !== undefined) requete = requete.eq("etablissement_id", etablissementId);
+  const { data, error } = await requete;
   if (error && baseAncienne(error)) return roles;
   if (error) throw error;
   for (const ligne of data ?? []) {
@@ -56,6 +61,38 @@ export async function rolesAttribues(userIds: string[]): Promise<Map<string, Rol
   return roles;
 }
 
+export interface EspaceAttribue {
+  role: Role;
+  etablissementId: string | null;
+  etablissementNom: string | null;
+}
+
+/** Espaces de travail explicitement attribués à l'identité connectée. */
+export async function espacesAttribues(userId: string): Promise<EspaceAttribue[]> {
+  const { data, error } = await db.from("roles_attribues")
+    .select("role, etablissement_id").eq("user_id", userId);
+  if (error && baseAncienne(error)) return [];
+  if (error) throw error;
+  const ids = [...new Set((data ?? []).map((x: any) => x.etablissement_id).filter(Boolean))] as string[];
+  const { data: ecoles, error: erreurEcoles } = ids.length
+    ? await db.from("etablissements").select("id, nom, actif").in("id", ids)
+    : { data: [], error: null };
+  if (erreurEcoles) throw erreurEcoles;
+  const noms = new Map((ecoles ?? []).filter((e: any) => e.actif).map((e: any) => [e.id, e.nom]));
+  return (data ?? []).flatMap((x: any): EspaceAttribue[] => {
+    if (!estRole(x.role)) return [];
+    if (x.etablissement_id && !noms.has(x.etablissement_id)) return [];
+    return [{
+      role: x.role,
+      etablissementId: x.etablissement_id,
+      etablissementNom: x.etablissement_id ? (noms.get(x.etablissement_id) ?? null) : null,
+    }];
+  }).sort((a, b) =>
+    ROLES.indexOf(a.role) - ROLES.indexOf(b.role) ||
+    (a.etablissementNom ?? "").localeCompare(b.etablissementNom ?? "", "fr")
+  );
+}
+
 /** Dernière fois où la base a été trouvée à jour ; revérifié toutes les dix minutes, car un retour en arrière reste possible. */
 let baseVerifieeLe = 0;
 
@@ -63,9 +100,17 @@ let baseVerifieeLe = 0;
 export async function baseAJour(): Promise<boolean> {
   if (Date.now() - baseVerifieeLe < 600_000) return true;
   const essais = await Promise.all(
-    ["paiements", "convocations", "horaires_cours", "documents_eleves"].map((table) => db.from(table).select("id").limit(1)),
+    ["paiements", "convocations", "horaires_cours", "documents_eleves", "roles_attribues"].map((table) => db.from(table).select("id").limit(1)),
   );
-  if (essais.some(({ error }) => baseAncienne(error))) return false;
+  const [domaine, detailsEleve] = await Promise.all([
+    db.from("matieres").select("domaine").limit(1),
+    db.from("students").select("details").limit(1),
+  ]);
+  if (
+    essais.some(({ error }) => baseAncienne(error)) ||
+    baseAncienne(domaine.error) ||
+    baseAncienne(detailsEleve.error)
+  ) return false;
   // Une panne de réseau ne dit rien de l'état de la base : on revérifiera.
   if (essais.every(({ error }) => !error)) baseVerifieeLe = Date.now();
   return true;
@@ -105,7 +150,7 @@ export interface Cible extends CibleCompte {
   actif: boolean;
 }
 
-export async function chargerCible(userId: string): Promise<Cible> {
+export async function chargerCible(userId: string, etablissementId?: string | null): Promise<Cible> {
   const [{ data: r }, { data: p }, attribues] = await Promise.all([
     supabaseAdmin
       .from("user_roles")
@@ -113,14 +158,22 @@ export async function chargerCible(userId: string): Promise<Cible> {
       .eq("user_id", userId)
       .maybeSingle(),
     supabaseAdmin.from("profiles").select("nom, telephone, actif").eq("id", userId).maybeSingle(),
-    rolesAttribues([userId]),
+    rolesAttribues([userId], etablissementId === undefined ? undefined : etablissementId),
   ]);
   if (!r || !p || !estRole(r.role)) throw new ErreurMetier("Compte introuvable.");
+  const roles = attribues.get(userId) ?? [];
+  if (etablissementId !== undefined && roles.length === 0) {
+    throw new ErreurMetier("Ce compte n'a pas d'espace dans votre école.");
+  }
+  const rolesSurs = roles.length ? roles : [r.role];
+  const role = rolesSurs.includes(r.role) && (etablissementId === undefined || r.etablissement_id === etablissementId)
+    ? r.role
+    : rolesSurs[0]!;
   return {
     userId,
-    role: r.role,
-    roles: attribues.get(userId) ?? [r.role],
-    etablissementId: r.etablissement_id,
+    role,
+    roles: rolesSurs,
+    etablissementId: etablissementId === undefined ? r.etablissement_id : etablissementId,
     nom: p.nom,
     telephone: p.telephone,
     actif: p.actif,

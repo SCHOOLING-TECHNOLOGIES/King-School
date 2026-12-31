@@ -15,7 +15,7 @@ import { Alerte, PagePublique } from "@/components/ks/page-publique";
 import { Button } from "@/components/ui/button";
 import { OBLIGATOIRES, type Details } from "@/lib/dossier";
 import { demandeSchema, nouveauCode, normaliserCode, type Fiche, type SaisieDemande } from "@/lib/inscription";
-import { deposerDemande, listerEcolesOuvertes, suivreDemande } from "@/lib/inscriptions.functions";
+import { deposerDemande, listerEcolesOuvertes, suivreDemande } from "@/lib/inscriptions-public";
 
 const TITRE = "Inscription en ligne — KIN SCHOOL";
 const DESCRIPTION = "Envoyez une demande d'inscription à votre école et suivez votre dossier, sans créer de compte.";

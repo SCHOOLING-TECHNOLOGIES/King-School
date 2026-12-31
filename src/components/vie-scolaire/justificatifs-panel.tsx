@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { ClipboardCheck, FileText, Plus } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -8,9 +7,9 @@ import { Carte } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import type { Contexte } from "@/lib/comptes.functions";
-import { listerEleves } from "@/lib/scolarite.functions";
-import { creerJustificatif, listerJustificatifs, traiterJustificatif } from "@/lib/vie-scolaire.functions";
+import type { Contexte } from "@/lib/comptes-client";
+import { listerEleves } from "@/lib/scolarite-queries";
+import { creerJustificatif, listerJustificatifs, traiterJustificatif } from "@/lib/vie-scolaire-client";
 
 const LIBELLES: Record<string, string> = { a_traiter: "À traiter", valide: "Validé", rejete: "Refusé" };
 
@@ -20,8 +19,8 @@ export function JustificatifsPanel({ compte }: { compte: Contexte }) {
   const queryClient = useQueryClient();
   const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves(), enabled: ["dir", "direction", "surv", "parent"].includes(compte.role ?? "") });
   const justificatifs = useQuery({ queryKey: ["vie-scolaire", "justificatifs"], queryFn: () => listerJustificatifs() });
-  const creer = useServerFn(creerJustificatif);
-  const traiter = useServerFn(traiterJustificatif);
+  const creer = creerJustificatif;
+  const traiter = traiterJustificatif;
   const enfants = (eleves.data ?? []).filter((eleve) => !eleve.archive);
   const [eleveId, setEleveId] = useState("");
   const [dateAbsence, setDateAbsence] = useState("");
@@ -39,7 +38,7 @@ export function JustificatifsPanel({ compte }: { compte: Contexte }) {
   ]).then(() => undefined);
 
   const mutationCreer = useMutation({
-    mutationFn: () => creer({ data: { eleveId, dateAbsence, texte } }),
+    mutationFn: () => creerJustificatif({ data: { eleveId, dateAbsence, texte } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) { toast.error(resultat.erreur); return; }
       toast.success("Justificatif envoyé à l'école.");
@@ -52,7 +51,7 @@ export function JustificatifsPanel({ compte }: { compte: Contexte }) {
 
   const mutationTraiter = useMutation({
     mutationFn: ({ justificatifId, decision }: { justificatifId: string; decision: "valide" | "rejete" }) =>
-      traiter({ data: { justificatifId, decision, reponse } }),
+      traiterJustificatif({ data: { justificatifId, decision, reponse } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) { toast.error(resultat.erreur); return; }
       toast.success("Justificatif traité.");

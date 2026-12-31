@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { CalendarClock, Clock3, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -8,9 +7,9 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import { listerClasses, listerMatieres } from "@/lib/scolarite.functions";
-import { definirHoraire, listerHoraires, supprimerHoraire } from "@/lib/horaires.functions";
-import type { Contexte } from "@/lib/comptes.functions";
+import { listerClasses, listerMatieres } from "@/lib/scolarite-queries";
+import { definirHoraire, listerHoraires, supprimerHoraire } from "@/lib/horaires-client";
+import type { Contexte } from "@/lib/comptes-client";
 
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 type Horaire = { id: string; classeId: string; matiereId: string; matiere: string; professeur: string | null; jour: number; periode: number; heureDebut: string | null; heureFin: string | null };
@@ -18,8 +17,8 @@ type Horaire = { id: string; classeId: string; matiereId: string; matiere: strin
 export function HorairesPanel({ compte }: { compte: Contexte }) {
   const queryClient = useQueryClient();
   const estPrefet = compte.role === "dir";
-  const classes = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses() });
-  const horaires = useQuery({ queryKey: ["horaires"], queryFn: () => listerHoraires() });
+  const classes = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses(), enabled: compte.role !== "parent" });
+  const horaires = useQuery({ queryKey: ["horaires"], queryFn: () => listerHoraires(), enabled: compte.role !== "parent" });
   const [classeId, setClasseId] = useState("");
   const [matiereId, setMatiereId] = useState("");
   const [jour, setJour] = useState("1");
@@ -32,8 +31,8 @@ export function HorairesPanel({ compte }: { compte: Contexte }) {
     queryFn: () => listerMatieres({ data: { classeId } }),
     enabled: Boolean(classeId && estPrefet),
   });
-  const creer = useServerFn(definirHoraire);
-  const supprimer = useServerFn(supprimerHoraire);
+  const creer = definirHoraire;
+  const supprimer = supprimerHoraire;
   const classeListe = classes.data ?? [];
   const cours = (horaires.data ?? []) as Horaire[];
   useEffect(() => {
@@ -74,6 +73,7 @@ export function HorairesPanel({ compte }: { compte: Contexte }) {
     if (heureDebut && heureFin <= heureDebut) return setErreur("L'heure de fin doit suivre l'heure de début.");
     setErreur(""); enregistrer.mutate();
   }
+  if (compte.role === "parent") return <EtatVide icone={<CalendarClock />} titre="Horaire non disponible"><p>La consultation des horaires n’est pas encore activée pour le rôle Parent.</p></EtatVide>;
   if (classes.isPending || horaires.isPending) return <p className="text-sm text-muted-foreground">Chargement des horaires…</p>;
   if (classes.isError || horaires.isError) return <EtatVide icone={<CalendarClock />} titre="Horaires indisponibles"><p>La grille hebdomadaire doit être activée dans la base de l'école.</p></EtatVide>;
 

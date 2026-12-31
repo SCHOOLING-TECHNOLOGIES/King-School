@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight, Plus, School } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -11,7 +10,7 @@ import { Chip } from "@/components/ks/chip";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { ecolesQueryOptions } from "@/lib/comptes-queries";
-import { creerEcole } from "@/lib/comptes.functions";
+import { creerEcole } from "@/lib/comptes-client";
 import { normaliserTelephone } from "@/lib/telephone";
 
 import { CompteActions, EtatCompte, type CompteCible } from "./compte-actions";
@@ -28,7 +27,6 @@ const VIDE = {
 
 function NouvelleEcole({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerEcole);
   const [f, setF] = useState(VIDE);
   const [erreur, setErreur] = useState<string | null>(null);
   const champ = (cle: keyof typeof VIDE) => ({
@@ -43,7 +41,7 @@ function NouvelleEcole({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => 
   }
 
   const mutation = useMutation({
-    mutationFn: () => creer({ data: f }),
+    mutationFn: () => creerEcole({ data: f }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) return setErreur(resultat.erreur);
       toast.success("École créée avec son Préfet.");

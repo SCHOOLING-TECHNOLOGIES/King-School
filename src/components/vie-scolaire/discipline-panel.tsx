@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCheck, Plus, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -8,9 +7,9 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import { listerEleves } from "@/lib/scolarite.functions";
-import { ajouterSanction, creerIncident, listerIncidents, listerSanctions, traiterIncident } from "@/lib/vie-scolaire.functions";
-import type { Contexte } from "@/lib/comptes.functions";
+import { listerEleves } from "@/lib/scolarite-queries";
+import { ajouterSanction, creerIncident, listerIncidents, listerSanctions, traiterIncident } from "@/lib/vie-scolaire-client";
+import type { Contexte } from "@/lib/comptes-client";
 
 const TYPES: Record<string, string> = {
   retard_repetitif: "Retards répétés",
@@ -28,7 +27,7 @@ const SANCTIONS: Record<string, string> = {
 
 function FormulaireIncident({ compte, onCree }: { compte: Contexte; onCree: () => Promise<void> }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerIncident);
+  const creer = creerIncident;
   const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves() });
   const actifs = (eleves.data ?? []).filter((e) => !e.archive);
   const [eleveId, setEleveId] = useState("");
@@ -37,7 +36,7 @@ function FormulaireIncident({ compte, onCree }: { compte: Contexte; onCree: () =
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: () => creer({ data: { eleveId, date, type: type as keyof typeof TYPES, motif } }),
+    mutationFn: () => creerIncident({ data: { eleveId, date, type: type as keyof typeof TYPES, motif } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Incident signalé au responsable pour validation.");
@@ -76,13 +75,13 @@ function FormulaireIncident({ compte, onCree }: { compte: Contexte; onCree: () =
 }
 
 function SanctionForm({ incidentId, eleveNom, onCree }: { incidentId: string; eleveNom: string; onCree: () => Promise<void> }) {
-  const ajouter = useServerFn(ajouterSanction);
+  const ajouter = ajouterSanction;
   const [type, setType] = useState("observation");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [motif, setMotif] = useState("");
   const [ouvert, setOuvert] = useState(false);
   const mutation = useMutation({
-    mutationFn: () => ajouter({ data: { incidentId, type: type as keyof typeof SANCTIONS, date, motif } }),
+    mutationFn: () => ajouterSanction({ data: { incidentId, type: type as keyof typeof SANCTIONS, date, motif } }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
       toast.success("Sanction enregistrée.");
@@ -105,10 +104,10 @@ export function DisciplinePanel({ compte, onglet }: { compte: Contexte; onglet: 
   const incidentsQuery = useQuery({ queryKey: ["vie-scolaire", "incidents"], queryFn: () => listerIncidents() });
   const sanctionsQuery = useQuery({ queryKey: ["vie-scolaire", "sanctions"], queryFn: () => listerSanctions(), enabled: onglet === "sanctions" });
   const elevesQuery = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves() });
-  const traiter = useServerFn(traiterIncident);
+  const traiter = traiterIncident;
   const noms = new Map((elevesQuery.data ?? []).map((e) => [e.id, `${e.nom} ${e.prenom} · ${e.matricule}`]));
   const mutation = useMutation({
-    mutationFn: ({ incidentId, decision }: { incidentId: string; decision: "valide" | "rejete" }) => traiter({ data: { incidentId, decision } }),
+    mutationFn: ({ incidentId, decision }: { incidentId: string; decision: "valide" | "rejete" }) => traiterIncident({ data: { incidentId, decision } }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
       toast.success("Décision enregistrée.");

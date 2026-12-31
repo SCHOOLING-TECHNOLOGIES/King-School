@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { CloudUpload, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,28 +8,26 @@ import { Button } from "@/components/ui/button";
 import { useEnLigne } from "@/hooks/use-en-ligne";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { compterSaisiesExpirees, modifierActionTemporaire } from "@/lib/mode-temporaire";
-import { enregistrerNotes } from "@/lib/resultats.functions";
+import { enregistrerNotes } from "@/lib/resultats-admin";
 import type { Role } from "@/lib/roles";
-import { creerEleve } from "@/lib/scolarite.functions";
+import { creerEleve } from "@/lib/scolarite-admin";
 import { decrireSaisie, retirerSaisie, ROLES_SAISIE_HORS_LIGNE, saisiesEnAttente, synchroniserSaisies } from "@/lib/synchronisation";
 import { cn } from "@/lib/utils";
-import { creerSessionAppel, enregistrerPresences, listerSessionsAppel } from "@/lib/vie-scolaire.functions";
+import { creerSessionAppel, enregistrerPresences, listerSessionsAppel } from "@/lib/vie-scolaire-client";
 
 const saisies = (n: number) => `${n} saisie${n > 1 ? "s" : ""}`;
 
 /** État du réseau et saisies à envoyer. L'envoi se fait ici, quel que soit l'écran ouvert. */
-export function BandeauReseau({ userId, role }: { userId: string; role: Role }) {
+export function BandeauReseau({ userId, role, etablissementId }: { userId: string; role: Role; etablissementId: string | null }) {
   const queryClient = useQueryClient();
   const enLigne = useEnLigne();
   const espace = useEspaceTemporaire(userId);
   const [ouvert, setOuvert] = useState(false);
   const enCours = useRef(false);
   const [expirees] = useState(() => compterSaisiesExpirees(userId));
-  const eleve = useServerFn(creerEleve);
-  const notes = useServerFn(enregistrerNotes);
-  const appel = useServerFn(creerSessionAppel);
-  const appels = useServerFn(listerSessionsAppel);
-  const presences = useServerFn(enregistrerPresences);
+  const appel = creerSessionAppel;
+  const appels = listerSessionsAppel;
+  const presences = enregistrerPresences;
 
   const attente = saisiesEnAttente(espace, role);
   const aEnvoyer = attente.filter((a) => !a.refus).length;
@@ -41,8 +38,8 @@ export function BandeauReseau({ userId, role }: { userId: string; role: Role }) 
     enCours.current = true;
     try {
       const travail = () => synchroniserSaisies(userId, role, {
-        creerEleve: (data) => eleve({ data }),
-        enregistrerNotes: (data) => notes({ data }),
+        creerEleve: (data) => creerEleve({ data }),
+        enregistrerNotes: (data) => enregistrerNotes({ data }),
         creerAppel: (data) => appel({ data }),
         listerAppels: (classeId) => appels({ data: { classeId } }),
         enregistrerPresences: (data) => presences({ data }),
@@ -60,7 +57,7 @@ export function BandeauReseau({ userId, role }: { userId: string; role: Role }) 
     } finally {
       enCours.current = false;
     }
-  }, [userId, role, eleve, notes, appel, appels, presences, queryClient]);
+  }, [userId, role, appel, appels, presences, queryClient]);
 
   useEffect(() => {
     if (!enLigne || !aEnvoyer) return;
@@ -82,7 +79,7 @@ export function BandeauReseau({ userId, role }: { userId: string; role: Role }) 
   }, [expirees]);
 
   if (enLigne && !attente.length) return null;
-  const abonne = queryClient.getQueryData<{ mode: string }>(["mode-acces-produit"])?.mode === "abonne";
+  const abonne = role !== "parent" && Boolean(etablissementId);
   const limite = espace?.mode === "gratuit" ? new Date(espace.expireLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <div

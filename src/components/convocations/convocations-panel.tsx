@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { Bell, CalendarDays, CheckCheck, MessageSquareText } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -8,9 +7,9 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import { cloturerConvocation, consulterConvocation, creerConvocation, listerConvocations } from "@/lib/convocations.functions";
-import { listerEleves } from "@/lib/scolarite.functions";
-import type { Contexte } from "@/lib/comptes.functions";
+import { cloturerConvocation, consulterConvocation, creerConvocation, listerConvocations } from "@/lib/convocations-client";
+import { listerEleves } from "@/lib/scolarite-queries";
+import type { Contexte } from "@/lib/comptes-client";
 
 const ETIQUETTES: Record<string, string> = { nouvelle: "Nouvelle", consultee: "Consultée", cloturee: "Clôturée" };
 function dateLocale() {
@@ -30,9 +29,9 @@ export function ConvocationsPanel({ compte }: { compte: Contexte }) {
   const [erreur, setErreur] = useState("");
   const liste = useQuery({ queryKey: ["convocations"], queryFn: () => listerConvocations() });
   const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves(), enabled: ["dir", "disc", "direction", "parent"].includes(role ?? "") });
-  const creer = useServerFn(creerConvocation);
-  const consulter = useServerFn(consulterConvocation);
-  const cloturer = useServerFn(cloturerConvocation);
+  const creer = creerConvocation;
+  const consulter = consulterConvocation;
+  const cloturer = cloturerConvocation;
   const noms = useMemo(() => new Map((eleves.data ?? []).map((e) => [e.id, `${e.nom} ${e.prenom} · ${e.matricule}`])), [eleves.data]);
   const rafraichir = () => queryClient.invalidateQueries({ queryKey: ["convocations"] });
   const creerMutation = useMutation({
