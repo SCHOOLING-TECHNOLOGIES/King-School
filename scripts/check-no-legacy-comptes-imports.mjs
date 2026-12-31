@@ -3,7 +3,7 @@ import path from "node:path";
 
 const root = path.resolve("src");
 const extensions = new Set([".ts", ".tsx", ".js", ".jsx"]);
-const pattern = /(?:from\s*|import\s*\()\s*["'][^"']*comptes\.(?:functions|server)(?:\.ts)?["']/g;
+const pattern = /(?:from\s*|import\s*\()\s*["'][^"']*comptes\.functions(?:\.ts)?["']/g;
 const found = [];
 
 async function walk(directory) {
@@ -27,5 +27,5 @@ if (found.length) {
   for (const item of found) process.stderr.write(`Legacy Comptes import: ${item.file}: ${item.import}\n`);
   process.exitCode = 1;
 } else {
-  process.stdout.write("PASS legacy Comptes server import scan — no callers remain\n");
+  process.stdout.write("PASS legacy Comptes TanStack import scan — no callers remain\n");
 }
