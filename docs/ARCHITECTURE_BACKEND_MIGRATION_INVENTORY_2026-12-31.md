@@ -15,7 +15,7 @@
 | Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 30 migrations enregistrées |
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
-| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3 ; toutes `ACTIVE` |
+| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4 et `saas-opt-webhook` v3 ; toutes `ACTIVE` |
 | Edge Functions Production | Ancienne `quota-gate` v1 active, JWT requis ; accepte encore school/parent et role dir seulement. `saas-catalog`, checkout et webhook ne sont pas déployés. Le code v3 et les trois autres fonctions sont candidats dans PR #8 |
 | Vercel | `king-school-frontend`, framework `tanstack-start-lovable`, builds de type `LAMBDAS`, pas encore front-only |
 
@@ -51,13 +51,13 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 ### 1. `saas-catalog`
 
 - Source GitHub : `supabase/functions/saas-catalog/index.ts`.
-- État Supabase : `ACTIVE`, version 3, `verify_jwt=true`.
+- État Supabase : `ACTIVE`, version 6, `verify_jwt=true`.
 - SHA du bundle déployé : `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`. La source relue dans Supabase correspond au fichier GitHub.
 - Vérifie le JWT auprès de Supabase Auth, le profil actif, l'établissement actif et un rôle `dir` (Préfet) ou `admin` (DA) rattaché au même établissement.
 - Compte côté serveur les élèves non archivés (`students.archive=false`) avec `count=exact`. Le navigateur ne fournit jamais l'effectif de tarification.
 - Appelle `ks3_resolve_school_plan` pour les périodes 3, 6 et 12 mois et renvoie le prix, l'effectif et la formule. Pour zéro élève actif, aucun plan n'est renvoyé.
 - Retourne `target_payment_provider=opt_gateway`, `checkout_started=false` et `payment_initiated=false`. Ce endpoint est un catalogue en lecture seule : pas de souscription, checkout ni paiement.
-- Le front-end utilise `src/lib/saas-catalog.ts` avec `createClientOnlyFn` et `supabase.functions.invoke("saas-catalog")`.
+- Le front-end utilise `src/lib/saas-catalog.ts` avec `createClientOnlyFn` et `supabase.functions.invoke("saas-catalog")`. Les détails (abonnement et dernière tentative) ne sont renvoyés qu'au payeur enregistré ; les autres responsables reçoivent uniquement `checkout_blocked`, sans référence, URL ni données du payeur.
 - `AbonnementPanel` reçoit l'ID de l'établissement actif ; il scinde le cache React Query par école. Le backend revalide le JWT et tous les droits. Le navigateur n'utilise plus `user_roles.maybeSingle()`, qui était incompatible avec les comptes multi-rôles/multi-écoles.
 - Le panneau n'est proposé qu'aux rôles Préfet et DA. Parent ne voit pas de souscription ni de contribution numérique.
 - CI PR #6 : #199, #203, #207, #208 et #209 terminés SUCCESS. CI PR #8 : #200 et #202 SUCCESS ; les premiers runs #204–#211 ont échoué pendant l'ajout de la configuration de vérification (runner E2E absent de cette branche, puis scan navigateur à corriger). Après ajout des deux scripts de contrôle dans PR #8, le run #212 est SUCCESS sur la tête actuelle : identifiants de migrations, quatre vérifications Deno, tests HMAC, tests applicatifs, build et scan du bundle navigateur. Aucun appel HTTP Edge authentifié avec un vrai compte de test n'est encore déclaré réussi.
@@ -78,7 +78,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 
 ### 3. `saas-checkout`
 
-- Source : `supabase/functions/saas-checkout/index.ts`; active dans le Security Lab, version 2, `verify_jwt=true`, bundle SHA `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7`.
+- Source : `supabase/functions/saas-checkout/index.ts`; active dans le Security Lab, version 4, `verify_jwt=true`, bundle SHA `e878c6d175c5d5a5ffbeefd9e2ce1ad853f68de916f5d1baef3bfdb28b00d80c`.
 - Source relue depuis Supabase : identique au fichier GitHub. Le helper `_shared/optgateway.ts` de la version déployée correspond aussi au fichier GitHub.
 - Vérifie le JWT utilisateur et demande à la RPC `ks3_create_checkout_intent` de recalculer l'effectif, le plan et le prix côté serveur. Aucun prix client n'est accepté.
 - Appelle uniquement la page checkout hébergée `https://pay.optgateway.com/v1/checkout/sessions`, contrôle l'URL de retour officielle, l'ID de session, la référence, la devise et le montant.
@@ -200,8 +200,8 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 
 | Fonction | Version | JWT Supabase | Contrôles |
 |---|---:|---|---|
-| `saas-catalog` | v4 | requis | Profil/école/rôle ; effectif DB ; `checkout_available` calculé côté Edge |
-| `saas-checkout` | v2 | requis | Clé `sk_test_`, secret webhook, flag marchand, méthodes, retour HTTPS et frais payés par le client ; quarantaine des réponses incertaines |
+| `saas-catalog` | v6 | requis | Profil/école/rôle ; effectif DB ; `checkout_available` calculé côté Edge |
+| `saas-checkout` | v4 | requis | Clé `sk_test_`, secret webhook, flag marchand, méthodes, retour HTTPS et frais payés par le client ; quarantaine des réponses incertaines |
 | `saas-opt-webhook` | v3 | non | Signature HMAC-SHA256 sur le corps brut, timestamp 300 s, événements idempotents |
 | `quota-gate` | v3 | requis | Établissement actif, Préfet/DA, audience école, Parent refusé |
 
@@ -214,10 +214,10 @@ Le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true` ne doit être activé qu'après avo
 
 - Migration Lab `20261231105631_opt_checkout_quarantine_uncertain_provider_response`.
 - RPC `ks3_mark_checkout_intent_review(uuid,text)` : service_role seulement, SEC DEF, codes de quarantaine autorisés.
-- `saas-checkout` v2 marque l'intent `review_required` sur réponse fournisseur incertaine, rejet, montant inattendu, URL/JSON invalide ou session impossible à enregistrer.
+- `saas-checkout` v4 marque l'intent `review_required` sur réponse fournisseur incertaine, rejet, montant inattendu, URL/JSON invalide ou session impossible à enregistrer.
 - Une tentative école suivante est bloquée tant qu'une revue humaine n'a pas clos l'intent.
 - Test SQL : quarantaine appliquée, deuxième demande rejetée, rollback sans résidu.
-- Edge Functions réellement servies : `saas-catalog` v4, `saas-checkout` v2, `saas-opt-webhook` v3 ; sources exactes vérifiées dans GitHub.
+- Edge Functions réellement servies : `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 ; sources exactes vérifiées dans GitHub.
 
 
 ## Contrôle avant remise en privé — 31 décembre 2026
@@ -247,3 +247,16 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 - Trois index checkout ajoutés sur les colonnes FK du payeur, du plan et de l'abonnement. Advisor Lab : 8 → 5 FK non indexées ; 60 index non utilisés sont à suivre après charge réaliste.
 - Test SQL multi-écoles : succès, idempotence, attachement, rejeu, remboursement et divergence de montant, puis ROLLBACK ; les quatre tables de facturation OPT reviennent à zéro.
 - Les quatre sources Edge Functions et les fichiers du helper HMAC ont été comparés au contenu servi par Supabase : correspondance exacte.
+
+
+## Mise à jour finale — statut payeur, retours navigateur et tests RLS (31/12/2026)
+
+- Edge Functions Lab relues après déploiement : `quota-gate` v3 (JWT), `saas-catalog` v6 (JWT), `saas-checkout` v4 (JWT), `saas-opt-webhook` v3 (HMAC, sans JWT Supabase).
+- SHA bundle `saas-catalog` v6 : `1b675c77f475519152e0c2d325485e7afe2b0eb04b590b6c8e02b1ad4ed4ea71`. SHA bundle `saas-checkout` v4 : `e878c6d175c5d5a5ffbeefd9e2ce1ad853f68de916f5d1baef3bfdb28b00d80c`. Sources servies et helper partagé OPT comparés exactement aux sources GitHub.
+- `saas-catalog` renvoie les détails d'abonnement/checkout uniquement si `school_subscriber_user_id` / `payer_user_id` correspond à l'utilisateur authentifié. Les autres opérateurs actifs de l'école reçoivent seulement un booléen `checkout_blocked`, sans référence fournisseur, URL checkout ou identifiant du payeur.
+- Tests RLS en transaction annulée : (1) Préfet payeur : 1 souscription + 1 transaction visibles ; (2) DA même école mais non payeur : 0/0 ; (3) Parent même école : 0/0 ; (4) payeur d'une autre école : 0/0. ROLLBACK a aussi annulé l'attribution DA temporaire.
+- Le front-end expose `/paiement/retour` et `/paiement/annule` sous authentification. Le retour navigateur n'active jamais l'abonnement ; seul le webhook signé change l'état.
+- `estCheckoutBloque` centralise les règles client : abonnement actif, intention ouverte non expirée, expiration inconnue, revue manuelle ou verrou server-side bloquent le bouton. Tentatives échouées/annulées/expirées ne bloquent pas automatiquement.
+- Tests unitaires ajoutés pour mapping des états, dates invalides, statuts inconnus et six scénarios de blocage checkout.
+- Le catalogue retourne `checkout_available=true` seulement si la clé sandbox, le secret webhook, les méthodes marchandes, le flag webhook configuré, le paiement des frais par le client et une origine retour HTTPS présente dans `KS_ALLOWED_ORIGINS` sont validés. URL d'annulation facultative mais même origine.
+- CI #245, #246, #247 : SUCCESS (Deno, HMAC, unit tests, build, scan secrets). Les commits de synchronisation PR #8 déclenchent leurs propres CI.
