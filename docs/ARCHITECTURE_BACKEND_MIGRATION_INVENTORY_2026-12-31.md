@@ -75,6 +75,25 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 - **Limite actuelle :** `ks3_quota_definitions=0`, `ks3_subscription_plan_quotas=0` et `ks3_quota_usage=0` dans le Lab. Le moteur d'usage interne n'est donc pas configuré avec un code de quota consommable. Ne pas brancher de quota IA public ni présenter ce moteur comme une fonctionnalité de quotas activée.
 - Le CORS autorise seulement localhost:3000/5173 par défaut. Définir `KS_ALLOWED_ORIGINS` quand le domaine front-only sera stabilisé.
 
+
+### 3. `saas-checkout`
+
+- Source : `supabase/functions/saas-checkout/index.ts`; active dans le Security Lab, version 1, `verify_jwt=true`, bundle SHA `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638`.
+- Source relue depuis Supabase : identique au fichier GitHub. Le helper `_shared/optgateway.ts` de la version déployée correspond aussi au fichier GitHub.
+- Vérifie le JWT utilisateur et demande à la RPC `ks3_create_checkout_intent` de recalculer l'effectif, le plan et le prix côté serveur. Aucun prix client n'est accepté.
+- Appelle uniquement la page checkout hébergée `https://pay.optgateway.com/v1/checkout/sessions`, contrôle l'URL de retour officielle, l'ID de session, la référence, la devise et le montant.
+- Configuration fail-closed : refuse de démarrer sans clé `sk_test_`, secret `whsec_`, liste de moyens de paiement valide, URL HTTPS de retour et `OPTGATEWAY_FEES_PAID_BY=customer`. La clé live `sk_live_` est explicitement refusée par ce code.
+- La fonction est déployée, mais les secrets marchands ne sont pas configurés. Elle renvoie donc `503` et n'a effectué aucune requête de paiement.
+
+### 4. `saas-opt-webhook`
+
+- Source : `supabase/functions/saas-opt-webhook/index.ts`; active dans le Security Lab, version 1, `verify_jwt=false`, bundle SHA `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286`.
+- Source et helper partagés relus dans Supabase : identiques aux fichiers GitHub.
+- Valide le corps brut avec HMAC-SHA256, l'en-tête `OPTGateway-Signature`, un timestamp à ±300 secondes, la référence, le montant, la devise et l'ID de session pour `checkout.session.completed`.
+- Déduplique par identifiant d'événement et hash du corps ; une erreur réseau vers Supabase répond `503` afin que le prestataire puisse retenter. Un événement mal signé ou mal formé reçoit `400`.
+- Pour le succès de paiement, le webhook n'active l'abonnement qu'après contrôle serveur et après le checkout enregistré. Pour un remboursement, la transaction est marquée `refunded` et le dossier passe `review_required` ; l'abonnement et l'accès aux données scolaires ne sont pas annulés automatiquement. Une revue humaine est nécessaire.
+- Déployée mais sans secret `whsec_` configuré ; aucune requête externe ou réception de webhook réelle n'a été testée.
+
 ### Endpoint retiré
 
 `flexmobile-webhook` est un endpoint de retrait qui renvoie `410 FLEXMOBILE_RETIRED`. Il ne traite pas de paiement ou de webhook actif. L'historique des tables FlexMobile est conservé ; OPT Gateway est seulement le prestataire cible des nouveaux flux.
@@ -94,7 +113,7 @@ Migration `20261231100906_saas_school_plans_3_6_12` appliquée au Lab :
 - Périodes 3/6/12 et économies annuelles testées : 20 USD de moins que quatre trimestres et 10 USD de moins que deux semestres pour chacune des formules.
 - Le resolver `ks3_resolve_school_plan(integer,smallint)` n'est exécutable que par `service_role`.
 - Zéro souscription, zéro mapping plan/quota, zéro définition de quota, zéro usage, zéro transaction et zéro reçu webhook créés.
-- Le checkout OPT Gateway, la clé marchande test, le secret webhook, la signature/idempotence et la confirmation du barème marchand ne sont pas implémentés.
+- Le checkout OPT Gateway et le webhook signé sont désormais codés et déployés dans le Lab (v1 chacun), mais restent fermés faute de secrets marchand/configuration. La recette SQL de la machine à états a réussi en transaction avec rollback ; aucune requête externe de paiement n'a été envoyée.
 
 Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliquée au Lab. Rapport : `docs/tests/RECETTE_QUOTA_RPC_LAB_2026-12-31.md`.
 
@@ -137,7 +156,7 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 3. Poursuivre l'extraction des contrôles d'identité, tenant et rôles depuis les modules TanStack vers des Edge Functions.
 4. Migrer inscription, accès public aux résultats, Storage, dossiers, PDF, scolarité, bulletins et vie scolaire par tranche.
 5. Terminer la matrice de capacités Pro/Premium et les règles de fair-use IA avant de définir des quotas internes.
-6. Implémenter OPT Gateway uniquement après obtention des clés sandbox et du vrai barème marchand ; tester signatures, idempotence, montant, devise et référence.
+6. Ajouter les secrets sandbox OPT dans Supabase Edge Functions Secrets (jamais dans le chat ou Git), confirmer dans l'espace marchand que les frais sont supportés par le client, puis exécuter le vrai test hosted-checkout/webhook en mode test.
 7. Construire le front-end statique et vérifier l'absence de toute Lambda avant de réactiver Vercel.
 8. Ne soumettre les migrations candidates PR #8 à Production qu'après revue, sauvegarde, validation Preview, tests RLS/rollback et Go/No-Go explicite.
 
@@ -149,3 +168,16 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 - `docs/tests/RECETTE_SAAS_PLANS_LAB_2026-12-31.md`
 - `docs/tests/RECETTE_QUOTA_RPC_LAB_2026-12-31.md`
 - `docs/ARCHITECTURE_DEPLOIEMENT_FRONT_BACK_2026-12-31.md`
+
+## Recette OPT Gateway — 31 décembre 2026
+
+- Le schéma checkout Lab contient `ks3_checkout_intents`, référence unique, idempotence par école/payeur/request, une seule tentative ouverte par école, et RPC `ks3_create_checkout_intent`, `ks3_attach_opt_checkout_session`, `ks3_process_opt_checkout_webhook`.
+- RPC en `SECURITY DEFINER`, `EXECUTE` réservé à `service_role`; table RLS sans droit direct `anon/authenticated`.
+- Regex URL de checkout corrigée : URL officielle `https://pay.optgateway.com/pay/...` acceptée, domaine tiers refusé.
+- Migration `20261231104933_fix_opt_gateway_checkout_safety` : durée d'intention 60 minutes, expiration, verrou par école, blocage d'un double checkout et contrôle d'un abonnement courant.
+- Migration `20261231105418_opt_refund_manual_review_no_auto_cancel` : remboursement vérifié = transaction `refunded`, intent `review_required`, pas d'annulation automatique de l'abonnement ou des données scolaires.
+- Test transactionnel SQL : intent créé, session attachée, succès → abonnement créé, événement dupliqué ignoré, remboursement → transaction refunded + revue manuelle ; après ROLLBACK : zéro intent, zéro abonnement, zéro transaction et zéro reçu OPT résiduel.
+- Deno tests : parsing exact des montants USD, signature HMAC valide, corps modifié rejeté, signature périmée, mauvais secret, doublons et valeurs malformées.
+- CI #183 et #184 SUCCESS sur PR #6 et PR #8 après les ajouts OPT.
+- Limite restante : aucune clé test `sk_test_`, aucun secret webhook `whsec_`, aucune URL de retour de domaine final, aucune confirmation marchande des frais dans son espace. Les Edge Functions sont actives mais fail-closed ; aucun paiement réel/test externe n'a eu lieu.
+- Rapport : `docs/tests/RECETTE_OPT_GATEWAY_LAB_2026-12-31.md`.
