@@ -7,24 +7,25 @@ const echecSchema = z.object({
   erreur: z.string().min(1),
 }).strict();
 
-const succesSimple = z.object({ ok: z.literal(true) }).strict();
-const resultatId = z.object({
-  ok: z.literal(true),
-  id: z.string().uuid(),
-}).strict();
-const resultatEleve = z.object({
-  ok: z.literal(true),
-  id: z.string().uuid(),
-  matricule: z.string().regex(/^KS-\d{2}-\d{4}$/),
-  rangee: z.boolean(),
-}).strict();
-const resultatRangee = z.object({
-  ok: z.literal(true),
-  rangee: z.boolean(),
-}).strict();
-
-const schema = <T extends z.ZodTypeAny>(success: T) => z.discriminatedUnion("ok", [
-  success,
+const resultatSimple = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }).strict(),
+  echecSchema,
+]);
+const resultatId = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), id: z.string().uuid() }).strict(),
+  echecSchema,
+]);
+const resultatEleve = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    id: z.string().uuid(),
+    matricule: z.string().regex(/^KS-\d{2}-\d{4}$/),
+    rangee: z.boolean(),
+  }).strict(),
+  echecSchema,
+]);
+const resultatRangee = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), rangee: z.boolean() }).strict(),
   echecSchema,
 ]);
 
@@ -46,13 +47,13 @@ async function appeler<T>(
 export async function creerClasse(input: {
   data: { niveau: string; section: string; fraisUsd: number };
 }) {
-  return await appeler("create-class", input.data, schema(resultatId));
+  return await appeler("create-class", input.data, resultatId);
 }
 
 export async function definirArchiveClasse(input: {
   data: { classeId: string; archivee: boolean };
 }) {
-  return await appeler("archive-class", input.data, schema(succesSimple));
+  return await appeler("archive-class", input.data, resultatSimple);
 }
 
 export async function creerEleve(input: {
@@ -62,19 +63,19 @@ export async function creerEleve(input: {
     parents: string[]; details: Record<string, string>; photo: string | null;
   };
 }) {
-  return await appeler("create-student", input.data, schema(resultatEleve));
+  return await appeler("create-student", input.data, resultatEleve);
 }
 
 export async function creerMatiere(input: {
   data: { classeId: string; nom: string; coefficient: number; professeurId: string | null; domaine: string };
 }) {
-  return await appeler("create-subject", input.data, schema(resultatId));
+  return await appeler("create-subject", input.data, resultatId);
 }
 
 export async function definirArchiveEleve(input: {
   data: { eleveId: string; archive: boolean };
 }) {
-  return await appeler("archive-student", input.data, schema(succesSimple));
+  return await appeler("archive-student", input.data, resultatSimple);
 }
 
 export async function modifierEleve(input: {
@@ -83,11 +84,11 @@ export async function modifierEleve(input: {
     dateNaissance: string | null; sexe: "F" | "M" | null; adresse: string;
   };
 }) {
-  return await appeler("edit-student", input.data, schema(resultatRangee));
+  return await appeler("edit-student", input.data, resultatRangee);
 }
 
 export async function changerClasseEleve(input: {
   data: { eleveId: string; nouvelleClasseId: string; motif: string };
 }) {
-  return await appeler("change-class", input.data, schema(resultatRangee));
+  return await appeler("change-class", input.data, resultatRangee);
 }
