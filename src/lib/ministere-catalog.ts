@@ -17,7 +17,7 @@ export interface StatistiquesMinistere {
   parNiveau: GroupeAnonymeMinistere[];
 }
 
-/** Le serveur Edge contrôle l'identité MINEDU et valide le schéma anonymisé. */
+/** The Edge Function verifies the Ministry role and the anonymised payload. */
 export const obtenirStatistiquesMinistere = createClientOnlyFn(async (): Promise<StatistiquesMinistere> => {
   const { supabase } = await import("@/integrations/supabase/client");
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
