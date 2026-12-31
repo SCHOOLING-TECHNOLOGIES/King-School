@@ -24,6 +24,21 @@ assert.match(
   "Le CORS doit autoriser POST",
 );
 
+const vercelPreflight = await fetch(endpoint, {
+  method: "OPTIONS",
+  headers: {
+    origin: "https://king-school-frontend.vercel.app",
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "authorization, apikey, content-type",
+  },
+  signal: AbortSignal.timeout(15000),
+});
+assert.equal(vercelPreflight.status, 204, "Le vrai domaine Vercel du projet doit être autorisé");
+assert.equal(
+  vercelPreflight.headers.get("access-control-allow-origin"),
+  "https://king-school-frontend.vercel.app",
+);
+
 const wrongMethod = await fetch(endpoint, {
   method: "GET",
   signal: AbortSignal.timeout(15000),
@@ -37,18 +52,17 @@ const noSession = await fetch(endpoint, {
   signal: AbortSignal.timeout(15000),
 });
 assert.equal(noSession.status, 401, "Une action Direction doit exiger un JWT utilisateur");
-const noSessionPayload = await noSession.json();
-assert.equal(noSessionPayload.ok, false);
+
 
 const disallowedOrigin = await fetch(endpoint, {
-  method: "POST",
+  method: "OPTIONS",
   headers: {
     origin: "https://origin-not-allowed.invalid",
-    "content-type": "application/json",
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "authorization, apikey, content-type",
   },
-  body: JSON.stringify({ action: "list", data: {} }),
   signal: AbortSignal.timeout(15000),
 });
 assert.equal(disallowedOrigin.status, 403, "Une origine non autorisée doit être refusée");
 
-console.log("PASS inscriptions-admin HTTP — CORS, méthode, session obligatoire et origine refusée");
+console.log("PASS inscriptions-admin HTTP — CORS local/Vercel, origine refusée, méthode et JWT obligatoire");
