@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { supabase } from "@/integrations/supabase/client";
-import { APPRECIATIONS, COLONNES, DECISIONS, DOMAINES, type Appreciations, type Colonne, type Decision, type ResultatRdc } from "@/lib/bulletin-rdc";
 
 const id = z.string().uuid();
 const nullableNumber = z.number().finite().nullable();
@@ -70,65 +69,6 @@ export type ClasseListe=z.infer<typeof classeSchema>;
 export type MatiereListe=z.infer<typeof matiereSchema>;
 export type BulletinParentListe=z.infer<typeof parentBulletinSchema>;
 
-export interface PointsClasse {
-  niveau: string;
-  classe: string;
-  annee: string;
-  ecole: { nom: string; ville: string; province: string; commune: string; code: string };
-  resultat: ResultatRdc;
-  eleves: { id: string; matricule: string; nom: string; appreciations: Appreciations; decision: Decision }[];
-  aClasser: { id: string; titre: string; matiere: string; date: string }[];
-}
-
-const appreciationValueSchema = z.enum(Object.keys(APPRECIATIONS) as [keyof typeof APPRECIATIONS, ...(keyof typeof APPRECIATIONS)[]]);
-const decisionValueSchema = z.enum(Object.keys(DECISIONS) as [Decision, ...Decision[]]);
-const resultatRdcSchema = z.object({
-  matieres: z.array(z.object({
-    id, nom: z.string(), coefficient: z.number(), domaine: z.string(),
-  }).strict()),
-  maxima: z.record(z.string(), z.number()),
-  eleves: z.record(z.string(), z.object({
-    points: z.record(z.string(), z.record(z.string(), z.number())),
-    totaux: z.record(z.string(), z.object({
-      points: z.number(), pourcentage: z.number(), place: z.number().int().nullable(),
-    }).strict()),
-  }).strict()),
-  manques: z.array(z.object({
-    matiere: z.string(), colonne: z.string(),
-    raison: z.enum(["aucune","a_valider","notes"]),
-    eleves: z.number().int().nonnegative(),
-  }).strict()),
-  nonClassees: z.number().int().nonnegative(),
-}).strict();
-const pointsClasseSchema = z.object({
-  niveau: z.string(),
-  classe: z.string(),
-  annee: z.string(),
-  ecole: z.object({
-    nom: z.string(), ville: z.string(), province: z.string(), commune: z.string(), code: z.string(),
-  }).strict(),
-  resultat: resultatRdcSchema,
-  eleves: z.array(z.object({
-    id, matricule: z.string(), nom: z.string(),
-    appreciations: z.record(z.enum(COLONNES), z.object({
-      application: appreciationValueSchema.optional(),
-      conduite: appreciationValueSchema.optional(),
-    }).strict()),
-    decision: decisionValueSchema,
-  }).strict()),
-  aClasser: z.array(z.object({
-    id, titre: z.string(), matiere: z.string(), date: z.string(),
-  }).strict()),
-}).strict();
-const pointsResponseSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), points: pointsClasseSchema }).strict(),
-  failureSchema,
-]);
-const bulletinsResponseSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), nombre: z.number().int().nonnegative(), pdf: z.string().nullable() }).strict(),
-  failureSchema,
-]);
-
 async function invoke<T>(action:string,data:Record<string,unknown>,schema:z.ZodType<T>):Promise<T>{
   const {data:payload,error}=await supabase.functions.invoke<unknown>("resultats-admin",{
     method:"POST",body:{action,data},
@@ -190,26 +130,4 @@ export async function calculerBulletinTrimestre(input:{data:{classeId:string;per
 }
 export async function calculerBilanAnnuel(input:{data:{classeId:string}}){
   return invoke("read-annual",input.data,annuelSchema.nullable());
-}
-
-export async function obtenirPoints(input:{data:{classeId:string}}){
-  return await invoke("read-bulletin-points",input.data,pointsResponseSchema) as
-    | {ok:true;points:PointsClasse}
-    | {ok:false;erreur:string};
-}
-export async function genererBulletins(input:{data:{classeId:string;eleveIds:string[]}}){
-  return await invoke("generate-bulletins",input.data,bulletinsResponseSchema);
-}
-export async function enregistrerSuiviBulletin(input:{data:{
-  eleveId:string;appreciations:Appreciations;decision:Decision;
-}}){
-  return await invoke("save-bulletin-followup",input.data,z.union([successSchema,failureSchema]));
-}
-export async function classerEvaluation(input:{data:{evaluationId:string;colonne:Colonne}}){
-  return await invoke("classify-evaluation",input.data,z.union([successSchema,failureSchema]));
-}
-export async function reglerBulletin(input:{data:{
-  classeId:string;ecole:{province:string;commune:string;code:string};domaines:Record<string,""| (typeof DOMAINES)[number]>;
-}}){
-  return await invoke("bulletin-settings",input.data,z.union([successSchema,failureSchema]));
 }
