@@ -62,6 +62,8 @@ jobs:
         run: node scripts/check-inscriptions-admin-edge.mjs
       - name: Tester l'Edge Function resultats-public dans le Lab
         run: node scripts/check-resultats-public-edge.mjs
+      - name: Tester l'authentification de l'Edge résultats staff dans le Lab
+        run: node scripts/check-resultats-admin-edge.mjs
       - name: Tester l'authentification de l'Edge Function scolarite-queries dans le Lab
         run: node scripts/check-scolarite-queries-edge.mjs
       - name: Tester les helpers OPT Gateway
