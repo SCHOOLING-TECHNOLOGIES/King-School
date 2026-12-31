@@ -90,10 +90,14 @@ Deno.serve(async (request: Request) => {
 
   const feesPaidBy = Deno.env.get("OPTGATEWAY_FEES_PAID_BY");
   const eventFeesPaidBy = event.data.fees_paid_by;
-  const effectiveEventType = feesPaidBy === "customer" &&
-      (eventFeesPaidBy === undefined || eventFeesPaidBy === "customer")
-    ? event.type
-    : "payment.review_required";
+  const isPaymentSuccess = event.type === "checkout.session.completed" || event.type === "payment.succeeded";
+  const feeModeConfirmed = feesPaidBy === "customer" &&
+      (eventFeesPaidBy === undefined || eventFeesPaidBy === "customer");
+  // Never downgrade a refund event to review_required: a verified refund
+  // must revoke the associated school entitlement even if fee-mode review is pending.
+  const effectiveEventType = isPaymentSuccess && !feeModeConfirmed
+    ? "payment.review_required"
+    : event.type;
 
   const payloadHash = await sha256Hex(rawBody);
   let resultResponse: Response;
