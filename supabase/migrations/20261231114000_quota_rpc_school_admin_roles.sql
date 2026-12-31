@@ -19,6 +19,7 @@ as $function$
 declare
   v_quota public.ks3_quota_definitions%rowtype;
   v_plan_id uuid;
+  v_subscription_user_id uuid;
   v_plan_limit bigint;
   v_effective_limit bigint;
   v_period_start date;
@@ -74,7 +75,8 @@ begin
     v_period_end := (v_period_start + interval '1 year' - interval '1 day')::date;
   end if;
 
-  select s.plan_id into v_plan_id
+  select s.plan_id, s.school_subscriber_user_id
+    into v_plan_id, v_subscription_user_id
   from public.ks3_subscriptions s
   where s.school_id = p_school_id
     and s.status = 'active'
@@ -82,6 +84,8 @@ begin
     and s.current_period_end > now()
   order by s.created_at desc
   limit 1;
+
+  v_subscription_user_id := coalesce(v_subscription_user_id, p_owner_id);
 
   v_effective_limit := v_quota.free_limit;
   if v_plan_id is not null then
@@ -122,11 +126,10 @@ begin
   insert into public.ks3_quota_usage
     (school_id, school_subscriber_user_id, quota_id, period_start, period_end, used)
   values
-    (p_school_id, p_owner_id, v_quota.id, v_period_start, v_period_end, v_used + p_units)
+    (p_school_id, v_subscription_user_id, v_quota.id, v_period_start, v_period_end, v_used + p_units)
   on conflict (school_id, quota_id, period_start, period_end) where school_id is not null
   do update set
     used = excluded.used,
-    school_subscriber_user_id = excluded.school_subscriber_user_id,
     updated_at = now();
 
   return jsonb_build_object(
