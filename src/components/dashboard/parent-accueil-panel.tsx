@@ -4,7 +4,7 @@ import { CalendarPlus, GraduationCap } from "lucide-react";
 
 import { Carte } from "@/components/ks/carte";
 import type { Contexte } from "@/lib/comptes.functions";
-import { listerEleves } from "@/lib/scolarite.functions";
+import { listerEleves } from "@/lib/scolarite-queries";
 
 export function ParentAccueilPanel({ compte }: { compte: Contexte }) {
   const enfants = useQuery({
