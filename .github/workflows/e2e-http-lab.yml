@@ -14,45 +14,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  preflight:
-    name: Vérifier l'environnement Lab protégé
-    runs-on: ubuntu-latest
-    environment: king-school-lab-e2e
-    outputs:
-      configured: ${{ steps.guard.outputs.configured }}
-    steps:
-      - name: Vérifier la présence des trois secrets sans les afficher
-        id: guard
-        shell: bash
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          missing=()
-          [[ -n "$SUPABASE_URL" ]] || missing+=("SUPABASE_URL")
-          [[ -n "$SUPABASE_PUBLISHABLE_KEY" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY")
-          [[ -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || missing+=("SUPABASE_SERVICE_ROLE_KEY")
-
-          if [[ "${#missing[@]}" -gt 0 ]]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::E2E HTTP non lancé : secrets manquants dans l'environnement king-school-lab-e2e : ${missing[*]}."
-            exit 0
-          fi
-
-          if [[ "$SUPABASE_URL" != "https://rwlauafxswyuxwortzeo.supabase.co" ]]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::E2E HTTP non lancé : SUPABASE_URL ne pointe pas vers le projet Security Lab autorisé."
-            exit 0
-          fi
-
-          echo "configured=true" >> "$GITHUB_OUTPUT"
-          echo "Environnement reconnu : King School Security Lab. Les valeurs secrètes restent masquées."
-
   http-e2e:
     name: Parcours navigateur et Storage réel
-    needs: preflight
-    if: needs.preflight.outputs.configured == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: king-school-lab-e2e
@@ -66,6 +29,25 @@ jobs:
       KS_E2E_RESULT_PATH: /tmp/king-school-e2e-result.json
       PLAYWRIGHT_REQUIRE_BASE: /tmp/ks-playwright/package.json
     steps:
+      - name: Vérifier les secrets et l'URL du seul Lab autorisé
+        shell: bash
+        run: |
+          missing=()
+          [[ -n "$SUPABASE_URL" ]] || missing+=("SUPABASE_URL")
+          [[ -n "$SUPABASE_PUBLISHABLE_KEY" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY")
+          [[ -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || missing+=("SUPABASE_SERVICE_ROLE_KEY")
+
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            echo "::error::E2E HTTP impossible : secrets manquants dans l'environnement king-school-lab-e2e : ${missing[*]}."
+            exit 1
+          fi
+
+          if [[ "$SUPABASE_URL" != "https://rwlauafxswyuxwortzeo.supabase.co" ]]; then
+            echo "::error::Refus de lancer la recette : SUPABASE_URL ne pointe pas vers King School Security Lab."
+            exit 1
+          fi
+          echo "Environnement reconnu : King School Security Lab. Aucune valeur secrète n'est affichée."
+
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
