@@ -106,9 +106,9 @@ Ne pas désactiver ou redéployer le `quota-gate` de production avant un plan de
 - Journaliser établissement, utilisateur, modèle, tokens, latence, coût quand disponible et trace de requête sans données d'élèves inutiles.
 - Commercialement : usage généreux sans quota affiché ; techniquement : fair use, throttling et surveillance/coûts internes par école.
 
-Variables serveur attendues (noms provisoires) :
-- `OPTGATEWAY_API_KEY`
-- `OPTGATEWAY_WEBHOOK_SECRET`
+Variables serveur attendues pour l'intégration OPT :
+- `OPTGATEWAY_KEY` (clé `sk_test_` en sandbox)
+- `OPTGATEWAY_WEBHOOK_SECRET` (secret `whsec_`)
 - `OMNIROUTE_BASE_URL`
 - `OMNIROUTE_API_KEY`
 
@@ -136,4 +136,38 @@ Le présent document doit être lu avec :
 - `AGENTS.md`
 - `roadmap.md`
 
-Ce document est une spécification ; il ne vaut pas confirmation que l'API OPT Gateway, OmniRoute, une migration Supabase ou une livraison applicative sont déjà opérationnelles.
+Ce document est une spécification d'architecture et doit être lu avec l'addendum d'exécution ci-dessous. Le code OPT est déployé en Lab mais le compte marchand n'est pas encore configuré ; OmniRoute reste non intégré.
+
+
+## Addendum d'exécution — 31 décembre 2026
+
+### Architecture OPT réellement déployée au Lab
+
+- `saas-checkout` v1 : Edge Function active, JWT Supabase obligatoire.
+- `saas-opt-webhook` v1 : Edge Function active, JWT Supabase désactivé car remplacé par une vérification HMAC du corps brut.
+- `supabase/functions/_shared/optgateway.ts` : conversion exacte USD cents, validation HMAC-SHA256 (timestamp ±300 s), SHA-256 du payload.
+- `ks3_checkout_intents` : référence unique, idempotence par école/payeur/request, une tentative ouverte par école, expiration 60 minutes.
+- RPC service_role-only : `ks3_create_checkout_intent`, `ks3_attach_opt_checkout_session`, `ks3_process_opt_checkout_webhook`. RLS active sans accès direct anon/authenticated.
+- Seul `checkout.session.completed` ou `payment.succeeded` dûment vérifié peut créer l'abonnement ; une URL de retour ne confirme jamais le paiement.
+- Remboursement vérifié : transaction `refunded`, intent `review_required`, pas d'annulation automatique de l'abonnement ou d'accès aux données ; décision humaine.
+
+### Configuration marchand et limites
+
+Les fonctions sont déployées mais fail-closed :
+- clé sandbox `OPTGATEWAY_KEY=sk_test_...` obligatoire ; les clés live sont refusées ;
+- `OPTGATEWAY_WEBHOOK_SECRET=whsec_...` obligatoire ;
+- `OPTGATEWAY_METHODS` doit contenir uniquement les moyens activés sur le compte ;
+- `OPTGATEWAY_FEES_PAID_BY=customer` doit correspondre au réglage réellement choisi par le propriétaire du compte marchand ;
+- `KS_SAAS_RETURN_URL` HTTPS final et `KS_SAAS_CANCEL_URL` facultative ;
+- `KS_ALLOWED_ORIGINS` pour le domaine front-only final.
+
+Les taux OPT dépendent du moyen de paiement ; ne pas coder de surcharge moyenne. La page checkout affiche les frais réels au payeur quand l'option "client paie les frais" est sélectionnée. Vérifier ce paramètre dans le dashboard marchand avant de renseigner le secret d'environnement. La configuration ne sera pas activée tant que le compte marchand n'est pas vérifié.
+
+### Recette Lab
+
+- SQL transactionnel : intent, attachement session, succès, déduplication, remboursement en revue manuelle ; ROLLBACK et zéro résidu.
+- Deno tests : parser montants, HMAC valide, corps modifié, timestamp ancien, secret faux, duplicate/malformed headers.
+- CI #183 et #184 SUCCESS.
+- Pas d'appel réseau à OPT Gateway, pas de clé marchand, pas de paiement test ni réel.
+
+Rapport : `docs/tests/RECETTE_OPT_GATEWAY_LAB_2026-12-31.md`.
