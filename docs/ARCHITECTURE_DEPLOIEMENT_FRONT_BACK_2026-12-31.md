@@ -43,7 +43,7 @@ Date de décision : 31 décembre 2026
 3. Ne pas fusionner la PR #8 et ne pas appliquer de migration métier en Production sans revue, sauvegarde, Preview fonctionnelle, tests RLS, test de rollback et Go/No-Go explicite.
 4. Exécuter les tests HTTP depuis un runner dédié vers Supabase Security Lab ; Vercel ne doit pas servir de backend de recette.
 5. Définir `KS_ALLOWED_ORIGINS` avec le domaine exact du front-only seulement lorsque ce domaine sera stable.
-6. Conserver l'historique FlexMobile pour audit, mais ne pas réactiver ce fournisseur de paiement ; Le code OPT Gateway est déployé en Lab mais reste fermé faute des secrets de test et d'une configuration marchand vérifiée.
+6. Conserver l'historique FlexMobile pour audit, mais ne pas réactiver ce fournisseur de paiement ; le code OPT Gateway est déployé en Lab mais reste fermé faute des secrets de test et d'une configuration marchand vérifiée.
 
 ## Prochain ordre d'exécution
 
