@@ -10,7 +10,7 @@ import { Alerte } from "@/components/ks/page-publique";
 import { Button } from "@/components/ui/button";
 import { genererFiches, lireDocument, listerDossierClasse } from "@/lib/dossiers.functions";
 import { telechargerPdf } from "@/lib/fichiers";
-import type { ClasseListe } from "@/lib/scolarite.functions";
+import type { ClasseListe } from "@/lib/scolarite-queries";
 
 const TYPES = { fiche: "Fiche d'inscription", bulletin: "Bulletin" } as const;
 
