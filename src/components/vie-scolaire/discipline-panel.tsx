@@ -9,7 +9,7 @@ import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { listerEleves } from "@/lib/scolarite-queries";
 import { ajouterSanction, creerIncident, listerIncidents, listerSanctions, traiterIncident } from "@/lib/vie-scolaire-client";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 
 const TYPES: Record<string, string> = {
   retard_repetitif: "Retards répétés",
