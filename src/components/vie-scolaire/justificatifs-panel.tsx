@@ -38,7 +38,7 @@ export function JustificatifsPanel({ compte }: { compte: Contexte }) {
   ]).then(() => undefined);
 
   const mutationCreer = useMutation({
-    mutationFn: () => creer({ data: { eleveId, dateAbsence, texte } }),
+    mutationFn: () => creerJustificatif({ data: { eleveId, dateAbsence, texte } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) { toast.error(resultat.erreur); return; }
       toast.success("Justificatif envoyé à l'école.");
@@ -51,7 +51,7 @@ export function JustificatifsPanel({ compte }: { compte: Contexte }) {
 
   const mutationTraiter = useMutation({
     mutationFn: ({ justificatifId, decision }: { justificatifId: string; decision: "valide" | "rejete" }) =>
-      traiter({ data: { justificatifId, decision, reponse } }),
+      traiterJustificatif({ data: { justificatifId, decision, reponse } }),
     onSuccess: async (resultat) => {
       if (!resultat.ok) { toast.error(resultat.erreur); return; }
       toast.success("Justificatif traité.");
