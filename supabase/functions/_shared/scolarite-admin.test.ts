@@ -129,7 +129,6 @@ Deno.test("les convocations valident UUID, texte et date réelle", () => {
   const valide = validerConvocationScolarite({
     eleveId: id, motif: "Absences répétées", message: "Veuillez rencontrer la Direction.", date: "2027-01-05",
   });
-  console.log("CONVOCATION_VALIDATION_DIAGNOSTIC", valide);
   assertEquals(valide.ok, true);
   assertEquals(validerConvocationScolarite({
     eleveId: id, motif: "x", message: "Message suffisant", date: "2027-01-05",
@@ -142,7 +141,6 @@ Deno.test("les convocations valident UUID, texte et date réelle", () => {
 Deno.test("les horaires valident jours, périodes et plages cohérentes", () => {
   const valid = { classeId: id, matiereId: id, jour: 1, periode: 2, heureDebut: "08:00", heureFin: "08:50" };
   const valide = validerHoraireScolarite(valid);
-  console.log("HORAIRE_VALIDATION_DIAGNOSTIC", valide);
   assertEquals(valide.ok, true);
   assertEquals(validerHoraireScolarite({ ...valid, jour: 8 }).ok, false);
   assertEquals(validerHoraireScolarite({ ...valid, periode: 25 }).ok, false);
