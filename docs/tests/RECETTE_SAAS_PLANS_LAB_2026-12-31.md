@@ -76,7 +76,7 @@ Les plans sont un catalogue tarifaire de référence, pas des abonnements souscr
 
 ## Edge Function et écran — vérification du 31 décembre 2026
 
-- Edge Function `saas-catalog` : `ACTIVE`, version 4, `verify_jwt=true`, source déployée identique à `supabase/functions/saas-catalog/index.ts` sur GitHub (SHA bundle `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`).
+- Edge Function `saas-catalog` : `ACTIVE`, version 6, `verify_jwt=true`, source déployée identique à `supabase/functions/saas-catalog/index.ts` sur GitHub (SHA bundle `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`).
 - Elle vérifie JWT, compte actif, établissement actif et rôle `dir/admin`, compte les élèves non archivés côté serveur, puis appelle le resolver SQL. Elle renvoie le catalogue sans lancer de checkout.
 - L'écran `AbonnementPanel` consomme l'Edge Function via le module `src/lib/saas-catalog.ts`. Le scope est l'école active issue du contexte multi-espace ; le cache React Query est séparé par établissement et l'Edge Function revalide l'autorisation. CI #157, #160, #163, #183 et #195 SUCCESS ; le run actuel de documentation demeure à lire.
 - L'écran affiche le prix net de base et la note OPT Gateway ; aucun barème marchand n'est inventé et aucun paiement n'est initié.
@@ -102,7 +102,7 @@ Environnement externe : aucun appel OPT Gateway exécuté ; secrets marchands ab
 
 | Fonction | État | Version | JWT Supabase | SHA du bundle |
 |---|---|---:|---|---|
-| `saas-checkout` | ACTIVE | 2 | requis | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` |
+| `saas-checkout` | ACTIVE | 4 | requis | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` |
 | `saas-opt-webhook` | ACTIVE | 3 | non, HMAC requis | `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec` |
 
 Les deux sources servies et leurs fichiers `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
@@ -166,7 +166,7 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 
 ## Corrections finales checkout / webhook — 31 décembre 2026
 
-- `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3 sont actives dans le Security Lab. Le code lu dans Supabase correspond aux sources GitHub de la branche #6.
+- `saas-catalog` v6, `saas-checkout` v4 et `saas-opt-webhook` v3 sont actives dans le Security Lab. Le code lu dans Supabase correspond aux sources GitHub de la branche #6.
 - Le catalogue rend `checkout_available=true` uniquement lorsque tous les paramètres de sandbox et de webhook sont cohérents. Le bouton UI demeure désactivé autrement.
 - Le checkout exige le mode sandbox `sk_test_`, le secret `whsec_`, `OPTGATEWAY_WEBHOOK_CONFIGURED=true`, des méthodes actives, une URL de retour HTTPS et `OPTGATEWAY_FEES_PAID_BY=customer`.
 - Un échec incertain côté fournisseur place l'intention en revue manuelle par RPC service_role et évite de créer une autre session au retry.
@@ -183,3 +183,14 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 - Migration Lab `20261231105631_opt_checkout_quarantine_uncertain_provider_response` appliquée ; Production non modifiée.
 - Test SQL transactionnel : intent marqué `review_required`, deuxième checkout refusé ; ROLLBACK et zéro résidu.
 - Versions actuellement servies : `saas-catalog` v4, `saas-checkout` v2, `saas-opt-webhook` v3. Sources GitHub exactes vérifiées. Dernier CI PR #6 #199 SUCCESS.
+
+
+## Version 6 du catalogue et statut de facturation sécurisé — 31/12/2026
+
+- `saas-catalog` v6 active au Lab, JWT obligatoire. SHA du bundle `1b675c77f475519152e0c2d325485e7afe2b0eb04b590b6c8e02b1ad4ed4ea71`, source exacte GitHub.
+- `saas-checkout` v4 active au Lab, JWT obligatoire. SHA du bundle `e878c6d175c5d5a5ffbeefd9e2ce1ad853f68de916f5d1baef3bfdb28b00d80c`, source exacte GitHub + helper OPT exact.
+- Le catalogue réserve les détails au titulaire payeur : le Préfet/DA qui n'est pas le payeur, le Parent et un autre établissement ne reçoivent aucune référence, URL, identifiant payeur ou détail de transaction. Le non-payeur autorisé reçoit seulement le booléen de blocage du checkout.
+- Test RLS en transaction annulée : Préfet payeur 1/1 visibles ; DA même école non payeur 0/0 ; Parent 0/0 ; autre école 0/0. Attribution DA temporaire également rollbackée.
+- Tests unitaires : états abonnement/tentative, statuts inconnus, dates invalides, active sub/pending/unknown expiry/manual review/global lock et statuts terminaux.
+- Les pages authentifiées de retour/annulation sont ajoutées. Elles ne confirment aucun paiement ; seule la signature webhook HMAC fait foi.
+- Le checkout ne se déclare prêt que si l'URL de retour HTTPS est dans `KS_ALLOWED_ORIGINS`, l'annulation est sur la même origine, les méthodes marchand sont actives, la clé `sk_test_`, le secret `whsec_` et le flag webhook configuré sont présents, et les frais sont payés par le client.
