@@ -37,7 +37,7 @@ L'Edge Function exige :
 4. `KS_MINISTRY_STATS_ENABLED=true`.
 5. `KS_MINISTRY_STATS_POLICY_APPROVED=true`.
 
-Les deux drapeaux ne sont pas activés par cette intervention. La fonction est donc déployée mais reste fermée à la lecture des statistiques. Aucun compte réel Ministère, origine publique ou secret d'activation n'a été créé/configuré.
+Un verrou source `MINISTERE_STATS_RELEASE_APPROVED=false` interdit l'accès même si les deux flags d'environnement étaient préexistants ou mis par erreur à `true`. Les deux flags restent des conditions supplémentaires lorsque la constante pourra être modifiée via un commit revu après approbation officielle. Aucun compte réel Ministère, origine publique ou secret d'activation n'a été créé/configuré. Le connecteur ne permet pas de lire le magasin de secrets Edge Functions.
 
 ## Limites restantes
 
@@ -45,3 +45,10 @@ Les deux drapeaux ne sont pas activés par cette intervention. La fonction est d
 - L'approbation officielle du périmètre des statistiques et du seuil 5 reste à obtenir avant activation.
 - Définir `KS_ALLOWED_ORIGINS` après stabilisation du domaine front-only.
 - La Production reste inchangée.
+
+
+## Verrou source fail-closed (mise à jour)
+
+- `ministereStatsReleaseAllowed()` renvoie toujours `false` tant que `MINISTERE_STATS_RELEASE_APPROVED=false`.
+- Test Deno ajouté : même les deux variables d'environnement `"true"` ne permettent pas l'exposition.
+- Ce verrou source ne peut être levé que par une modification revue après approbation officielle MINEDU. La fonction Lab doit être redéployée après cette modification.
