@@ -34,7 +34,7 @@ export interface CatalogueSaasEcole {
   derniereTentative: DerniereTentativeSaas | null;
 }
 
-type CatalogueResponse = {
+export type CatalogueResponse = {
   active_student_count: number;
   checkout_available?: boolean;
   checkout_blocked?: boolean;
@@ -74,7 +74,7 @@ const STATUTS_TENTATIVE = new Set([
   "review_required",
 ]);
 
-function lireEtatFacturation(resultat: CatalogueResponse): Pick<CatalogueSaasEcole, "abonnementActif" | "derniereTentative"> {
+export function lireEtatFacturation(resultat: CatalogueResponse): Pick<CatalogueSaasEcole, "abonnementActif" | "derniereTentative"> {
   let abonnementActif: AbonnementSaasActif | null = null;
   if (resultat.current_subscription) {
     const item = resultat.current_subscription;
