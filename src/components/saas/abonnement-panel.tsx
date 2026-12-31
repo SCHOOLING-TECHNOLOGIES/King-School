@@ -1,175 +1,259 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 
-import { BottomSheet } from "@/components/ks/bottom-sheet";
 import { Carte, TitreSection } from "@/components/ks/carte";
-import { Chip } from "@/components/ks/chip";
 import { Button } from "@/components/ui/button";
-import { PLAFONDS, STATUT_ABONNEMENT, STATUT_PAIEMENT } from "@/lib/offres";
-import { obtenirEspaceSaas, simulerSouscriptionSaas, type OffreSaas } from "@/lib/saas.functions";
+import { creerCheckoutSaasEcole, obtenirCatalogueSaasEcole } from "@/lib/saas-catalog";
 import { cn } from "@/lib/utils";
 
 const argent = (minor: number, currency: string) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 0 }).format(minor / 100);
-const nombre = (n: number) => new Intl.NumberFormat("fr-FR").format(n);
-const jour = (d: string) => new Date(d).toLocaleDateString("fr-FR");
-const duree = (mois: number) => (mois === 12 ? "par an" : mois === 1 ? "par mois" : `pour ${mois} mois`);
 
-export function AbonnementPanel() {
-  const queryClient = useQueryClient();
-  const simuler = useServerFn(simulerSouscriptionSaas);
-  const [periode, setPeriode] = useState(1);
-  const [choix, setChoix] = useState<OffreSaas | null>(null);
-  const { data, isPending, error, refetch } = useQuery({ queryKey: ["espace-saas"], queryFn: () => obtenirEspaceSaas() });
-  const souscrire = useMutation({
-    mutationFn: (planId: string) => simuler({ data: { planId } }),
-    onSuccess: async (r) => {
-      if (!r.ok) return void toast.error(r.erreur);
-      toast.success(r.message);
-      setChoix(null);
-      await queryClient.invalidateQueries({ queryKey: ["espace-saas"] });
-    },
-    onError: () => void toast.error("La simulation n'a pas été enregistrée."),
+const nombre = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
+
+const dateLisible = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(date);
+};
+
+const libellePeriode = (months: number) => {
+  if (months === 3) return "Trimestre";
+  if (months === 6) return "Semestre";
+  return "Année";
+};
+
+export function AbonnementPanel({ schoolId }: { schoolId: string }) {
+  const [periode, setPeriode] = useState<3 | 6 | 12>(3);
+  const [checkoutPending, setCheckoutPending] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const hydrated = useHydrated();
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: ["espace-saas", schoolId],
+    queryFn: () => obtenirCatalogueSaasEcole(schoolId),
+    enabled: hydrated,
   });
 
-  if (isPending) return <p className="text-sm text-muted-foreground">Chargement de l'abonnement…</p>;
+  if (!hydrated || isPending) {
+    return <p className="text-sm text-muted-foreground">Calcul de la formule de l’établissement…</p>;
+  }
+
   if (error || !data) {
     return (
       <Carte>
-        <p role="alert" className="text-sm text-bad">L'abonnement n'a pas pu être chargé.</p>
+        <p role="alert" className="text-sm text-bad">Le catalogue tarifaire n’a pas pu être chargé.</p>
         <Button variant="outline" onClick={() => void refetch()}>Réessayer</Button>
       </Carte>
     );
   }
 
-  const { abonnement, abonne } = data;
-  const periodes = [...new Set(data.offres.map((o) => o.billingPeriodMonths))].sort((a, b) => a - b);
-  const periodeAffichee = periodes.includes(periode) ? periode : periodes[0];
+  const effectif = data.effectifActif ?? 0;
+  const offre = data.offres.find((item) => item.billingPeriodMonths === periode);
+  const abonnementActif = data.abonnementActif;
+  const derniereTentative = data.derniereTentative;
+  const tentativeEnCours = Boolean(
+    derniereTentative &&
+    ["created", "checkout_created"].includes(derniereTentative.statut) &&
+    (!derniereTentative.expireLe || Date.parse(derniereTentative.expireLe) > Date.now())
+  );
+  const tentativeExpiree = Boolean(
+    derniereTentative &&
+    ["created", "checkout_created"].includes(derniereTentative.statut) &&
+    derniereTentative.expireLe &&
+    Date.parse(derniereTentative.expireLe) <= Date.now()
+  );
+  const revueManuelle = derniereTentative?.statut === "review_required";
+  const checkoutBloque = Boolean(data.checkoutBlocked || abonnementActif || tentativeEnCours || revueManuelle);
+
+  const lancerCheckout = async () => {
+    if (!data.checkoutAvailable || !offre || checkoutPending || checkoutBloque) return;
+    const idempotencyKey = requestId ?? crypto.randomUUID();
+    setRequestId(idempotencyKey);
+    setCheckoutPending(true);
+    setCheckoutError(null);
+    try {
+      const url = await creerCheckoutSaasEcole(schoolId, periode, idempotencyKey);
+      window.location.assign(url);
+    } catch (cause) {
+      setCheckoutError(cause instanceof Error ? cause.message : "Le paiement n’a pas pu être préparé.");
+      setCheckoutPending(false);
+    }
+  };
+
   return (
     <>
-      <h1 className="text-xl">Abonnement</h1>
-      <div className="grid gap-3 tab:grid-cols-2 md:gap-4">
-        <Carte>
-          <TitreSection className="mt-0">Offre de l'école</TitreSection>
-          <div className="flex items-center justify-between gap-2">
-            <b className="font-display text-lg">{abonne && abonnement ? abonnement.planName : "Gratuit"}</b>
-            <Chip ton={abonne ? "ok" : "mute"}>{abonne ? "Actif" : "Mode gratuit"}</Chip>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {abonne && abonnement
-              ? `Valable jusqu'au ${jour(abonnement.currentPeriodEnd)}.`
-              : "Sans abonnement payé, les inscriptions, appels et notes restent des brouillons sur l'appareil pendant 72 heures."}
-          </p>
-          {!abonne && abonnement && (
-            <p className="text-sm text-muted-foreground">
-              Dernière demande : {abonnement.planName}, {STATUT_ABONNEMENT[abonnement.status].toLowerCase()}.
-            </p>
-          )}
-        </Carte>
-        <Carte>
-          <TitreSection className="mt-0">Utilisation</TitreSection>
-          {data.quotas.map((q) => {
-            const part = q.limite ? Math.min(100, (q.utilise / q.limite) * 100) : 0;
-            return (
-              <div key={q.code} className="flex flex-col gap-1 text-sm">
-                <div className="flex justify-between gap-3">
-                  <span>{PLAFONDS[q.code].libelle}</span>
-                  <b className="tabular-nums">
-                    {nombre(q.utilise)}
-                    <span className="font-normal text-muted-foreground"> {q.limite === null ? "sans limite" : `sur ${nombre(q.limite)}`}</span>
-                  </b>
-                </div>
-                {q.limite !== null && (
-                  <div className="h-1.5 overflow-hidden rounded-full bg-mute" aria-hidden="true">
-                    <div className={cn("h-full rounded-full", part >= 100 ? "bg-bad" : part >= 80 ? "bg-sun" : "bg-brand")} style={{ width: `${part}%` }} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </Carte>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl">Abonnement de l’établissement</h1>
+        <p className="text-sm text-muted-foreground">
+          Le tarif est déterminé automatiquement à partir de l’effectif actif vérifié côté Supabase.
+        </p>
       </div>
 
-      {data.offres.length > 0 && (
+      <Carte>
+        <TitreSection className="mt-0">Effectif de référence</TitreSection>
+        <p className="font-display text-2xl tabular-nums">
+          {nombre(effectif)} élève{effectif > 1 ? "s" : ""} actif{effectif > 1 ? "s" : ""}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Les élèves archivés ne sont pas comptés. L’effectif n’est pas fourni par le navigateur.
+        </p>
+      </Carte>
+
+      {abonnementActif ? (
+        <Carte>
+          <TitreSection className="mt-0">
+            {abonnementActif.statut === "trial" ? "Période d’essai en cours" :
+              abonnementActif.statut === "past_due" ? "Abonnement à régulariser" : "Abonnement actif"}
+          </TitreSection>
+          <p className="text-sm font-semibold">{abonnementActif.nomFormule}</p>
+          <p className="text-sm text-muted-foreground">
+            Période : {libellePeriode(abonnementActif.periodeMois)}.
+            {dateLisible(abonnementActif.finPeriode)
+              ? ` Fin prévue le ${dateLisible(abonnementActif.finPeriode)}.`
+              : ""}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Aucun nouveau checkout ne sera proposé tant que cet abonnement est en cours.
+          </p>
+        </Carte>
+      ) : null}
+
+      {tentativeEnCours ? (
+        <Carte>
+          <TitreSection className="mt-0">Paiement en cours de confirmation</TitreSection>
+          <p className="text-sm text-muted-foreground">
+            Une demande OPT Gateway est déjà ouverte pour cet établissement.
+            Ne lancez pas un second paiement. Le statut sera actualisé après réception du webhook signé.
+          </p>
+          {derniereTentative?.expireLe && dateLisible(derniereTentative.expireLe) ? (
+            <p className="text-sm text-muted-foreground">
+              Expiration prévue le {dateLisible(derniereTentative.expireLe)}.
+            </p>
+          ) : null}
+        </Carte>
+      ) : null}
+
+      {revueManuelle ? (
+        <Carte>
+          <TitreSection className="mt-0">Vérification manuelle nécessaire</TitreSection>
+          <p className="text-sm text-muted-foreground">
+            Le résultat de la dernière tentative de paiement est incertain ou nécessite un contrôle.
+            Ne relancez pas un paiement avant la résolution de cette demande par l’équipe.
+          </p>
+        </Carte>
+      ) : null}
+
+      {tentativeExpiree || (derniereTentative &&
+        ["failed", "expired", "cancelled"].includes(derniereTentative.statut)) ? (
+        <Carte>
+          <TitreSection className="mt-0">Dernière tentative terminée</TitreSection>
+          <p className="text-sm text-muted-foreground">
+            La dernière demande de paiement est terminée. Une nouvelle demande est possible,
+            après vérification qu’aucun débit n’est encore en cours chez OPT Gateway.
+          </p>
+        </Carte>
+      ) : null}
+
+      {effectif === 0 ? (
+        <Carte>
+          <TitreSection className="mt-0">Formule à déterminer</TitreSection>
+          <p className="text-sm text-muted-foreground">
+            Aucun élève actif n’est actuellement enregistré. Ajoutez au moins un élève actif
+            pour déterminer la tranche et afficher le tarif de l’établissement.
+          </p>
+        </Carte>
+      ) : (
         <>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg">Offres</h2>
-            {periodes.length > 1 && (
-              <div role="group" aria-label="Durée" className="flex rounded-[10px] bg-muted p-1">
-                {periodes.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-pressed={p === periodeAffichee}
-                    onClick={() => setPeriode(p)}
-                    className={cn(
-                      "min-h-9 rounded-[8px] px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
-                      p === periodeAffichee ? "bg-card shadow-card" : "text-muted-foreground",
-                    )}
-                  >
-                    {p === 12 ? "Annuel" : p === 1 ? "Mensuel" : `${p} mois`}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="grid gap-3 tab:grid-cols-3 md:gap-4">
-            {data.offres.filter((o) => o.billingPeriodMonths === periodeAffichee).map((o) => (
-              <Carte key={o.id} className="md:p-4">
-                <h3 className="text-base font-semibold">{o.name}</h3>
-                <p>
-                  <b className="font-display text-2xl">{argent(o.priceMinor, o.currency)}</b>{" "}
-                  <span className="text-sm text-muted-foreground">{duree(o.billingPeriodMonths)}</span>
-                </p>
-                <ul className="flex flex-1 flex-col gap-1 text-sm text-muted-foreground">
-                  <li>{o.maxEleves === null ? "Élèves sans limite" : `Jusqu'à ${nombre(o.maxEleves)} élèves`}</li>
-                  <li>Classes et reçus sans limite</li>
-                  <li>Kin Assistant et travail hors ligne</li>
-                </ul>
-                <Button variant="outline" disabled={abonne} onClick={() => setChoix(o)}>Simuler cette offre</Button>
-              </Carte>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg">Périodicité</h2>
+          <div role="group" aria-label="Périodicité de l’abonnement" className="flex rounded-[10px] bg-muted p-1">
+            {([3, 6, 12] as const).map((months) => (
+              <button
+                key={months}
+                type="button"
+                aria-pressed={months === periode}
+                onClick={() => {
+                  setPeriode(months);
+                  setRequestId(null);
+                  setCheckoutError(null);
+                }}
+                className={cn(
+                  "min-h-9 rounded-[8px] px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+                  months === periode ? "bg-card shadow-card" : "text-muted-foreground",
+                )}
+              >
+                {libellePeriode(months)}
+              </button>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Le paiement en ligne n'est pas encore ouvert. Une simulation ne débite rien et n'active aucun abonnement.
-          </p>
+        </div>
+  
+        {offre ? (
+          <Carte className="md:p-4">
+            <p className="text-sm font-semibold text-muted-foreground">
+              {libellePeriode(offre.billingPeriodMonths)}
+            </p>
+            <h2 className="text-lg font-semibold">{offre.name}</h2>
+            <p className="flex flex-wrap items-baseline gap-2">
+              <b className="font-display text-3xl tabular-nums">
+                {argent(offre.priceMinor, offre.currency)}
+              </b>
+              <span className="text-sm text-muted-foreground">prix net de base</span>
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Tranche : {nombre(offre.minEleves)} à{" "}
+              {offre.maxEleves === null ? "plus de 1 200" : nombre(offre.maxEleves)} élèves actifs.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              La formule affichée dépend de l’effectif constaté côté serveur.
+            </p>
+          </Carte>
+        ) : (
+          <Carte>
+            <p className="text-sm text-bad">Aucun tarif disponible pour cette périodicité.</p>
+            <Button variant="outline" onClick={() => void refetch()}>Actualiser</Button>
+          </Carte>
+        )}
+  
+  
         </>
       )}
 
-      {data.historique.length > 0 && (
-        <Carte>
-          <TitreSection className="mt-0">Transactions de l'abonnement</TitreSection>
-          <ul className="flex flex-col divide-y divide-border text-sm">
-            {data.historique.map((t) => (
-              <li key={t.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
-                <span>{jour(t.createdAt)}</span>
-                <span className="tabular-nums">{argent(t.amountMinor, t.currency)}</span>
-                <span className="text-muted-foreground">{t.simulation ? "Simulation, rien n'a été débité" : STATUT_PAIEMENT[t.status]}</span>
-              </li>
-            ))}
-          </ul>
-        </Carte>
-      )}
-
-      <BottomSheet
-        ouvert={choix !== null}
-        onFermer={() => setChoix(null)}
-        titre="Simuler la souscription"
-        description="Aucun argent n'est débité et l'abonnement n'est pas activé."
-      >
-        {choix && (
-          <>
-            <p className="text-sm">
-              Offre <b>{choix.name}</b>, {argent(choix.priceMinor, choix.currency)} {duree(choix.billingPeriodMonths)}.
-            </p>
-            <Button disabled={souscrire.isPending} onClick={() => souscrire.mutate(choix.id)}>
-              {souscrire.isPending ? "Enregistrement…" : "Enregistrer la simulation"}
-            </Button>
-          </>
-        )}
-      </BottomSheet>
+      <Carte>
+        <TitreSection className="mt-0">Paiement et accès</TitreSection>
+        <p className="text-sm text-muted-foreground">
+          Le tarif affiché est le prix net de base. OPT Gateway ajoute les frais au payeur
+          selon la configuration du compte marchand ; aucun pourcentage n’est calculé par KING SCHOOL.
+        </p>
+        <Button
+          type="button"
+          disabled={!data.checkoutAvailable || !offre || checkoutPending || checkoutBloque}
+          onClick={() => void lancerCheckout()}
+        >
+          {checkoutPending ? "Préparation du paiement…" : "Continuer vers OPT Gateway"}
+        </Button>
+        {checkoutBloque ? (
+          <p className="text-sm text-muted-foreground">
+            Le checkout est temporairement bloqué tant qu’un abonnement ou une demande en cours/revue manuelle existe.
+          </p>
+        ) : null}
+        {!data.checkoutAvailable ? (
+          <p className="text-sm text-muted-foreground">
+            Paiement test indisponible : la clé sandbox, les méthodes actives, le webhook signé,
+            le domaine de retour HTTPS et son autorisation CORS, ainsi que les frais payés par le client
+            doivent être configurés dans le compte marchand et les secrets Supabase.
+          </p>
+        ) : null}
+        {checkoutError ? <p role="alert" className="text-sm text-bad">{checkoutError}</p> : null}
+        <p className="text-sm text-muted-foreground">
+          Seul un webhook OPT Gateway signé confirme le paiement. Le retour du navigateur ne valide
+          jamais une transaction. Un remboursement nécessite une revue manuelle ; il ne bloque pas
+          automatiquement les notes, les bulletins ni les données scolaires existantes.
+        </p>
+      </Carte>
     </>
   );
 }
