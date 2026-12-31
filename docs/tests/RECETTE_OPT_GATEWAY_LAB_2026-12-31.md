@@ -8,8 +8,8 @@ Projet : `rwlauafxswyuxwortzeo` (Free)
 
 | Fonction | État | Version | JWT Supabase | SHA du bundle |
 |---|---|---:|---|---|
-| `saas-checkout` | ACTIVE | 1 | requis | `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638` |
-| `saas-opt-webhook` | ACTIVE | 1 | non, HMAC requis | `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286` |
+| `saas-checkout` | ACTIVE | 2 | requis | `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638` |
+| `saas-opt-webhook` | ACTIVE | 3 | non, HMAC requis | `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286` |
 
 Les deux sources d'entrée et le helper partagé `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
 
@@ -76,3 +76,14 @@ Secrets à saisir dans Supabase > Edge Functions > Secrets, jamais dans Git, Ver
 La grille OPT Gateway publie des frais différents suivant le moyen de paiement. Aucun taux moyen n'est codé ; les frais restent à la charge du payeur selon la règle produit et la configuration du compte marchand.
 
 Documentation officielle : https://docs.optgateway.com/ et https://docs.optgateway.com/tarifs.
+
+
+## Quarantaine des réponses provider incertaines
+
+- Migration `20261231105631_opt_checkout_quarantine_uncertain_provider_response`.
+- RPC `ks3_mark_checkout_intent_review`, EXECUTE uniquement `service_role`.
+- Le checkout v2 met en revue manuelle une tentative quand une réponse provider est incertaine, rejetée, mal formée, incohérente en montant ou non persistée.
+- Tant que l'intent reste `review_required`, la RPC de création bloque un deuxième checkout de la même école.
+- Test SQL transactionnel passé : une tentative quarantinée bloque la suivante ; ROLLBACK effectué et zéro intent résiduel.
+- `saas-catalog` v4 expose `checkout_available=false` tant que le compte marchand/webhook test n'est pas configuré.
+- État final du Lab : 28 migrations enregistrées, 9 plans actifs, 0 abonnement, 0 intent, 0 transaction et 0 reçu OPT.
