@@ -28,7 +28,7 @@ const wrongMethod = await fetch(endpoint, {
   method: "GET",
   signal: AbortSignal.timeout(15000),
 });
-assert.equal(wrongMethod.status, 405, "Les appels GET doivent être refusés");
+assert.ok([401, 405].includes(wrongMethod.status), "Un GET sans session valide doit être refusé par la passerelle JWT ou le contrôle de méthode");
 
 const noSession = await fetch(endpoint, {
   method: "POST",
