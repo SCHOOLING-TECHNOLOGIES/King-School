@@ -28,6 +28,12 @@ jobs:
         run: deno check supabase/functions/quota-gate/index.ts
       - name: Vérifier la Edge Function saas-catalog
         run: deno check supabase/functions/saas-catalog/index.ts
+      - name: Vérifier la Edge Function saas-checkout
+        run: deno check supabase/functions/saas-checkout/index.ts
+      - name: Vérifier la Edge Function saas-opt-webhook
+        run: deno check supabase/functions/saas-opt-webhook/index.ts
+      - name: Tester les helpers OPT Gateway
+        run: deno test supabase/functions/_shared/optgateway.test.ts
       - name: Lancer les tests
         run: bun run test
       - name: Vérifier la compilation
