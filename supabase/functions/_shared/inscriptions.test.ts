@@ -1,5 +1,12 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { normaliserEcolesOuvertes, originePermise, originesAutorisees } from "./inscriptions.ts";
+import {
+  normaliserCodeDossier,
+  normaliserEcolesOuvertes,
+  normaliserIdentitePublique,
+  originePermise,
+  originesAutorisees,
+  validerDemandePublique,
+} from "./inscriptions.ts";
 
 Deno.test("liste uniquement les écoles qui ont au moins un niveau actif dans leur année courante", () => {
   const result = normaliserEcolesOuvertes(
@@ -32,4 +39,60 @@ Deno.test("refuse les origines non déclarées et autorise les appels sans Origi
 
 Deno.test("uses local development origins only as a development default", () => {
   assertEquals(originesAutorisees(undefined), ["http://localhost:3000", "http://localhost:5173"]);
+});
+
+const demandeValide = () => ({
+  numero: "ABCDE-23456",
+  etablissementId: "10000000-0000-4000-8000-000000000001",
+  niveau: "Secondaire 1",
+  nom: "Mwamba",
+  postnom: "",
+  prenom: "Aline",
+  sexe: "F",
+  dateNaissance: "2012-05-12",
+  adresse: "Avenue des Écoles 12",
+  details: {
+    lieuNaissance: "Kinshasa",
+    nationalite: "Congolaise",
+    provinceOrigine: "Kinshasa",
+    commune: "Limete",
+    ville: "Kinshasa",
+    responsableNom: "Mwamba Pierre",
+    responsableLien: "Père",
+    responsableTelephone: "0812345678",
+  },
+  photo: null,
+});
+
+Deno.test("normalise a dossier code with punctuation and INS prefix", () => {
+  assertEquals(normaliserCodeDossier("INS-ABCDE-23456"), "ABCDE23456");
+  assertEquals(normaliserCodeDossier("abcde 23456"), "ABCDE23456");
+  assertEquals(normaliserCodeDossier("ABCDO-23456"), null);
+});
+
+Deno.test("validates the public registration payload and normalises contact fields", () => {
+  const result = validerDemandePublique(demandeValide());
+  assertEquals(result.ok, true);
+  if (result.ok) {
+    assertEquals(result.value.numero, "ABCDE23456");
+    assertEquals(result.value.details.responsableTelephone, "+243812345678");
+  }
+});
+
+Deno.test("rejects impossible dates, missing required fields and invalid relationships", () => {
+  const impossibleDate = validerDemandePublique({ ...demandeValide(), dateNaissance: "2012-02-31" });
+  assertEquals(impossibleDate.ok, false);
+  const missing = demandeValide();
+  delete (missing.details as Record<string, string>).responsableNom;
+  assertEquals(validerDemandePublique(missing).ok, false);
+  const badRelationship = demandeValide();
+  badRelationship.details.responsableLien = "Ami";
+  assertEquals(validerDemandePublique(badRelationship).ok, false);
+});
+
+Deno.test("normalises student identity without confusing accents or spacing", () => {
+  assertEquals(
+    normaliserIdentitePublique({ nom: "  M'Bala ", postnom: " Jean ", prenom: "Élie" }),
+    "m bala jean elie",
+  );
 });
