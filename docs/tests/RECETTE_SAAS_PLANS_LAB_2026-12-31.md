@@ -102,8 +102,8 @@ Environnement externe : aucun appel OPT Gateway exécuté ; secrets marchands ab
 
 | Fonction | État | Version | JWT Supabase | SHA du bundle |
 |---|---|---:|---|---|
-| `saas-checkout` | ACTIVE | 1 | requis | `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638` |
-| `saas-opt-webhook` | ACTIVE | 1 | non, HMAC requis | `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286` |
+| `saas-checkout` | ACTIVE | 2 | requis | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` |
+| `saas-opt-webhook` | ACTIVE | 2 | non, HMAC requis | `81aab6e3f36534fb4baff17b387550b5b262d0e4b167d63e37691abe67f8ae22` |
 
 Les deux sources servies et leurs fichiers `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
 
@@ -162,3 +162,14 @@ Le test ne simule pas de clé fournisseur, n'appelle pas un serveur OPT Gateway 
 La grille OPT Gateway indique des frais différents suivant le moyen de paiement ; ne pas inventer un taux moyen. Les frais doivent rester à la charge du payeur conformément au contrat KING SCHOOL et aux paramètres réels du compte marchand. Aucun test externe ne peut être lancé tant que le compte marchand et les secrets ne sont pas configurés.
 
 Documentation officielle consultée : https://docs.optgateway.com/ et https://docs.optgateway.com/tarifs.
+
+
+## Corrections finales checkout / webhook — 31 décembre 2026
+
+- `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v2 sont actives dans le Security Lab. Le code lu dans Supabase correspond aux sources GitHub de la branche #6.
+- Le catalogue rend `checkout_available=true` uniquement lorsque tous les paramètres de sandbox et de webhook sont cohérents. Le bouton UI demeure désactivé autrement.
+- Le checkout exige le mode sandbox `sk_test_`, le secret `whsec_`, `OPTGATEWAY_WEBHOOK_CONFIGURED=true`, des méthodes actives, une URL de retour HTTPS et `OPTGATEWAY_FEES_PAID_BY=customer`.
+- Un échec incertain côté fournisseur place l'intention en revue manuelle par RPC service_role et évite de créer une autre session au retry.
+- Le webhook est `verify_jwt=false` parce qu'OPT Gateway ne fournit pas de JWT Supabase ; HMAC-SHA256 et timestamp (300 secondes) sont contrôlés avant le parsing du corps brut.
+- Le remboursement marque la transaction `refunded` et l'intention `review_required`, mais ne désactive pas automatiquement la souscription ou l'accès scolaire.
+- Aucun secret marchand n'a été fourni ou configuré par cette intervention ; aucun checkout externe ou paiement sandbox/réel n'a été envoyé.
