@@ -38,6 +38,7 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
   const incidentsEnAttente = (incidents.data ?? []).filter((i: any) => i.statut === "a_valider");
   const justificatifsEnAttente = (justificatifs.data ?? []).filter((j: any) => j.statut === "a_traiter");
   const convocationsNouvelles: never[] = [];
+  const convocationsIndisponibles = true;
   const soldes = finances.data?.eleves ?? [];
   const totalRestant = Number(soldes.reduce((t: number, e: any) => t + (e.archive ? 0 : Number(e.soldeUsd)), 0).toFixed(2));
   if (!statistiquesActives) return <div className="flex flex-col gap-3">
@@ -73,6 +74,6 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
         {convocationsNouvelles.slice(0, 2).map((c: any) => <Link key={c.id} to="/app/$onglet" params={{ onglet: "convocations" }} className="rounded-lg border border-border p-2 text-sm hover:bg-muted"><b>Convocation nouvelle</b><p className="text-xs text-muted-foreground">{noms.get(c.student_id) ?? "Élève"} · {c.date_convocation}</p></Link>)}
       </div> : <p className="text-sm text-muted-foreground">Aucune alerte en attente pour le moment.</p>}
     </Carte>
-    {(incidents.isError || justificatifs.isError || finances.isError || true) && <p className="text-xs text-muted-foreground">Certains indicateurs attendent encore l’activation de leur module dans la base.</p>}
+    {(incidents.isError || justificatifs.isError || finances.isError || convocationsIndisponibles) && <p className="text-xs text-muted-foreground">Certains indicateurs attendent encore l’activation de leur module dans la base.</p>}
   </div>;
 }
