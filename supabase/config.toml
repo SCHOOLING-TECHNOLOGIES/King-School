@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.scolarite-queries]
 verify_jwt = true
+
+[functions.resultats-admin]
+verify_jwt = true
