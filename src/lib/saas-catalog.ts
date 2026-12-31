@@ -14,10 +14,12 @@ export interface OffreSaasCatalogue {
 export interface CatalogueSaasEcole {
   offres: OffreSaasCatalogue[];
   effectifActif: number;
+  checkoutAvailable: boolean;
 }
 
 type CatalogueResponse = {
   active_student_count: number;
+  checkout_available?: boolean;
   pricing_available?: boolean;
   plan?: {
     plan_id: string;
@@ -63,7 +65,11 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
       throw new Error("La réponse du catalogue Supabase est invalide.");
     }
     if (resultat.pricing_available === false) {
-      return { effectifActif: resultat.active_student_count, offre: null };
+      return {
+        effectifActif: resultat.active_student_count,
+        checkoutAvailable: resultat.checkout_available === true,
+        offre: null,
+      };
     }
     if (!resultat.plan) {
       throw new Error("Le catalogue n’a retourné aucun plan tarifaire.");
@@ -82,6 +88,7 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
 
     return {
       effectifActif: resultat.active_student_count,
+      checkoutAvailable: resultat.checkout_available === true,
       offre: {
         id: plan.plan_id,
         code: plan.plan_code,
@@ -96,12 +103,53 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
   }));
 
   const effectifs = new Set(reponses.map((reponse) => reponse.effectifActif));
-  if (effectifs.size !== 1) {
+  const checkoutFlags = new Set(reponses.map((reponse) => reponse.checkoutAvailable));
+  if (effectifs.size !== 1 || checkoutFlags.size !== 1) {
     throw new Error("L’effectif a changé pendant le calcul. Actualisez les tarifs.");
   }
 
   return {
     offres: reponses.flatMap((reponse) => reponse.offre ? [reponse.offre] : []),
     effectifActif: reponses[0]?.effectifActif ?? 0,
+    checkoutAvailable: reponses[0]?.checkoutAvailable ?? false,
   };
+});
+
+export const creerCheckoutSaasEcole = createClientOnlyFn(async (
+  schoolId: string,
+  billingPeriodMonths: 3 | 6 | 12,
+  requestId: string,
+): Promise<string> => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId) ||
+      ![3, 6, 12].includes(billingPeriodMonths)) {
+    throw new Error("La demande de paiement est invalide.");
+  }
+
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    throw new Error("Connectez-vous avant de préparer le paiement.");
+  }
+
+  const { data, error } = await supabase.functions.invoke("saas-checkout", {
+    body: {
+      school_id: schoolId,
+      billing_period_months: billingPeriodMonths,
+      request_id: requestId,
+    },
+  });
+  if (error) throw new Error("Le service de paiement test n'est pas disponible.");
+
+  const response = data as { checkout_url?: unknown } | null;
+  if (typeof response?.checkout_url !== "string") {
+    throw new Error("OPT Gateway n'a retourné aucune page de paiement valide.");
+  }
+
+  let url: URL;
+  try { url = new URL(response.checkout_url); } catch { throw new Error("URL de paiement invalide."); }
+  if (url.origin !== "https://pay.optgateway.com" || !url.pathname.startsWith("/pay/")) {
+    throw new Error("La destination du paiement n'est pas reconnue.");
+  }
+  return url.toString();
 });
