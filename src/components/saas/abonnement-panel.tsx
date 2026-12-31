@@ -243,7 +243,7 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
         {!data.checkoutAvailable ? (
           <p className="text-sm text-muted-foreground">
             Paiement test indisponible : la clé sandbox, les méthodes actives, le webhook signé
-            et le mode de frais payés par l’établissement ne sont pas encore configurés.
+            et le mode de frais payés par le client ne sont pas encore configurés.
           </p>
         ) : null}
         {checkoutError ? <p role="alert" className="text-sm text-bad">{checkoutError}</p> : null}
