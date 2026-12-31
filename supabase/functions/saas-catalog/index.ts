@@ -201,11 +201,12 @@ Deno.serve(async (request: Request) => {
       pricing_student_count: pricingStudentCount,
       billing_period_months: billingPeriodMonths,
       plan: plans[0],
-      payment_provider: "opt_gateway",
-      payment_required: false,
+      target_payment_provider: "opt_gateway",
+      checkout_started: false,
+      payment_initiated: false,
       note: activeStudentCount === 0
         ? "Aucun élève actif : la formule minimale est affichée à titre de démarrage."
-        : "Le tarif est calculé à partir des élèves actifs vérifiés côté serveur. Aucun paiement n'a été initié.",
+        : "Le tarif est calculé à partir des élèves actifs vérifiés côté serveur. Aucun checkout, aucune souscription et aucun paiement n'ont été lancés.",
     }, 200, origin);
   } catch {
     return reply({ error: "invalid_request" }, 400, origin);
