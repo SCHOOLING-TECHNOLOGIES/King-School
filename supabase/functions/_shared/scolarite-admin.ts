@@ -80,6 +80,11 @@ export function autoriserMutationScolarite(role: string, action: string): boolea
   ].includes(action)) {
     return ["dir", "direction", "admin"].includes(role);
   }
+  if (action === "list-convocations") return ["dir", "direction", "disc", "parent"].includes(role);
+  if (action === "create-convocation" || action === "close-convocation") return ["dir", "disc"].includes(role);
+  if (action === "consult-convocation") return role === "parent";
+  if (action === "list-schedules") return ["dir", "direction", "disc", "prof", "surv"].includes(role);
+  if (action === "set-schedule" || action === "delete-schedule") return role === "dir";
   return false;
 }
 
@@ -155,6 +160,78 @@ export function validerDetailsScolarite(input: unknown): ValidationScolarite<Det
     details[key] = value;
   }
   return { ok: true, value: details };
+}
+
+export interface ConvocationScolarite {
+  eleveId: string;
+  motif: string;
+  message: string;
+  date: string;
+}
+
+export function validerConvocationScolarite(input: unknown): ValidationScolarite<ConvocationScolarite> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, erreur: "Données de convocation invalides." };
+  }
+  const value = input as Record<string, unknown>;
+  if (!estUuidScolarite(value.eleveId)) return { ok: false, erreur: "Élève invalide." };
+  if (typeof value.motif !== "string" || value.motif.trim().length < 3 || value.motif.trim().length > 160) {
+    return { ok: false, erreur: "Le motif doit contenir de 3 à 160 caractères." };
+  }
+  if (typeof value.message !== "string" || value.message.trim().length < 3 || value.message.trim().length > 1200) {
+    return { ok: false, erreur: "Le message doit contenir de 3 à 1 200 caractères." };
+  }
+  if (typeof value.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value.date)) {
+    return { ok: false, erreur: "Date de convocation invalide." };
+  }
+  const [year, month, day] = value.date.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return { ok: false, erreur: "Date de convocation invalide." };
+  }
+  return { ok: true, value: {
+    eleveId: value.eleveId, motif: value.motif.trim(), message: value.message.trim(), date: value.date,
+  } };
+}
+
+export interface HoraireScolarite {
+  classeId: string;
+  matiereId: string;
+  jour: number;
+  periode: number;
+  heureDebut: string | null;
+  heureFin: string | null;
+}
+
+export function validerHoraireScolarite(input: unknown): ValidationScolarite<HoraireScolarite> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, erreur: "Données d'horaire invalides." };
+  }
+  const value = input as Record<string, unknown>;
+  if (!estUuidScolarite(value.classeId) || !estUuidScolarite(value.matiereId)) {
+    return { ok: false, erreur: "Classe ou matière invalide." };
+  }
+  if (!Number.isInteger(value.jour) || (value.jour as number) < 1 || (value.jour as number) > 7) {
+    return { ok: false, erreur: "Jour invalide." };
+  }
+  if (!Number.isInteger(value.periode) || (value.periode as number) < 1 || (value.periode as number) > 24) {
+    return { ok: false, erreur: "Période invalide." };
+  }
+  const start = value.heureDebut;
+  const end = value.heureFin;
+  const validTime = (time: unknown): time is string =>
+    typeof time === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(time);
+  if (!((start === null && end === null) || (validTime(start) && validTime(end)))) {
+    return { ok: false, erreur: "Renseignez les deux heures ou laissez-les vides." };
+  }
+  if (start !== null && end !== null && end <= start) {
+    return { ok: false, erreur: "L'heure de fin doit suivre l'heure de début." };
+  }
+  return { ok: true, value: {
+    classeId: value.classeId, matiereId: value.matiereId,
+    jour: value.jour as number, periode: value.periode as number,
+    heureDebut: start, heureFin: end,
+  } };
 }
 
 export interface CreationClasseScolarite {
