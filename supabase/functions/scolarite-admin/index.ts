@@ -1137,6 +1137,307 @@ async function changerClasseEleve(
   return { rangee };
 }
 
+
+async function listerConvocationsEdge(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+): Promise<Row> {
+  if (!actor.schoolId) return { convocations: [] };
+  if (actor.role === "parent") {
+    const links = await readAll<{ student_id: string }>(base, headers, "student_parents", {
+      select: "student_id",
+      etablissement_id: `eq.${actor.schoolId}`,
+      parent_user_id: `eq.${actor.userId}`,
+    });
+    const studentIds = [...new Set(links.map((link) => link.student_id).filter(estUuidScolarite))];
+    if (!studentIds.length) return { convocations: [] };
+    const convocations = await readRows<Row>(base, headers, "convocations", {
+      select: "id,student_id,motif,message,date_convocation,statut,auteur_id,consultee_le,cloturee_le,cloturee_par,created_at",
+      etablissement_id: `eq.${actor.schoolId}`,
+      student_id: inFilter(studentIds),
+      order: "date_convocation.desc",
+      limit: "300",
+    });
+    return { convocations };
+  }
+  if (!["dir", "direction", "disc"].includes(actor.role)) return { convocations: [] };
+  const convocations = await readRows<Row>(base, headers, "convocations", {
+    select: "id,student_id,motif,message,date_convocation,statut,auteur_id,consultee_le,cloturee_le,cloturee_par,created_at",
+    etablissement_id: `eq.${actor.schoolId}`,
+    order: "date_convocation.desc",
+    limit: "300",
+  });
+  return { convocations };
+}
+
+async function creerConvocationEdge(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const checked = validerConvocationScolarite(data);
+  if (!checked.ok) throw new ErreurMetier(checked.erreur);
+  if (!actor.schoolId || !["dir", "disc"].includes(actor.role)) {
+    throw new ErreurMetier("La création des convocations est réservée au Préfet et au Directeur de discipline.");
+  }
+  const students = await readRows<{ id: string; archive: boolean }>(base, headers, "students", {
+    select: "id,archive",
+    id: `eq.${checked.value.eleveId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  if (!students[0] || students[0].archive) throw new ErreurMetier("Choisissez un élève actif de votre école.");
+  const created = await writeRows<{ id: string }>(base, headers, "convocations", "POST", {}, {
+    etablissement_id: actor.schoolId,
+    student_id: checked.value.eleveId,
+    motif: checked.value.motif,
+    message: checked.value.message,
+    date_convocation: checked.value.date,
+    statut: "nouvelle",
+    auteur_id: actor.userId,
+  });
+  const id = created[0]?.id;
+  if (!estUuidScolarite(id)) throw new Error("convocation_create_failed");
+  await journaliser(base, headers, actor, "Convocation créée", checked.value.eleveId, {
+    convocationId: id, date: checked.value.date, motif: checked.value.motif,
+  });
+  return { id };
+}
+
+async function consulterConvocationEdge(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const convocationId = data.convocationId;
+  if (actor.role !== "parent" || !actor.schoolId || !estUuidScolarite(convocationId)) {
+    throw new ErreurMetier("Cette action est réservée au parent de l'élève.");
+  }
+  const convocations = await readRows<{ id: string; student_id: string; statut: string }>(
+    base, headers, "convocations", {
+      select: "id,student_id,statut",
+      id: `eq.${convocationId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      limit: "1",
+    },
+  );
+  const convocation = convocations[0];
+  if (!convocation) throw new ErreurMetier("Convocation introuvable.");
+  const links = await readRows<{ student_id: string }>(base, headers, "student_parents", {
+    select: "student_id",
+    student_id: `eq.${convocation.student_id}`,
+    parent_user_id: `eq.${actor.userId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  if (!links.length) throw new ErreurMetier("Vous n'êtes pas autorisé à consulter cette convocation.");
+  if (convocation.statut !== "nouvelle") {
+    throw new ErreurMetier("Cette convocation a déjà été consultée ou clôturée.");
+  }
+  const updated = await writeRows<{ id: string }>(base, headers, "convocations", "PATCH", {
+    id: `eq.${convocation.id}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    statut: "eq.nouvelle",
+  }, { statut: "consultee", consultee_le: new Date().toISOString() });
+  if (!updated.length) throw new ErreurMetier("La convocation a déjà changé de statut. Actualisez la liste.");
+  await journaliser(base, headers, actor, "Convocation consultée", convocation.student_id, {
+    convocationId: convocation.id, statut: "consultee",
+  }, { statut: "nouvelle" });
+  return {};
+}
+
+async function cloturerConvocationEdge(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const convocationId = data.convocationId;
+  if (!actor.schoolId || !["dir", "disc"].includes(actor.role) || !estUuidScolarite(convocationId)) {
+    throw new ErreurMetier("Seul le Préfet ou le Directeur de discipline peut clôturer une convocation.");
+  }
+  const convocations = await readRows<{ id: string; student_id: string; statut: string }>(
+    base, headers, "convocations", {
+      select: "id,student_id,statut",
+      id: `eq.${convocationId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      limit: "1",
+    },
+  );
+  const convocation = convocations[0];
+  if (!convocation) throw new ErreurMetier("Convocation introuvable.");
+  if (convocation.statut === "cloturee") throw new ErreurMetier("Cette convocation est déjà clôturée.");
+  const updated = await writeRows<{ id: string }>(base, headers, "convocations", "PATCH", {
+    id: `eq.${convocation.id}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    statut: `neq.cloturee`,
+  }, {
+    statut: "cloturee",
+    cloturee_le: new Date().toISOString(),
+    cloturee_par: actor.userId,
+  });
+  if (!updated.length) throw new ErreurMetier("La convocation a déjà été clôturée. Actualisez la liste.");
+  await journaliser(base, headers, actor, "Convocation clôturée", convocation.student_id, {
+    convocationId: convocation.id, statut: "cloturee",
+  }, { statut: convocation.statut });
+  return {};
+}
+
+async function listerHorairesEdge(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+): Promise<Row> {
+  if (!actor.schoolId) return { horaires: [] };
+  let assignedClassIds: string[] | null = null;
+  if (actor.role === "prof") {
+    const subjects = await readAll<{ classe_id: string }>(base, headers, "matieres", {
+      select: "classe_id",
+      etablissement_id: `eq.${actor.schoolId}`,
+      professeur_id: `eq.${actor.userId}`,
+    });
+    assignedClassIds = [...new Set(subjects.map((subject) => subject.classe_id).filter(estUuidScolarite))];
+    if (!assignedClassIds.length) return { horaires: [] };
+  }
+  const parameters: Record<string, string> = {
+    select: "id,classe_id,matiere_id,professeur_id,jour,periode,heure_debut,heure_fin",
+    etablissement_id: `eq.${actor.schoolId}`,
+    order: "jour.asc,periode.asc",
+    limit: "1500",
+  };
+  if (assignedClassIds) {
+    parameters.classe_id = inFilter(assignedClassIds);
+    parameters.professeur_id = `eq.${actor.userId}`;
+  }
+  const entries = await readRows<Row>(base, headers, "horaires_cours", parameters);
+  if (!entries.length) return { horaires: [] };
+  const classIds = [...new Set(entries.map((row) => row.classe_id).filter(estUuidScolarite))];
+  const subjectIds = [...new Set(entries.map((row) => row.matiere_id).filter(estUuidScolarite))];
+  const teacherIds = [...new Set(entries.map((row) => row.professeur_id).filter(estUuidScolarite))];
+  const [classes, subjects, teachers] = await Promise.all([
+    readAll<Row>(base, headers, "classes", {
+      select: "id,niveau,section,annee_scolaire",
+      etablissement_id: `eq.${actor.schoolId}`,
+      id: inFilter(classIds),
+    }),
+    readAll<Row>(base, headers, "matieres", {
+      select: "id,nom",
+      etablissement_id: `eq.${actor.schoolId}`,
+      id: inFilter(subjectIds),
+    }),
+    teacherIds.length ? readAll<Row>(base, headers, "profiles", {
+      select: "id,nom", id: inFilter(teacherIds),
+    }) : Promise.resolve([]),
+  ]);
+  const classMap = new Map(classes.map((row) => [row.id, row]));
+  const subjectMap = new Map(subjects.map((row) => [row.id, row]));
+  const teacherMap = new Map(teachers.map((row) => [row.id, row.nom]));
+  return {
+    horaires: entries.map((row) => ({
+      id: row.id,
+      classeId: row.classe_id,
+      classe: classMap.get(row.classe_id) ?? null,
+      matiereId: row.matiere_id,
+      matiere: subjectMap.get(row.matiere_id)?.nom ?? "Matière",
+      professeur: teacherMap.get(row.professeur_id) ?? null,
+      professeurId: row.professeur_id,
+      jour: Number(row.jour),
+      periode: Number(row.periode),
+      heureDebut: typeof row.heure_debut === "string" ? row.heure_debut.slice(0, 5) : null,
+      heureFin: typeof row.heure_fin === "string" ? row.heure_fin.slice(0, 5) : null,
+    })),
+  };
+}
+
+async function definirHoraireEdge(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const checked = validerHoraireScolarite(data);
+  if (!checked.ok) throw new ErreurMetier(checked.erreur);
+  if (actor.role !== "dir" || !actor.schoolId) throw new ErreurMetier("Seul le Préfet peut modifier les horaires.");
+  const value = checked.value;
+  const subjects = await readRows<{ id: string; professeur_id: string | null }>(base, headers, "matieres", {
+    select: "id,professeur_id",
+    id: `eq.${value.matiereId}`,
+    classe_id: `eq.${value.classeId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  const subject = subjects[0];
+  if (!subject) throw new ErreurMetier("Cette matière n'appartient pas à la classe choisie.");
+  const before = await readRows<Row>(base, headers, "horaires_cours", {
+    select: "id,matiere_id,professeur_id,jour,periode,heure_debut,heure_fin",
+    etablissement_id: `eq.${actor.schoolId}`,
+    classe_id: `eq.${value.classeId}`,
+    jour: `eq.${value.jour}`,
+    periode: `eq.${value.periode}`,
+    limit: "1",
+  });
+  let saved: Row[];
+  try {
+    saved = await writeRows<Row>(base, headers, "horaires_cours", "POST", {
+      on_conflict: "classe_id,jour,periode",
+    }, {
+      etablissement_id: actor.schoolId,
+      classe_id: value.classeId,
+      matiere_id: value.matiereId,
+      professeur_id: subject.professeur_id,
+      jour: value.jour,
+      periode: value.periode,
+      heure_debut: value.heureDebut,
+      heure_fin: value.heureFin,
+    }, "resolution=merge-duplicates,return=representation");
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("23505")) {
+      throw new ErreurMetier("Ce professeur a déjà cours sur cette période.");
+    }
+    throw error;
+  }
+  const id = saved[0]?.id;
+  if (!estUuidScolarite(id)) throw new Error("schedule_save_failed");
+  await journaliser(base, headers, actor, before.length ? "Horaire modifié" : "Horaire créé",
+    value.classeId, {
+      horaireId: id, jour: value.jour, periode: value.periode, matiereId: value.matiereId,
+    }, before[0] ? {
+      jour: before[0].jour, periode: before[0].periode, matiereId: before[0].matiere_id,
+    } : undefined);
+  return { id };
+}
+
+async function supprimerHoraireEdge(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const horaireId = data.horaireId;
+  if (actor.role !== "dir" || !actor.schoolId || !estUuidScolarite(horaireId)) {
+    throw new ErreurMetier("Seul le Préfet peut supprimer un horaire.");
+  }
+  const entries = await readRows<Row>(base, headers, "horaires_cours", {
+    select: "id,classe_id,jour,periode,matiere_id",
+    id: `eq.${horaireId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  const schedule = entries[0];
+  if (!schedule) throw new ErreurMetier("Horaire introuvable.");
+  await writeRows(base, headers, "horaires_cours", "DELETE", {
+    id: `eq.${schedule.id}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+  }, undefined, "return=minimal");
+  await journaliser(base, headers, actor, "Horaire supprimé", schedule.classe_id, {
+    horaireId: schedule.id, jour: schedule.jour, periode: schedule.periode, matiereId: schedule.matiere_id,
+  });
+  return {};
+}
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
   const allowed = originesAutorisees(Deno.env.get("KS_ALLOWED_ORIGINS"));
@@ -1186,6 +1487,13 @@ Deno.serve(async (request: Request) => {
       "list-class-documents",
       "generate-fiches",
       "read-document",
+      "list-convocations",
+      "create-convocation",
+      "consult-convocation",
+      "close-convocation",
+      "list-schedules",
+      "set-schedule",
+      "delete-schedule",
     ];
     if (!actions.includes(action)) return reply({ ok: false, erreur: "unknown_action" }, 400, origin);
 
@@ -1235,6 +1543,27 @@ Deno.serve(async (request: Request) => {
         break;
       case "read-document":
         result = await lireDocumentEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "list-convocations":
+        result = await listerConvocationsEdge(config.base, config.serviceHeaders, actor);
+        break;
+      case "create-convocation":
+        result = await creerConvocationEdge(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "consult-convocation":
+        result = await consulterConvocationEdge(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "close-convocation":
+        result = await cloturerConvocationEdge(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "list-schedules":
+        result = await listerHorairesEdge(config.base, config.serviceHeaders, actor);
+        break;
+      case "set-schedule":
+        result = await definirHoraireEdge(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "delete-schedule":
+        result = await supprimerHoraireEdge(config.base, config.serviceHeaders, actor, data);
         break;
       default:
         return reply({ ok: false, erreur: "unknown_action" }, 400, origin);
