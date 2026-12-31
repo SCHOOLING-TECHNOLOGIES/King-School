@@ -1,6 +1,6 @@
 import { dehydrate, hydrate, type DehydratedState, type QueryClient } from "@tanstack/react-query";
 
-import type { Contexte } from "./comptes.functions";
+import type { Contexte } from "./comptes-client";
 import { DUREE_HORS_LIGNE_MS } from "./mode-temporaire";
 
 const CLE = "kin-school:hors-ligne";
