@@ -82,3 +82,19 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 3. La branche Supabase liée `main` doit être réparée et ses logs de replay examinés ; ne pas merger la PR #8 ou modifier Production pour contourner cet état.
 4. Les migrations Lab-only doivent rester hors Production jusqu'à revue et approbation explicite.
 
+
+
+## Correctif complémentaire Lab-only — privilèges de service_role (31 décembre 2026)
+
+- Migration exécutée dans le projet Security Lab uniquement : `20261231094550_revoke_excess_service_role_privileges_lab_only`.
+- Fichier canonique synchronisé : `supabase/migrations-lab/20261231094550_revoke_excess_service_role_privileges_lab_only.sql`. Son numéro correspond à la version inscrite dans `supabase_migrations.schema_migrations`.
+- Sur `student_counters` et `ks3_flexmobile_webhook_receipts`, `service_role` a perdu `TRUNCATE`, `REFERENCES` et `TRIGGER). Les droits `SELECT/INSERT/UPDATE/DELETE` restent présents ; le script de migration vérifie ces deux conditions et échoue si elles ne sont pas respectées.
+- Les deux tables appartiennent au rôle `postgres` et n'ont aucun trigger applicatif attaché au moment du contrôle.
+- Vérification après migration : uniquement les quatre privilèges CRUD apparaissent pour `service_role` sur ces deux tables. Aucun droit anon/authenticated n'a été ajouté. Zéro changement en Production.
+- Les default ACL provider-managed de `supabase_admin` restent un sujet séparé, à examiner avec le propriétaire/provider ; cette migration ajuste seulement les privilèges explicites de ces deux tables du Lab.
+
+## Exécution E2E et CI après l’inventaire
+
+- CI de vérification #100 : SUCCESS sur le commit `efbd54330ff0730e59917f579d0659a2dafd98b6`.
+- E2E HTTP #17 et #18 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Les étapes checkout, installation, démarrage du serveur et tests sont SKIPPED ; aucun handler HTTP n'a été exécuté.
+- Une migration Lab-only a ensuite été appliquée et renommée pour correspondre à sa version réelle dans le ledger. Sa CI dédiée reste à lire après le dernier commit.
