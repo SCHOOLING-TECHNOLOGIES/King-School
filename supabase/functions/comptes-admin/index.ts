@@ -58,7 +58,9 @@ function config(): { base: string; publishable: string; headers: Record<string, 
   const service = secret ?? legacy ?? null;
   if (!base || !publishable || !service) return null;
   const headers: Record<string, string> = { apikey: service };
-  if (!secret && legacy) headers.authorization = `Bearer ${legacy}`;
+  // Le secret key est utilisé comme apikey ; le JWT service_role reste l'identité
+  // Authorization pour les endpoints Auth Admin (création, mot de passe, bannissement).
+  if (legacy) headers.authorization = `Bearer ${legacy}`;
   return { base, publishable, headers };
 }
 
