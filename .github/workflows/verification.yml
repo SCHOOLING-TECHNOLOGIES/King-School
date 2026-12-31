@@ -36,8 +36,12 @@ jobs:
         run: deno check supabase/functions/ministere-statistiques/index.ts
       - name: Vérifier la Edge Function inscriptions-public
         run: deno check supabase/functions/inscriptions-public/index.ts
+      - name: Vérifier la Edge Function inscriptions-admin
+        run: deno check supabase/functions/inscriptions-admin/index.ts
       - name: Tester les règles du parcours public inscriptions
         run: deno test supabase/functions/_shared/inscriptions.test.ts
+      - name: Tester les autorisations des opérations Direction inscriptions
+        run: deno test supabase/functions/_shared/inscriptions-admin.test.ts
       - name: Tester l'Edge Function inscriptions-public dans le Lab
         run: node scripts/check-inscriptions-public-edge.mjs
       - name: Tester les helpers OPT Gateway
