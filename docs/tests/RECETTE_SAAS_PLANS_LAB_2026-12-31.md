@@ -55,7 +55,7 @@ La migration contient également un bloc transactionnel qui contrôle :
 
 - Le calcul de l'effectif actif doit être effectué par le backend depuis les élèves de l'établissement ; ne pas accepter un compteur fourni librement par le navigateur.
 - Les détails précis des capacités Pro/Premium (rapports avancés, tableaux promoteur multi-sites, permissions personnalisées) restent à traduire en matrice de fonctionnalités avant d'utiliser `ks3_subscription_plan_quotas` ou de créer une nouvelle table de capacités.
-- Les fonctions serveur TanStack `saas.functions.ts` et `comptes.server.ts` déclarent encore l'ancien modèle « pas d'abonnement » ; l'API de lecture des plans et la facturation/checkout restent à migrer.
+- Le module SaaS historique `saas.functions.ts` et son mock FlexPay ont été supprimés ; le catalogue/checkout actif est Supabase Edge. Les autres modules TanStack de scolarité restent à migrer.
 - La migration Production correspondante est seulement proposée dans PR #8. Elle n'est pas appliquée. Si des données historiques Parent apparaissent avant son éventuelle application, le précontrôle fera échouer la migration pour imposer une revue manuelle.
 
 
@@ -194,3 +194,11 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 - Tests unitaires : états abonnement/tentative, statuts inconnus, dates invalides, active sub/pending/unknown expiry/manual review/global lock et statuts terminaux.
 - Les pages authentifiées de retour/annulation sont ajoutées. Elles ne confirment aucun paiement ; seule la signature webhook HMAC fait foi.
 - Le checkout ne se déclare prêt que si l'URL de retour HTTPS est dans `KS_ALLOWED_ORIGINS`, l'annulation est sur la même origine, les méthodes marchand sont actives, la clé `sk_test_`, le secret `whsec_` et le flag webhook configuré sont présents, et les frais sont payés par le client.
+
+
+## Suppression de l'ancien mode SaaS et du faux provider — 31/12/2026
+
+- `src/lib/saas.functions.ts` supprimé : catalogue vide et simulateur de paiement obsolète. L'ancienne fonction `obtenirModeAccesProduit` a été remplacée dans DashboardPanel, AssistantPanel, ScolaritePanel, ResultatsPanel, PresencesPanel et BandeauReseau par le contexte authentifié du rôle et de l'établissement actif. Cela reste un indicateur de présentation/hors ligne, pas un contrôle de souscription payante.
+- Le tableau de bord, l'assistant, la scolarité, les résultats, les présences et le bandeau réseau n'appellent plus `obtenirModeAccesProduit` via `createServerFn` ni un ancien cache React Query. Ils utilisent le contexte authentifié de l'espace actif pour la présentation/hors ligne uniquement. Les chargements et écritures de données restent protégés par les handlers et RLS.
+- `src/lib/paiements-provider.server.ts`, le mock FlexPay et son test ont été retirés ; l'ancienne variante `abonnement_parent` n'est plus proposée dans le code.
+- Inventaire de migration backend réduit de 87 à 84 appels `createServerFn` et de 13 à 12 modules.
