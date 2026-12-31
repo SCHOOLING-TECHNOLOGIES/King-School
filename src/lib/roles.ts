@@ -146,6 +146,7 @@ export const ONGLETS: Record<Role, readonly Onglet[]> = {
     o("accueil", "Accueil", "accueil", 6, "Résumé de la scolarité de vos enfants."),
     o("resultats", "Résultats", "document", 3, "Consulter les bulletins publiés de vos enfants."),
     o("presences", "Présences", "presence", 4, "Consulter les appels complets de vos enfants."),
+    o("convocations", "Convocations", "cloche", 6, R.convocations),
     o("justifier", "Signaler une absence", "document", 4, "Transmettre un signalement d'absence à l'école."),
   ],
   minedu_admin: [o("statistiques", "Statistiques", "statistiques", 5, "Chiffres d'ensemble anonymes.")],
