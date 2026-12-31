@@ -23,14 +23,14 @@ Date de décision : 31 décembre 2026
 
 ### Supabase
 
-- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 30 migrations ; cinq Edge Functions actives : `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v1. Le webhook OPT est public avec vérification HMAC ; les quatre autres exigent un JWT Supabase. `ministere-statistiques` reste fermé tant que les deux flags d'approbation ne sont pas explicitement activés.
+- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 31 migrations ; cinq Edge Functions actives : `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v1. Le webhook OPT est public avec vérification HMAC ; les quatre autres exigent un JWT Supabase. `ministere-statistiques` reste fermé tant que les deux flags d'approbation ne sont pas explicitement activés.
 - Production : `movysiygwvockkgxamof`, 30 tables, 14 migrations ; une ancienne `quota-gate` v1 y est active (JWT requis), avec l'ancien chemin Parent et rôle Préfet seulement. `saas-catalog`, `saas-checkout` et `saas-opt-webhook` n'y sont pas déployées. Les quatre fonctions mises à jour sont candidates dans PR #8.
 - La branche Supabase liée `main` reste `MIGRATIONS_FAILED`.
 - La table de migrations Production n'a reçu aucune migration candidate PR #8. L'enum `app_role` n'inclut pas encore `admin`/`minedu_admin`, `roles_attribues` est absente et `matieres.domaine` manque ; ces deux migrations préalables sont maintenant dans PR #8. `user_roles` contenait zéro ligne au dernier contrôle.
 
 ### Backend source
 
-- Le dépôt compte 84 appels `createServerFn` dans 12 modules et six modules `*.server.ts` partagés.
+- Le dépôt compte 83 appels `createServerFn` dans 11 modules et six modules `*.server.ts` partagés.
 - `saas-catalog` calcule le tarif depuis l'effectif actif et le rôle vérifiés côté serveur ; il ne lance aucun checkout.
 - `quota-gate` contrôle une consommation interne à l'échelle école et refuse Parent. Les définitions de quotas restent à zéro dans le Lab ; aucune politique de quota IA publique n'est activée.
 - L'écran `AbonnementPanel` utilise `src/lib/saas-catalog.ts` via `createClientOnlyFn`, transmet l'établissement actif, et laisse l'Edge Function revalider les droits. Le cache est isolé par établissement.
@@ -136,3 +136,15 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 - Garde-fou applicatif : exige un compte actif avec le rôle unique `minedu_admin` dans `user_roles` et `roles_attribues`, puis exige `KS_MINISTRY_STATS_ENABLED=true` ET `KS_MINISTRY_STATS_POLICY_APPROVED=true`. Ces deux flags n'ont pas été activés ; le endpoint demeure fermé.
 - Aucun compte réel Ministère créé, aucun accès public activé, aucune donnée Production consultée/modifiée et aucune fonction déployée en Production.
 - Validation HTTP avec un JWT `minedu_admin` synthétique et approbation formelle du Ministère restent à exécuter avant activation. Définir aussi `KS_ALLOWED_ORIGINS` lorsque le domaine front-only sera stabilisé.
+
+
+## Statistiques Ministère — Lab, désactivées par défaut (31/12/2026)
+
+- RPC `public.statistiques_ministere()` ajoutée au Lab via migration `20261231114454_ministere_statistiques_anonymisees`.
+- Edge Function `ministere-statistiques` active, version 2, JWT obligatoire. Bundle SHA `4fe08c0d40aca93ac6e939233ebd78a21d9d2a68f2ac741796106ac6192c71f8`, source/helper vérifiés identiques à GitHub.
+- La fonction exige un profil actif et l'unique rôle `minedu_admin` sans établissement dans les deux tables d'attribution, puis valide le JWT et l'agrégat.
+- Garde-fous : seuil provisoire k=5, ville/niveau seulement si le groupe couvre au moins cinq établissements ; détails de sexe masqués si l'un des groupes est inférieur à cinq.
+- Deux flags indépendants sont requis : `KS_MINISTRY_STATS_ENABLED=true` et `KS_MINISTRY_STATS_POLICY_APPROVED=true`. Ils ne sont pas configurés par cette intervention ; la réponse reste 503 par défaut.
+- Aucun compte `minedu_admin` n'existe dans le Lab. Les statistiques réelles observées au Lab sont donc toutes masquées ; aucun test HTTP institutionnel n'est déclaré réussi.
+- Production n'a pas `public.roles_attribues`. Le SQL Production demeure dans `docs/propositions-schema/04_ministere_statistiques_anonymisees.sql`, non exécuté et non placé dans `supabase/migrations/`. Aucun déploiement Edge Production.
+- L'ancien `ministere.functions.ts` a été retiré ; le tableau Ministère appelle désormais `ministere-statistiques`.
