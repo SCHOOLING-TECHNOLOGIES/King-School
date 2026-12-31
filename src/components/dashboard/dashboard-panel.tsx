@@ -7,7 +7,7 @@ import { EtatVide } from "@/components/ks/etat-vide";
 import { listerConvocations } from "@/lib/convocations.functions";
 import { listerFinances } from "@/lib/finances.functions";
 import { listerIncidents, listerJustificatifs } from "@/lib/vie-scolaire.functions";
-import { listerClasses, listerEleves } from "@/lib/scolarite.functions";
+import { listerClasses, listerEleves } from "@/lib/scolarite-queries";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const usd = (n: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD" }).format(n);
