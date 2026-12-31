@@ -24,6 +24,8 @@ jobs:
         run: node --check scripts/check-scolarite-queries-edge.mjs
       - name: Vérifier l'absence d'import de l'ancien module Scolarité
         run: node scripts/check-no-legacy-scolarite-imports.mjs
+      - name: Vérifier l'absence des anciens modules TanStack résultats/bulletins
+        run: node scripts/check-no-legacy-results-imports.mjs
       - name: Installer Deno
         uses: denoland/setup-deno@v2
         with:
