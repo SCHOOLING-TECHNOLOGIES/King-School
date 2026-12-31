@@ -500,6 +500,260 @@ async function rangerFicheScolarite(
   }
 }
 
+
+function versBase64Scolarite(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+async function chargerDossierEleveScolarite(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  studentId: string,
+): Promise<{ fiche: FichePdfSource; details: Record<string, string>; photo: Uint8Array | null }> {
+  if (!estUuidScolarite(studentId)) throw new ErreurMetier("Identifiant d'élève invalide.");
+  const [students, schools, links] = await Promise.all([
+    readRows<{
+      id: string; matricule: string; nom: string; postnom: string; prenom: string;
+      sexe: "F" | "M" | null; date_naissance: string | null; adresse: string;
+      details: unknown; photo_url: string | null; classe_id: string | null; created_at: string;
+    }>(base, headers, "students", {
+      select: "id,matricule,nom,postnom,prenom,sexe,date_naissance,adresse,details,photo_url,classe_id,created_at",
+      id: `eq.${studentId}`, etablissement_id: `eq.${actor.schoolId}`, limit: "1",
+    }),
+    readRows<{ nom: string; annee_scolaire: string; actif: boolean }>(base, headers, "etablissements", {
+      select: "nom,annee_scolaire,actif", id: `eq.${actor.schoolId}`, limit: "1",
+    }),
+    readAll<{ parent_user_id: string; lien: string }>(base, headers, "student_parents", {
+      select: "parent_user_id,lien", etablissement_id: `eq.${actor.schoolId}`, student_id: `eq.${studentId}`,
+    }),
+  ]);
+  const student = students[0];
+  const school = schools[0];
+  if (!student || !school?.actif) throw new ErreurMetier("Cet élève n'existe pas dans votre école.");
+  let classroom: { id: string; niveau: string; section: string; annee_scolaire: string } | null = null;
+  if (student.classe_id) {
+    const classes = await readRows<{
+      id: string; niveau: string; section: string; annee_scolaire: string; archivee: boolean;
+    }>(base, headers, "classes", {
+      select: "id,niveau,section,annee_scolaire,archivee",
+      id: `eq.${student.classe_id}`, etablissement_id: `eq.${actor.schoolId}`, limit: "1",
+    });
+    if (classes[0]) classroom = classes[0];
+  }
+  const rawDetails: Record<string, string> = {};
+  if (student.details && typeof student.details === "object" && !Array.isArray(student.details)) {
+    for (const [key, value] of Object.entries(student.details as Record<string, unknown>)) {
+      if (typeof value === "string") rawDetails[key] = value;
+      else if (typeof value === "number" || typeof value === "boolean") rawDetails[key] = String(value);
+    }
+  }
+  if (!rawDetails.responsableNom && links[0]) {
+    const profiles = await readRows<{ nom: string; telephone: string }>(base, headers, "profiles", {
+      select: "nom,telephone", id: `eq.${links[0].parent_user_id}`, limit: "1",
+    });
+    if (profiles[0]) {
+      rawDetails.responsableNom = profiles[0].nom;
+      rawDetails.responsableTelephone = profiles[0].telephone;
+      rawDetails.responsableLien = links[0].lien;
+    }
+  }
+  const checked = validerDetailsScolarite(rawDetails);
+  const details = checked.ok ? checked.value : {};
+  const fiche: FichePdfSource = {
+    ecole: school.nom,
+    anneeScolaire: classroom?.annee_scolaire || school.annee_scolaire,
+    statut: "inscrit",
+    matricule: student.matricule,
+    classe: classroom ? `${classroom.niveau} ${classroom.section}` : "Sans classe",
+    nom: student.nom,
+    postnom: student.postnom ?? "",
+    prenom: student.prenom,
+    sexe: student.sexe,
+    dateNaissance: student.date_naissance,
+    adresse: student.adresse,
+    details,
+    date: student.created_at,
+  };
+  const photo = await lirePhotoScolarite(base, headers, actor.schoolId, student.photo_url);
+  return { fiche, details, photo };
+}
+
+async function lireDossierEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const studentId = typeof data.eleveId === "string" ? data.eleveId : "";
+  const loaded = await chargerDossierEleveScolarite(base, headers, actor, studentId);
+  return {
+    fiche: loaded.fiche,
+    details: loaded.details,
+    photo: loaded.photo ? versBase64Scolarite(loaded.photo) : null,
+  };
+}
+
+async function produireFicheEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const studentId = typeof data.eleveId === "string" ? data.eleveId : "";
+  const loaded = await chargerDossierEleveScolarite(base, headers, actor, studentId);
+  const pdf = await fichePdf(loaded.fiche, loaded.photo);
+  const rangee = await rangerFicheScolarite(base, headers, actor, studentId);
+  return { pdf: versBase64Scolarite(pdf), rangee };
+}
+
+async function enregistrerDossierEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const studentId = typeof data.eleveId === "string" ? data.eleveId : "";
+  if (!estUuidScolarite(studentId)) throw new ErreurMetier("Identifiant d'élève invalide.");
+  const checked = validerDetailsScolarite(data.details);
+  if (!checked.ok) throw new ErreurMetier(checked.erreur);
+  const photoProvided = Object.prototype.hasOwnProperty.call(data, "photo");
+  if (photoProvided && data.photo !== null &&
+      (typeof data.photo !== "string" || data.photo.length > 533_336 ||
+       !/^\\/9j\\/[A-Za-z0-9+/]+={0,2}$/.test(data.photo))) {
+    throw new ErreurMetier("La photo doit être un JPEG de moins de 400 Ko.");
+  }
+  const students = await readRows<{
+    nom: string; prenom: string; matricule: string; photo_url: string | null;
+  }>(base, headers, "students", {
+    select: "nom,prenom,matricule,photo_url",
+    id: `eq.${studentId}`, etablissement_id: `eq.${actor.schoolId}`, limit: "1",
+  });
+  const student = students[0];
+  if (!student) throw new ErreurMetier("Cet élève n'existe pas dans votre école.");
+  let newPhotoPath: string | null | undefined;
+  if (photoProvided) {
+    newPhotoPath = data.photo === null ? null : await enregistrerPhoto(base, headers, actor.schoolId, data.photo as string);
+  }
+  const update: Row = { details: checked.value };
+  if (photoProvided) update.photo_url = newPhotoPath ?? null;
+  try {
+    const updated = await writeRows<{ id: string }>(base, headers, "students", "PATCH", {
+      id: `eq.${studentId}`, etablissement_id: `eq.${actor.schoolId}`, select: "id",
+    }, update);
+    if (!updated.length) throw new ErreurMetier("Le dossier n'a pas été modifié. Actualisez puis réessayez.");
+  } catch (error) {
+    if (typeof newPhotoPath === "string") await supprimerPhoto(base, headers, actor.schoolId, newPhotoPath);
+    throw error;
+  }
+  if (photoProvided && student.photo_url) await supprimerPhoto(base, headers, actor.schoolId, student.photo_url);
+  await journaliser(base, headers, actor, "Dossier d'élève mis à jour",
+    `${student.nom} ${student.prenom} · ${student.matricule}`,
+    { champs: Object.keys(checked.value), photo: !photoProvided ? "inchangée" : data.photo ? "ajoutée" : "retirée" });
+  const rangee = await rangerFicheScolarite(base, headers, actor, studentId);
+  return { rangee };
+}
+
+async function listerDocumentsClasse(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const classId = typeof data.classeId === "string" ? data.classeId : "";
+  if (!estUuidScolarite(classId)) throw new ErreurMetier("Classe invalide.");
+  const classes = await readRows<{ id: string; archivee: boolean }>(base, headers, "classes", {
+    select: "id,archivee", id: `eq.${classId}`, etablissement_id: `eq.${actor.schoolId}`, limit: "1",
+  });
+  if (!classes[0]) throw new ErreurMetier("Classe introuvable.");
+  const [documents, currentStudents] = await Promise.all([
+    readAll<{ id: string; student_id: string; type: "fiche" | "bulletin"; created_at: string }>(
+      base, headers, "documents_eleves", {
+        select: "id,student_id,type,created_at",
+        etablissement_id: `eq.${actor.schoolId}`, classe_id: `eq.${classId}`,
+        ...(actor.role === "admin" ? { type: "eq.fiche" } : {}),
+        order: "created_at.desc",
+      },
+    ),
+    readAll<{ id: string }>(base, headers, "students", {
+      select: "id", etablissement_id: `eq.${actor.schoolId}`,
+      classe_id: `eq.${classId}`, archive: "eq.false",
+    }),
+  ]);
+  const ids = [...new Set([...currentStudents.map((x) => x.id), ...documents.map((x) => x.student_id)])];
+  if (!ids.length) return { eleves: [], sansFiche: [] };
+  const students = await readAll<{
+    id: string; nom: string; postnom: string; prenom: string; matricule: string;
+  }>(base, headers, "students", {
+    select: "id,nom,postnom,prenom,matricule",
+    etablissement_id: `eq.${actor.schoolId}`, id: inFilter(ids),
+    order: "nom.asc,prenom.asc",
+  });
+  const withFiche = new Set(documents.filter((x) => x.type === "fiche").map((x) => x.student_id));
+  return {
+    eleves: students.map((student) => ({
+      id: student.id,
+      nom: [student.nom, student.postnom, student.prenom].filter(Boolean).join(" "),
+      matricule: student.matricule,
+      documents: documents.filter((document) => document.student_id === student.id).map((document) => ({
+        id: document.id, eleveId: student.id, type: document.type, date: document.created_at,
+      })),
+    })),
+    sansFiche: currentStudents.map((student) => student.id).filter((id) => !withFiche.has(id)),
+  };
+}
+
+async function genererFichesEleves(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  if (!Array.isArray(data.eleveIds) || data.eleveIds.length < 1 || data.eleveIds.length > 10 ||
+      !data.eleveIds.every(estUuidScolarite) || new Set(data.eleveIds).size !== data.eleveIds.length) {
+    throw new ErreurMetier("Sélectionnez de 1 à 10 élèves distincts.");
+  }
+  let rangees = 0;
+  for (const studentId of data.eleveIds as string[]) {
+    if (await rangerFicheScolarite(base, headers, actor, studentId)) rangees++;
+  }
+  return { rangees };
+}
+
+async function lireDocumentEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  data: Row,
+): Promise<Row> {
+  const documentId = typeof data.documentId === "string" ? data.documentId : "";
+  if (!estUuidScolarite(documentId)) throw new ErreurMetier("Identifiant de document invalide.");
+  const documents = await readRows<{ chemin: string; type: "fiche" | "bulletin" }>(
+    base, headers, "documents_eleves", {
+      select: "chemin,type", id: `eq.${documentId}`,
+      etablissement_id: `eq.${actor.schoolId}`, limit: "1",
+    },
+  );
+  const document = documents[0];
+  if (!document || (actor.role === "admin" && document.type === "bulletin")) {
+    throw new ErreurMetier("Document introuvable.");
+  }
+  if (!cheminDocumentScolariteValide(actor.schoolId, document.chemin)) {
+    throw new ErreurMetier("Chemin de document invalide.");
+  }
+  const download = await fetch(urlObjetScolarite(base, document.chemin), {
+    headers, signal: AbortSignal.timeout(20000),
+  });
+  if (!download.ok) throw new ErreurMetier("Ce document n'est plus disponible. Générez-le à nouveau.");
+  const bytes = new Uint8Array(await download.arrayBuffer());
+  if (bytes.length > 10 * 1024 * 1024) throw new ErreurMetier("Le document dépasse la taille autorisée.");
+  return { pdf: versBase64Scolarite(bytes) };
+}
+
 async function creerClasse(
   base: string,
   headers: Record<string, string>,
@@ -923,6 +1177,12 @@ Deno.serve(async (request: Request) => {
       "archive-student",
       "edit-student",
       "change-class",
+      "read-dossier",
+      "produce-fiche",
+      "save-dossier",
+      "list-class-documents",
+      "generate-fiches",
+      "read-document",
     ];
     if (!actions.includes(action)) return reply({ ok: false, erreur: "unknown_action" }, 400, origin);
 
@@ -954,6 +1214,24 @@ Deno.serve(async (request: Request) => {
         break;
       case "change-class":
         result = await changerClasseEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "read-dossier":
+        result = await lireDossierEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "produce-fiche":
+        result = await produireFicheEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "save-dossier":
+        result = await enregistrerDossierEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "list-class-documents":
+        result = await listerDocumentsClasse(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "generate-fiches":
+        result = await genererFichesEleves(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "read-document":
+        result = await lireDocumentEleve(config.base, config.serviceHeaders, actor, data);
         break;
       default:
         return reply({ ok: false, erreur: "unknown_action" }, 400, origin);
