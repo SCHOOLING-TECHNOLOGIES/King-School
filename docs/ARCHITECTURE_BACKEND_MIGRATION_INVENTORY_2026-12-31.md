@@ -16,10 +16,10 @@
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
 | Edge Functions Lab | `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3 ; toutes `ACTIVE` |
-| Edge Functions Production | Aucune des quatre fonctions n'a été déployée en Production |
+| Edge Functions Production | Ancienne `quota-gate` v1 active, JWT requis ; accepte encore school/parent et role dir seulement. `saas-catalog`, checkout et webhook ne sont pas déployés. Le code v3 et les trois autres fonctions sont candidats dans PR #8 |
 | Vercel | `king-school-frontend`, framework `tanstack-start-lovable`, builds de type `LAMBDAS`, pas encore front-only |
 
-Le Lab a cinq tables qui ne sont pas dans la Production : `roles_attribues`, `documents_eleves`, `demandes_inscription`, `acces_resultats` et `tentatives_publiques`. Elles restent Lab-only sans revue dédiée et approbation explicite.
+Le Lab a cinq tables qui ne sont pas dans la Production : `roles_attribues`, `documents_eleves`, `demandes_inscription`, `acces_resultats` et `tentatives_publiques`. `roles_attribues` est une dépendance multi-espace préparée pour Production par les migrations 20261230061228/61409 dans PR #8 ; les quatre autres tables restent Lab-only sans revue dédiée et approbation explicite.
 
 L'export complet des journaux de migrations se trouve dans `docs/INVENTAIRE_MIGRATIONS_SUPABASE_2026-12-31.md`.
 
@@ -60,7 +60,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 - Le front-end utilise `src/lib/saas-catalog.ts` avec `createClientOnlyFn` et `supabase.functions.invoke("saas-catalog")`.
 - `AbonnementPanel` reçoit l'ID de l'établissement actif ; il scinde le cache React Query par école. Le backend revalide le JWT et tous les droits. Le navigateur n'utilise plus `user_roles.maybeSingle()`, qui était incompatible avec les comptes multi-rôles/multi-écoles.
 - Le panneau n'est proposé qu'aux rôles Préfet et DA. Parent ne voit pas de souscription ni de contribution numérique.
-- CI #157 à #163 : SUCCESS. Les tests, Deno, compilation et scan des assets sont verts. Aucun appel HTTP Edge authentifié avec un vrai compte de test n'est encore déclaré réussi.
+- CI #199 et #203 (PR #6) : SUCCESS. Les CI #200–#205 ont été lancées pour les nouveaux fichiers PR #8 ; #204 était en cours et #205 queued au dernier contrôle. Les quatre fonctions sont vérifiées Deno, les helpers OPT testés, le build et le scan des assets réussis sur la tête PR #6. Aucun appel HTTP Edge authentifié avec un vrai compte de test n'est encore déclaré réussi.
 
 ### 2. `quota-gate`
 
@@ -97,6 +97,18 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 ### Endpoint retiré
 
 `flexmobile-webhook` est un endpoint de retrait qui renvoie `410 FLEXMOBILE_RETIRED`. Il ne traite pas de paiement ou de webhook actif. L'historique des tables FlexMobile est conservé ; OPT Gateway est seulement le prestataire cible des nouveaux flux.
+
+### Edge Function Production préexistante — `quota-gate` v1
+
+Production possède déjà une ancienne fonction `quota-gate` active (version 1, `verify_jwt=true`, SHA `61cfd7d181ffabd616e719ef7af65ed2424449ff128a862d62091884353a27f9`). Son code utilise les variables historiques `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`, accepte `audience=school|parent`, exige le rôle Parent pour le chemin Parent et le seul rôle Préfet `dir` pour le chemin école. Elle vérifie aussi que le demandeur est le titulaire de l'abonnement école. La RPC Production `ks3_consume_quota` permet toujours les audiences school/parent et son EXECUTE est limité à `service_role`.
+
+Au contrôle du 31 décembre :
+- l'enum `app_role` Production ne contient ni `admin` ni `minedu_admin` ;
+- `roles_attribues` n'existe pas en Production ;
+- `user_roles` contient zéro ligne ;
+- les six définitions quota Production sont toutes audience `school`, les plans/souscriptions/usages sont à zéro.
+
+Cette v1 n'est donc pas identique à la règle produit school-only et Préfet/DA. Ne pas la remplacer isolément : PR #8 prépare d'abord les deux migrations de rôles/espaces, les migrations SaaS/quota et les quatre Edge Functions candidates. Aucune migration ou fonction candidate PR #8 n'a été appliquée/déployée en Production.
 
 ## Recette SaaS exécutée dans le Lab
 
@@ -216,3 +228,13 @@ Le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true` ne doit être activé qu'après avo
 - Le seul motif `whsec_` détecté est le secret synthétique de test dans `optgateway.test.ts` ; il ne sert qu'à signer les tests locaux Deno.
 - `.env.example` contient uniquement des variables vides ; `.gitignore` ignore `.env`, fichiers de clés privées et configurations locales.
 - Limite de l'audit : ce scan de fichiers actuels ne constitue pas un audit forensique complet de chaque ancien commit. Vérifier GitHub Secret Scanning / Push Protection et révoquer tout vrai secret qui aurait été commité dans le passé avant de considérer l'historique comme assaini.
+
+
+## Préparation Production dans PR #8 — contrôle du 31 décembre
+
+PR #8 contient désormais :
+- les prérequis `20261230061228_add_admin_and_minedu_app_roles` et `20261230061409_school_spaces_parent_prof_and_bulletin_domain` ;
+- les migrations privilèges, index FK, tarifs SaaS, quota school-only et cinq migrations OPT ;
+- les quatre Edge Functions `quota-gate`, `saas-catalog`, `saas-checkout`, `saas-opt-webhook`, helper HMAC, tests et workflow Deno.
+
+Tous ces changements restent des candidats. Le journal Production demeure à 14 migrations ; les Edge Functions présentes en Production se limitent à l'ancienne `quota-gate` v1. La Preview liée à `main` est toujours `MIGRATIONS_FAILED`, donc aucun merge ni déploiement ne doit être fait avant réparation de la Preview et revue des DDL.
