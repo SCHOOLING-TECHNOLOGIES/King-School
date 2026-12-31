@@ -64,3 +64,26 @@ export function normaliserStatistiquesMinistere(value: unknown): StatistiquesMin
 
   return value as unknown as StatistiquesMinistere;
 }
+
+
+/**
+ * Release gate: keep Ministry statistics unavailable until an explicit reviewed
+ * code change follows formal approval. Environment flags alone must never open
+ * this endpoint.
+ */
+const MINISTERE_STATS_RELEASE_APPROVED = false;
+
+export function ministereStatsFlagsApproved(
+  enabledFlag: string | undefined,
+  policyApprovedFlag: string | undefined,
+): boolean {
+  return enabledFlag === "true" && policyApprovedFlag === "true";
+}
+
+export function ministereStatsReleaseAllowed(
+  enabledFlag: string | undefined,
+  policyApprovedFlag: string | undefined,
+): boolean {
+  return MINISTERE_STATS_RELEASE_APPROVED &&
+    ministereStatsFlagsApproved(enabledFlag, policyApprovedFlag);
+}
