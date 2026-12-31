@@ -15,12 +15,12 @@ Référence d'architecture : `docs/ARCHITECTURE_DEPLOIEMENT_FRONT_BACK_2026-12-3
 - Le code applicatif utilise toujours TanStack Start `createServerFn` pour les handlers serveur.
 - Le scan des 13 modules `*.functions.ts` a identifié **87 appels `createServerFn`**.
 - Sept modules `*.server.ts` portent des dépendances serveur partagées.
-- Supabase Security Lab (`rwlauafxswyuxwortzeo`) : projet actif, **0 Edge Function déployée** au contrôle.
+- Supabase Security Lab (`rwlauafxswyuxwortzeo`) : projet actif, **1 Edge Function active** depuis le 31 décembre 2026 (`quota-gate`, version 1, `verify_jwt=true`). Les 87 handlers `createServerFn` TanStack restent à migrer par domaines ; `quota-gate` est une première fonction indépendante, pas la migration complète du backend.
 - La liste des tables contient 35 tables dans le Lab et 30 en Production. Le Lab dispose de cinq tables supplémentaires : `roles_attribues`, `documents_eleves`, `demandes_inscription`, `acces_resultats` et `tentatives_publiques`. Elles ne sont pas à appliquer en Production sans revue dédiée et approbation explicite.
 - La branche Supabase liée `main` du projet Production demeure `MIGRATIONS_FAILED`.
 - Le projet Vercel `king-school-frontend` est `live: false`, framework `tanstack-start-lovable`. Les déploiements historiques contrôlés sont des previews (`target: null`), pas des déploiements Production. Le réglage de désactivation des previews a été soumis après le dernier déploiement observé ; aucun nouveau déploiement ne doit être créé avant la séparation du front.
 - Dans Vercel, `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` sont ciblées Development seulement ; les variables publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` sont ciblées Preview seulement. Aucune clé `service_role` n'est configurée dans Vercel.
-- Le workflow HTTP Playwright est présent. Les runs #10 à #16 ont échoué avant checkout/serveur/tests, au garde-fou de présence du seul secret GitHub `SUPABASE_SERVICE_ROLE_KEY`. Aucun handler HTTP n'a été appelé par ces runs. Le workflow de vérification générale #99 est SUCCESS.
+- Le workflow HTTP Playwright est présent. Les runs #26, #28, #29 et #31 ont échoué avant checkout/serveur/tests, au garde-fou de présence du seul secret GitHub `SUPABASE_SERVICE_ROLE_KEY`. Aucun handler HTTP n'a été appelé par ces runs. Les workflows de vérification générale #106 (PR #8) et #107 (PR #6) sont SUCCESS sur les têtes correspondantes.
 
 ## Inventaire des handlers TanStack
 
@@ -47,9 +47,11 @@ Modules serveur partagés repérés : `comptes.server.ts`, `dossiers.server.ts`,
 
 ### `quota-gate`
 
-Le code est présent dans `supabase/functions/quota-gate/index.ts`. Il exige un JWT, valide l'utilisateur dans Auth, vérifie les rôles/établissements et appelle la RPC `ks3_consume_quota`.
+Le code est présent dans `supabase/functions/quota-gate/index.ts` et a été déployé dans le Security Lab le 31 décembre 2026 : statut `ACTIVE`, version 1, `verify_jwt=true`, SHA du bundle `5c4f08e0969916277baf3b5f0b6ae6322897072716b37bbb9aa36ad614096bc9`. La version déployée a été relue via Supabase et correspond au fichier GitHub.
 
-**Blocage vérifié dans le Lab :** les tables `user_roles` et `ks3_subscriptions` existent, mais la RPC `ks3_consume_quota` n'est pas présente. La fonction ne doit donc pas être déployée tant que le contrat de quotas n'a pas été validé et que la RPC versionnée n'a pas été restaurée/testée. Ne pas recréer une RPC en devinant ses règles métier.
+La RPC `public.ks3_consume_quota(text,uuid,uuid,text,integer)` existe dans le Lab et en Production. Elle est `SECURITY DEFINER`, propriétaire `postgres`, et `EXECUTE` n'est accordé qu'à `service_role` ; les rôles `anon` et `authenticated` ne peuvent pas l'exécuter directement. Le handler valide le JWT via Auth, extrait l'identifiant utilisateur depuis le token et n'accepte pas un propriétaire arbitraire transmis par le client. Il contrôle ensuite le rôle Parent/Direction, l'établissement et la souscription avant l'appel RPC via la clé serveur. Aucun test d'appel métier authentifié de la fonction n'est toutefois déclaré réussi faute de jeton synthétique disponible dans le runner.
+
+La configuration CORS actuelle conserve uniquement les origines locales `http://localhost:3000` et `http://localhost:5173` par défaut. Avant toute connexion depuis un front-end déployé, il faudra définir `KS_ALLOWED_ORIGINS` avec l'origine exacte du front, après stabilisation de son domaine. Le déploiement Lab n'implique aucun déploiement Production.
 
 ### `flexmobile-webhook`
 
@@ -63,7 +65,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 4. **Scolarité, classes, élèves et espaces Parent** : migrer les opérations liées aux rôles et aux liens Parent-enfant ; vérifier révocation, bascule d'espace et isolation multi-écoles.
 5. **Évaluations, notes, bulletins et vie scolaire** : migrer en préservant les règles de publication et les scopes professeur/discipline/Parent.
 6. **Finances, horaires, convocations et Ministère** : migrer domaine par domaine avec contrats request/response versionnés.
-7. **Assistant et SaaS/quota** : vérifier d'abord la décision produit et le contrat de quotas ; n'activer aucune RPC obsolète ni paiement retiré.
+7. **Assistant et SaaS/quota** : `quota-gate` est la première Edge Function active dans le Lab ; connecter le front-end au contrat API puis exécuter un test authentifié avec rôles/quotas synthétiques avant d'envisager un déploiement Production. Vérifier d'abord la décision produit ; ne pas réactiver les paiements FlexMobile retirés.
 
 ## Critères de clôture par tranche
 
@@ -95,6 +97,17 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 
 ## Exécution E2E et CI après l’inventaire
 
-- CI de vérification #100 : SUCCESS sur le commit `efbd54330ff0730e59917f579d0659a2dafd98b6`.
-- E2E HTTP #17 et #18 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Les étapes checkout, installation, démarrage du serveur et tests sont SKIPPED ; aucun handler HTTP n'a été exécuté.
-- Une migration Lab-only a ensuite été appliquée et renommée pour correspondre à sa version réelle dans le ledger. Sa CI dédiée reste à lire après le dernier commit.
+- CI de vérification #104 (PR #6), #105 (PR #8), #106 (PR #8) et #107 (PR #6) : SUCCESS sur leurs commits correspondants. Les deux derniers valident aussi les migrations FK ajoutées aux PR.
+- E2E HTTP #26, #28, #29 et #31 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé.
+- `quota-gate` est déployée à part dans le Security Lab (Edge Function active v1, JWT requis). Son code a été relu après déploiement ; le parcours métier authentifié n'a pas encore été exécuté.
+
+
+## Premier endpoint Supabase migré — 31 décembre 2026
+
+- Edge Function `quota-gate` déployée au projet Security Lab (`rwlauafxswyuxwortzeo`) : `ACTIVE`, version 1, `verify_jwt=true`.
+- Source de référence : `supabase/functions/quota-gate/index.ts` sur la branche PR #6.
+- RPC `public.ks3_consume_quota` présente dans le Lab et Production ; exécution limitée à `service_role`, aucune exécution directe par `anon` ou `authenticated`.
+- Les opérations de quota revalident l'identité Auth et les rôles côté fonction avant d'appeler la RPC. La clé administrative reste côté Edge Function et n'est jamais transmise au navigateur.
+- CORS autorise par défaut uniquement localhost:3000/5173 ; renseigner `KS_ALLOWED_ORIGINS` lorsqu'une origine front-end stable existe.
+- Aucun appel métier authentifié de quota n'a encore été exécuté : le test d'intégration doit être ajouté au runner Lab avec des identités et quotas synthétiques.
+- `flexmobile-webhook` demeure un endpoint 410 de retrait, non déployé et non utilisé pour encaisser des paiements.
