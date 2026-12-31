@@ -271,7 +271,7 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 
 ## Dernière exécution — Edge Function statistiques Ministère (31/12/2026)
 
-- `ministere-statistiques` v1 ajoutée au Security Lab Free et active avec JWT obligatoire. Source d'entrée et helper partagé identiques aux fichiers GitHub.
+- `ministere-statistiques` v3 ajoutée au Security Lab Free et active avec JWT obligatoire. Source d'entrée et helper partagé identiques aux fichiers GitHub.
 - RPC `statistiques_ministere()` vérifiée : SECURITY DEFINER ; EXECUTE accordé uniquement à `service_role`, refusé à `anon` et `authenticated`.
 - Validation SQL du payload agrégé : structure requise, types, seuil global et seuils par ville/niveau conformes.
 - Verrou source ajouté : `MINISTERE_STATS_RELEASE_APPROVED=false` bloque l'endpoint indépendamment des secrets Edge Functions existants. Même avec les deux flags d'environnement à `true`, l'accès est refusé tant qu'un commit revu ne lève pas ce verrou. La fonction exige ensuite les flags et le rôle actif `minedu_admin` dans `user_roles` et `roles_attribues`.
