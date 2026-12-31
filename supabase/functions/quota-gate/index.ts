@@ -117,30 +117,33 @@ Deno.serve(async (request: Request) => {
     const roles = await roleResponse.json();
 
     const schoolId = body?.school_id;
-      if (!validUuid(schoolId) || !roles.some((row: { role: string; etablissement_id: string }) =>
-        row.role === "dir" && row.etablissement_id === schoolId)) {
-        return reply({ error: "prefet_role_required" }, 403, origin);
-      }
+    const hasSchoolPayerRole = roles.some(
+      (row: { role: string; etablissement_id: string }) =>
+        ["dir", "admin"].includes(row.role) && row.etablissement_id === schoolId,
+    );
+    if (!validUuid(schoolId) || !hasSchoolPayerRole) {
+      return reply({ error: "school_payer_role_required" }, 403, origin);
+    }
 
-      const schoolUrl = new URL(`${supabaseUrl}/rest/v1/etablissements`);
-      schoolUrl.searchParams.set("select", "actif");
-      schoolUrl.searchParams.set("id", `eq.${schoolId}`);
-      schoolUrl.searchParams.set("limit", "1");
-      const schoolResponse = await fetch(schoolUrl, { headers: serviceHeaders });
-      if (!schoolResponse.ok) return reply({ error: "school_check_failed" }, 503, origin);
-      const schools = await schoolResponse.json();
-      if (!schools.length || schools[0].actif !== true) {
-        return reply({ error: "school_inactive" }, 403, origin);
-      }
+    const schoolUrl = new URL(`${supabaseUrl}/rest/v1/etablissements`);
+    schoolUrl.searchParams.set("select", "actif");
+    schoolUrl.searchParams.set("id", `eq.${schoolId}`);
+    schoolUrl.searchParams.set("limit", "1");
+    const schoolResponse = await fetch(schoolUrl, { headers: serviceHeaders });
+    if (!schoolResponse.ok) return reply({ error: "school_check_failed" }, 503, origin);
+    const schools = await schoolResponse.json();
+    if (!schools.length || schools[0].actif !== true) {
+      return reply({ error: "school_inactive" }, 403, origin);
+    }
 
-      const subUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscriptions`);
-      subUrl.searchParams.set("select", "school_subscriber_user_id");
-      subUrl.searchParams.set("school_id", `eq.${schoolId}`);
-      subUrl.searchParams.set("status", "in.(trial,active,past_due)");
-      subUrl.searchParams.set("limit", "1");
-      const subResponse = await fetch(subUrl, { headers: serviceHeaders });
-      if (!subResponse.ok) return reply({ error: "subscription_check_failed" }, 503, origin);
-      const subscriptions = await subResponse.json();
+    const subUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscriptions`);
+    subUrl.searchParams.set("select", "school_subscriber_user_id");
+    subUrl.searchParams.set("school_id", `eq.${schoolId}`);
+    subUrl.searchParams.set("status", "in.(trial,active,past_due)");
+    subUrl.searchParams.set("limit", "1");
+    const subResponse = await fetch(subUrl, { headers: serviceHeaders });
+    if (!subResponse.ok) return reply({ error: "subscription_check_failed" }, 503, origin);
+    const subscriptions = await subResponse.json();
     if (subscriptions.length && subscriptions[0].school_subscriber_user_id !== user.id) {
       return reply({ error: "subscription_holder_only" }, 403, origin);
     }
