@@ -6,7 +6,7 @@ Projets :
 
 Cet inventaire est un export des journaux `supabase_migrations.schema_migrations` lus via l'intégration Supabase le 31 décembre 2026. Il distingue explicitement les versions appliquées des fichiers candidats présents dans GitHub.
 
-## Security Lab — 23 versions enregistrées
+## Security Lab — 27 versions enregistrées
 
 | Version | Nom |
 |---|---|
@@ -32,7 +32,7 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231094956 | revoke_non_dml_table_privileges |
 | 20261231095418 | add_fk_indexes_after_inventory |
 | 20261231100906 | saas_school_plans_3_6_12 |
-| 20261231101312 | quota_rpc_school_admin_roles |
+| 20261231101312 | quota_rpc_school_admin_roles |\n| 20261231104539 | opt_gateway_checkout_intents_and_webhooks |\n| 20261231104919 | opt_checkout_single_pending_refunds_and_replay |\n| 20261231104933 | fix_opt_gateway_checkout_safety |\n| 20261231105418 | opt_refund_manual_review_no_auto_cancel |
 
 ## Production — 14 versions enregistrées
 
@@ -60,14 +60,14 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231094956 | revoke_non_dml_table_privileges | Appliquée au Lab et proposée pour Production ; non appliquée en Production |
 | 20261231095418 | add_fk_indexes_after_inventory | 43 index créés au Lab ; 40 index candidats pour Production, non appliqués |
 | 20261231100906 | saas_school_plans_3_6_12 | 9 plans catalogues créés au Lab ; candidat Production, non appliqué |
-| 20261231101312 | quota_rpc_school_admin_roles | RPC école uniquement et rôles Préfet/DA au Lab ; candidat Production, non appliqué |
+| 20261231101312 | quota_rpc_school_admin_roles | RPC école uniquement et rôles Préfet/DA au Lab ; candidat Production, non appliqué |\n| 20261231104539 | opt_gateway_checkout_intents_and_webhooks | Table d'intents/RPC school-only au Lab ; candidat Production, non appliqué |\n| 20261231104919 | opt_checkout_single_pending_refunds_and_replay | Expiration 60 min et index un intent ouvert par école ; fichier source reconstruit à partir des effets vérifiés du journal Lab |\n| 20261231104933 | fix_opt_gateway_checkout_safety | Regex URL, expiration, verrou par école et garde-fous de checkout ; candidat Production, non appliqué |\n| 20261231105418 | opt_refund_manual_review_no_auto_cancel | Refund = transaction refunded et revue manuelle, sans annulation automatique des données/abonnement ; source restaurée depuis la définition live Lab |
 
 ## Écarts et garde-fous
 
 - Le Lab et la Production ont des historiques distincts : ne pas réécrire ou fusionner les versions historiques pour forcer une correspondance numérique.
 - Les deux projets ont été contrôlés séparément. Le Lab reste un projet Free indépendant.
 - La branche Supabase liée `main` du projet Production était toujours `MIGRATIONS_FAILED` lors de ce contrôle ; son historique de replay n'est pas réparé par la simple présence d'une PR GitHub.
-- PR #8 reste en brouillon et non fusionnée. Aucun des quatre candidats ci-dessus n'a été appliqué en Production.
+- PR #8 reste en brouillon et non fusionnée. Aucun des huit candidats ci-dessus n'a été appliqué en Production.
 - Les futures migrations doivent utiliser les numéros exacts enregistrés dans le journal Supabase du projet cible. Les tests Lab doivent se terminer avant toute proposition Production.
 - L'inventaire ne remplace pas la revue de chaque fichier SQL ni l'examen des logs de la branche Preview.
 
@@ -77,3 +77,12 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 - Projet Production : liste de migrations Supabase du 31/12/2026.
 - PR #6 : corrections et recettes Lab.
 - PR #8 : historique Production et migrations candidates.
+
+
+## OPT Gateway — contrôle du 31 décembre 2026
+
+- Security Lab : 27 migrations ; Production : 14 migrations. Le journal Production est inchangé.
+- Les versions 20261231104539, 20261231104919, 20261231104933 et 20261231105418 sont appliquées au Lab et candidates de revue dans PR #8 ; elles ne sont pas appliquées en Production.
+- Les fichiers de source des versions 104919 et 105418 ont été restaurés à partir des effets/definitions observés sur le Lab ; ils sont clairement commentés comme sources reconstruites, pas présentés comme des exports binaires historiques.
+- Test SQL checkout/webhook/refund en transaction annulée : success event idempotent, refund marque la transaction comme `refunded` et place l'intent en `review_required` ; l'abonnement reste actif pour décision humaine. Zéro résidu après ROLLBACK.
+- Les fonctions Edge de checkout/webhook sont actives uniquement dans le Lab et fail-closed ; aucune clé marchande n'a été utilisée.
