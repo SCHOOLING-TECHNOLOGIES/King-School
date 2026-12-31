@@ -44,6 +44,8 @@ jobs:
         run: deno check supabase/functions/inscriptions-admin/index.ts
       - name: Vérifier la Edge Function resultats-admin
         run: deno check supabase/functions/resultats-admin/index.ts
+      - name: Vérifier le générateur PDF des bulletins
+        run: deno check supabase/functions/_shared/bulletins-pdf.ts
       - name: Vérifier la Edge Function resultats-public
         run: deno check supabase/functions/resultats-public/index.ts
       - name: Vérifier la Edge Function scolarite-queries
@@ -56,6 +58,8 @@ jobs:
         run: deno test supabase/functions/_shared/inscriptions-admin.test.ts
       - name: Tester les autorisations et règles de saisie des résultats
         run: deno test supabase/functions/_shared/resultats-admin.test.ts
+      - name: Tester la génération PDF des bulletins en Deno
+        run: deno test supabase/functions/_shared/bulletins-pdf.test.ts
       - name: Tester les calculs de la consultation publique des résultats
         run: deno test supabase/functions/_shared/resultats-public.test.ts
       - name: Tester les règles d'accès en lecture Scolarité
