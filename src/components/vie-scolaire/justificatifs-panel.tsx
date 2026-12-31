@@ -9,7 +9,7 @@ import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import type { Contexte } from "@/lib/comptes.functions";
-import { listerEleves } from "@/lib/scolarite.functions";
+import { listerEleves } from "@/lib/scolarite-queries";
 import { creerJustificatif, listerJustificatifs, traiterJustificatif } from "@/lib/vie-scolaire.functions";
 
 const LIBELLES: Record<string, string> = { a_traiter: "À traiter", valide: "Validé", rejete: "Refusé" };
