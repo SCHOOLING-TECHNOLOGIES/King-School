@@ -136,18 +136,6 @@ Deno.serve(async (request: Request) => {
       return reply({ error: "school_inactive" }, 403, origin);
     }
 
-    const subUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscriptions`);
-    subUrl.searchParams.set("select", "school_subscriber_user_id");
-    subUrl.searchParams.set("school_id", `eq.${schoolId}`);
-    subUrl.searchParams.set("status", "in.(trial,active,past_due)");
-    subUrl.searchParams.set("limit", "1");
-    const subResponse = await fetch(subUrl, { headers: serviceHeaders });
-    if (!subResponse.ok) return reply({ error: "subscription_check_failed" }, 503, origin);
-    const subscriptions = await subResponse.json();
-    if (subscriptions.length && subscriptions[0].school_subscriber_user_id !== user.id) {
-      return reply({ error: "subscription_holder_only" }, 403, origin);
-    }
-
     const rpcResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/ks3_consume_quota`, {
       method: "POST",
       headers: { ...serviceHeaders, "content-type": "application/json" },
