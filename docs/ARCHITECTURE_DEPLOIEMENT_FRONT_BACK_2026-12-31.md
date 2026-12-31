@@ -133,7 +133,7 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 - Bundle SHA-256 : `49c88417f836dc763c33ff5be38de238ac700d8cdfc650b11af118613c35432e`. L'entrypoint et le helper `_shared/ministere.ts` servis par Supabase ont été comparés aux fichiers GitHub : correspondance exacte.
 - RPC `public.statistiques_ministere()` : `SECURITY DEFINER`, exécutable par `service_role` seulement ; `anon` et `authenticated` sont refusés.
 - Contrôle de forme JSON et des seuils : succès. Les comptes globaux inférieurs à cinq sont masqués ; les groupes Ville exigent au moins cinq écoles ; les groupes Niveau appliquent le seuil documenté. Les valeurs agrégées n'ont pas été copiées dans ce rapport.
-- Garde-fou applicatif : exige un compte actif avec le rôle unique `minedu_admin` dans `user_roles` et `roles_attribues`, puis exige `KS_MINISTRY_STATS_ENABLED=true` ET `KS_MINISTRY_STATS_POLICY_APPROVED=true`. Ces deux flags n'ont pas été activés ; le endpoint demeure fermé.
+- Garde-fou de release : `MINISTERE_STATS_RELEASE_APPROVED=false` est codé en dur dans `supabase/functions/_shared/ministere.ts`. Même si les deux flags d'environnement existaient déjà, la constante `false` interdit la diffusion. Après accord formel, une ouverture exigera un commit revu qui active la constante ET les deux flags `KS_MINISTRY_STATS_ENABLED=true` / `KS_MINISTRY_STATS_POLICY_APPROVED=true`, en plus du rôle `minedu_admin`. Le connecteur ne permet pas d'inspecter le magasin de secrets Edge Functions ; le verrou source garantit donc la fermeture indépendamment de son état.
 - Aucun compte réel Ministère créé, aucun accès public activé, aucune donnée Production consultée/modifiée et aucune fonction déployée en Production.
 - Validation HTTP avec un JWT `minedu_admin` synthétique et approbation formelle du Ministère restent à exécuter avant activation. Définir aussi `KS_ALLOWED_ORIGINS` lorsque le domaine front-only sera stabilisé.
 
@@ -148,3 +148,10 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 - Aucun compte `minedu_admin` n'existe dans le Lab. Les statistiques réelles observées au Lab sont donc toutes masquées ; aucun test HTTP institutionnel n'est déclaré réussi.
 - Production n'a pas `public.roles_attribues`. Le SQL Production demeure dans `docs/propositions-schema/04_ministere_statistiques_anonymisees.sql`, non exécuté et non placé dans `supabase/migrations/`. Aucun déploiement Edge Production.
 - L'ancien `ministere.functions.ts` a été retiré ; le tableau Ministère appelle désormais `ministere-statistiques`.
+
+
+### Verrouillage de release (mise à jour)
+
+- `ministereStatsReleaseAllowed()` applique la constante source `MINISTERE_STATS_RELEASE_APPROVED=false` avant les deux flags d'environnement.
+- Tests Deno : validation séparée des deux flags, puis preuve que `true/true` ne suffit pas tant que le verrou source reste à `false`.
+- Toute activation future exige un changement de code revu après approbation officielle MINEDU, puis la configuration des deux flags.
