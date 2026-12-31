@@ -66,7 +66,7 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
     Date.parse(derniereTentative.expireLe) <= Date.now()
   );
   const revueManuelle = derniereTentative?.statut === "review_required";
-  const checkoutBloque = Boolean(abonnementActif || tentativeEnCours || revueManuelle);
+  const checkoutBloque = Boolean(data.checkoutBlocked || abonnementActif || tentativeEnCours || revueManuelle);
 
   const lancerCheckout = async () => {
     if (!data.checkoutAvailable || !offre || checkoutPending || checkoutBloque) return;
