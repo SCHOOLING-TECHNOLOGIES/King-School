@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ParentAccueilPanel } from "@/components/dashboard/parent-accueil-panel";
 import { listerEleves } from "@/lib/scolarite-queries";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 
 vi.mock("@tanstack/react-router", async () => {
   const React = await import("react");
