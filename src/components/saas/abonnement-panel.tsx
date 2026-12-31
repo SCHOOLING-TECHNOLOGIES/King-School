@@ -18,12 +18,12 @@ const libellePeriode = (months: number) => {
   return "Année";
 };
 
-export function AbonnementPanel() {
+export function AbonnementPanel({ schoolId }: { schoolId: string }) {
   const [periode, setPeriode] = useState<3 | 6 | 12>(3);
   const hydrated = useHydrated();
   const { data, isPending, error, refetch } = useQuery({
-    queryKey: ["espace-saas"],
-    queryFn: () => obtenirCatalogueSaasEcole(),
+    queryKey: ["espace-saas", schoolId],
+    queryFn: () => obtenirCatalogueSaasEcole(schoolId),
     enabled: hydrated,
   });
 
