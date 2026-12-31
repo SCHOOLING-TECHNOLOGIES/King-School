@@ -17,6 +17,41 @@ function validUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+function defaultKeyFromMap(variableName: string): string | null {
+  const raw = Deno.env.get(variableName);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const key = parsed.default;
+    return typeof key === "string" && key.trim().length > 0 ? key : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSupabaseKeys() {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const publishableKey =
+    defaultKeyFromMap("SUPABASE_PUBLISHABLE_KEYS") ??
+    Deno.env.get("SUPABASE_ANON_KEY") ??
+    null;
+
+  const secretKey = defaultKeyFromMap("SUPABASE_SECRET_KEYS");
+  const legacyServiceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceKey = secretKey ?? legacyServiceRoleKey ?? null;
+
+  if (!supabaseUrl || !publishableKey || !serviceKey) return null;
+
+  // New sb_secret keys must be sent in apikey only. Legacy service_role keys
+  // are JWTs and also retain the Authorization header for backward compatibility.
+  const serviceHeaders: Record<string, string> = { apikey: serviceKey };
+  if (!secretKey && legacyServiceRoleKey) {
+    serviceHeaders.authorization = `Bearer ${legacyServiceRoleKey}`;
+  }
+
+  return { supabaseUrl, publishableKey, serviceHeaders };
+}
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
   if (request.method === "OPTIONS") {
@@ -35,14 +70,13 @@ Deno.serve(async (request: Request) => {
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return reply({ error: "unauthorized" }, 401, origin);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey) return reply({ error: "server_configuration_error" }, 500, origin);
+  const supabaseKeys = getSupabaseKeys();
+  if (!supabaseKeys) return reply({ error: "server_configuration_error" }, 500, origin);
+  const { supabaseUrl, publishableKey, serviceHeaders } = supabaseKeys;
 
   try {
     const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { apikey: anonKey, authorization: `Bearer ${token}` }
+      headers: { apikey: publishableKey, authorization: `Bearer ${token}` }
     });
     if (!userResponse.ok) return reply({ error: "unauthorized" }, 401, origin);
     const user = await userResponse.json();
@@ -60,7 +94,6 @@ Deno.serve(async (request: Request) => {
       return reply({ error: "invalid_request" }, 400, origin);
     }
 
-    const serviceHeaders = { apikey: serviceKey, authorization: `Bearer ${serviceKey}` };
     const roleUrl = new URL(`${supabaseUrl}/rest/v1/user_roles`);
     roleUrl.searchParams.set("select", "role,etablissement_id");
     roleUrl.searchParams.set("user_id", `eq.${user.id}`);
