@@ -40,7 +40,7 @@ Date de décision : 31 décembre 2026
 
 ## État E2E HTTP
 
-Le runner Playwright existe dans `scripts/e2e-http-inscriptions.mjs`. Les workflows GitHub ont échoué au précontrôle parce que `SUPABASE_SERVICE_ROLE_KEY` manque dans l'environnement GitHub `king-school-lab-e2e`. Les handlers HTTP n'ont pas été appelés par ces runs. Aucun parcours HTTP authentifié ou Storage n'est donc déclaré réussi à ce stade.
+Le runner Playwright existe dans `scripts/e2e-http-inscriptions.mjs`. Les runs #54, #59, #60, #61 et #62 ont échoué au précontrôle parce que `SUPABASE_SERVICE_ROLE_KEY` manque dans l'environnement GitHub `king-school-lab-e2e`. Les handlers HTTP n'ont pas été appelés par ces runs. Le workflow est désormais limité aux changements inscription, authentification et Storage. Aucun parcours HTTP authentifié ou Storage n'est donc déclaré réussi à ce stade.
 
 
 ## Première fonction backend migrée — 31 décembre 2026
@@ -69,4 +69,4 @@ Le runner Playwright existe dans `scripts/e2e-http-inscriptions.mjs`. Les workfl
 - Le module client `src/lib/saas-catalog.ts` utilise `createClientOnlyFn`, importe dynamiquement le client Supabase et attend l'hydratation dans le panneau. Aucun nouveau handler métier TanStack n'est ajouté pour cette lecture.
 - Pour zéro élève actif, aucun plan tarifaire n'est renvoyé ; l'interface invite à inscrire au moins un élève actif. Parent ne voit ni abonnement ni contribution numérique.
 - Paiement en ligne fermé : aucun abonnement ni transaction créé, OPT Gateway reste la cible après validation officielle du barème marchand.
-- CI #155, #157, #158, #159 et #160 sont SUCCESS sur leurs commits correspondants ; #160 valide le dernier correctif multi-espace (tests, build et scan des assets).
+- CI #155, #157, #158, #159, #160, #161, #162 et #163 sont SUCCESS sur leurs commits correspondants ; #160 valide le dernier correctif multi-espace (tests, build et scan des assets), #163 valide les documents finaux.
