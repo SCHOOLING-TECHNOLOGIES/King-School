@@ -6,9 +6,9 @@ Source : branche `security/fixes-nonintegrations-2026-12-29`
 
 ## Déploiement
 
-- Fonction : `ministere-statistiques`, version 1, état `ACTIVE`.
+- Fonction : `ministere-statistiques`, version 3, état `ACTIVE`.
 - Vérification JWT de la passerelle Supabase : activée (`verify_jwt=true`).
-- Bundle SHA-256 : `49c88417f836dc763c33ff5be38de238ac700d8cdfc650b11af118613c35432e`.
+- Bundle SHA-256 : `0954449d405c629b5feb2c020c8d4c2bc25866320c4927c05e2a2cbd5d2a3d4b`.
 - Source servie : `supabase/functions/ministere-statistiques/index.ts` et `supabase/functions/_shared/ministere.ts`.
 - Comparaison du contenu servi au dépôt GitHub : les deux fichiers correspondent exactement.
 - Déploiement limité au Security Lab. Aucune fonction ni migration n'a été poussée en Production.
