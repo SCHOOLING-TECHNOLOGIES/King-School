@@ -447,7 +447,11 @@ async function currentContext(
   type EspaceCompte = { role: Role; etablissementId: string | null; etablissementNom: string | null };
   const spaces: EspaceCompte[] = assigned.flatMap((row): EspaceCompte[] => {
     if (!estRoleCompte(row.role)) return [];
-    if (row.etablissement_id === null) return [{ role: row.role, etablissementId: null, etablissementNom: null }];
+    if (row.etablissement_id === null) {
+      return row.role === "plateforme" || row.role === "minedu_admin"
+        ? [{ role: row.role, etablissementId: null, etablissementNom: null }]
+        : [];
+    }
     if (!isUuid(row.etablissement_id) || !names.has(row.etablissement_id)) return [];
     return [{ role: row.role, etablissementId: row.etablissement_id, etablissementNom: names.get(row.etablissement_id) ?? null }];
   }).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) ||
@@ -629,7 +633,8 @@ async function revealPhone(base: string, headers: Record<string, string>, actor:
   if (!isUuid(data.userId)) throw new ErreurMetier("Identifiant de compte invalide.");
   const target = await targetAccount(base, headers, data.userId, actor.role === "dir" ? actor.schoolId : undefined);
   if (!peutGererCompteEdge(actorPayload(actor), target.target)) throw new ErreurMetier("Action non autorisée pour votre profil.");
-  await journal(base, headers, actor, "Numéro de téléphone consulté", target.name);
+  await journal(base, headers, actor, "Numéro de téléphone consulté", target.name,
+    undefined, undefined, target.target.schoolId);
   return { telephone: target.phone };
 }
 
@@ -699,13 +704,14 @@ async function createSchool(base: string, headers: Record<string, string>, actor
       schoolId,
       password: validated.value.password,
     });
+    await journal(base, headers, actor, "École créée", validated.value.name, undefined, {
+      nom: validated.value.name, ville: validated.value.city, prefet: validated.value.prefectName,
+    }, schoolId);
   } catch (error) {
+    if (userId) await adminAuth(base, headers, `/${userId}`, "DELETE").catch(() => null);
     await writeRows(base, headers, "etablissements", "DELETE", { id: `eq.${schoolId}` }).catch(() => []);
     throw error;
   }
-  await journal(base, headers, actor, "École créée", validated.value.name, undefined, {
-    nom: validated.value.name, ville: validated.value.city, prefet: validated.value.prefectName,
-  }, schoolId);
   return { id: schoolId, prefetId: userId };
 }
 
@@ -721,9 +727,14 @@ async function createMinistryAccount(base: string, headers: Record<string, strin
   const id = await createInternalAccount(base, headers, {
     name: data.nom.trim(), phone, role: "minedu_admin", schoolId: null, password: data.motDePasse,
   });
-  await journal(base, headers, actor, "Compte créé", `${data.nom.trim()} · ${LIBELLES.minedu_admin}`, undefined, {
-    nom: data.nom.trim(), telephone: masquerTelephoneCompte(phone), roles: ["minedu_admin"],
-  }, null);
+  try {
+    await journal(base, headers, actor, "Compte créé", `${data.nom.trim()} · ${LIBELLES.minedu_admin}`, undefined, {
+      nom: data.nom.trim(), telephone: masquerTelephoneCompte(phone), roles: ["minedu_admin"],
+    }, null);
+  } catch (error) {
+    await adminAuth(base, headers, `/${id}`, "DELETE").catch(() => null);
+    throw error;
+  }
   return { id };
 }
 
