@@ -1,1 +1,7 @@
 project_id = "movysiygwvockkgxamof"
+
+[functions.inscriptions-public]
+verify_jwt = false
+
+[functions.inscriptions-admin]
+verify_jwt = true
