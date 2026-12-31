@@ -23,7 +23,7 @@ Date de décision : 31 décembre 2026
 
 ### Supabase
 
-- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 31 migrations ; cinq Edge Functions actives : `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v1. Le webhook OPT est public avec vérification HMAC ; les quatre autres exigent un JWT Supabase. `ministere-statistiques` reste fermé tant que les deux flags d'approbation ne sont pas explicitement activés.
+- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 31 migrations ; cinq Edge Functions actives : `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v3. Le webhook OPT est public avec vérification HMAC ; les quatre autres exigent un JWT Supabase. `ministere-statistiques` reste fermé tant que les deux flags d'approbation ne sont pas explicitement activés.
 - Production : `movysiygwvockkgxamof`, 30 tables, 14 migrations ; une ancienne `quota-gate` v1 y est active (JWT requis), avec l'ancien chemin Parent et rôle Préfet seulement. `saas-catalog`, `saas-checkout` et `saas-opt-webhook` n'y sont pas déployées. Les quatre fonctions mises à jour sont candidates dans PR #8.
 - La branche Supabase liée `main` reste `MIGRATIONS_FAILED`.
 - La table de migrations Production n'a reçu aucune migration candidate PR #8. L'enum `app_role` n'inclut pas encore `admin`/`minedu_admin`, `roles_attribues` est absente et `matieres.domaine` manque ; ces deux migrations préalables sont maintenant dans PR #8. `user_roles` contenait zéro ligne au dernier contrôle.
@@ -129,8 +129,8 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 
 ## Mise à jour — Edge Function des statistiques anonymisées du Ministère (31 décembre 2026)
 
-- Fonction déployée uniquement dans le Security Lab : `ministere-statistiques` v1, `ACTIVE`, `verify_jwt=true`.
-- Bundle SHA-256 : `49c88417f836dc763c33ff5be38de238ac700d8cdfc650b11af118613c35432e`. L'entrypoint et le helper `_shared/ministere.ts` servis par Supabase ont été comparés aux fichiers GitHub : correspondance exacte.
+- Fonction déployée uniquement dans le Security Lab : `ministere-statistiques` v3, `ACTIVE`, `verify_jwt=true`.
+- Bundle SHA-256 : `0954449d405c629b5feb2c020c8d4c2bc25866320c4927c05e2a2cbd5d2a3d4b`. L'entrypoint et le helper `_shared/ministere.ts` servis par Supabase ont été comparés aux fichiers GitHub : correspondance exacte.
 - RPC `public.statistiques_ministere()` : `SECURITY DEFINER`, exécutable par `service_role` seulement ; `anon` et `authenticated` sont refusés.
 - Contrôle de forme JSON et des seuils : succès. Les comptes globaux inférieurs à cinq sont masqués ; les groupes Ville exigent au moins cinq écoles ; les groupes Niveau appliquent le seuil documenté. Les valeurs agrégées n'ont pas été copiées dans ce rapport.
 - Garde-fou de release : `MINISTERE_STATS_RELEASE_APPROVED=false` est codé en dur dans `supabase/functions/_shared/ministere.ts`. Même si les deux flags d'environnement existaient déjà, la constante `false` interdit la diffusion. Après accord formel, une ouverture exigera un commit revu qui active la constante ET les deux flags `KS_MINISTRY_STATS_ENABLED=true` / `KS_MINISTRY_STATS_POLICY_APPROVED=true`, en plus du rôle `minedu_admin`. Le connecteur ne permet pas d'inspecter le magasin de secrets Edge Functions ; le verrou source garantit donc la fermeture indépendamment de son état.
