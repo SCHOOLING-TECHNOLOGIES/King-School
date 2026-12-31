@@ -60,7 +60,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 - Le front-end utilise `src/lib/saas-catalog.ts` avec `createClientOnlyFn` et `supabase.functions.invoke("saas-catalog")`.
 - `AbonnementPanel` reçoit l'ID de l'établissement actif ; il scinde le cache React Query par école. Le backend revalide le JWT et tous les droits. Le navigateur n'utilise plus `user_roles.maybeSingle()`, qui était incompatible avec les comptes multi-rôles/multi-écoles.
 - Le panneau n'est proposé qu'aux rôles Préfet et DA. Parent ne voit pas de souscription ni de contribution numérique.
-- CI #199 et #203 (PR #6) : SUCCESS. Les CI #200–#205 ont été lancées pour les nouveaux fichiers PR #8 ; #204 était en cours et #205 queued au dernier contrôle. Les quatre fonctions sont vérifiées Deno, les helpers OPT testés, le build et le scan des assets réussis sur la tête PR #6. Aucun appel HTTP Edge authentifié avec un vrai compte de test n'est encore déclaré réussi.
+- CI PR #6 : #199, #203, #207, #208 et #209 terminés SUCCESS. CI PR #8 : #200 et #202 SUCCESS ; les premiers runs #204–#211 ont échoué pendant l'ajout de la configuration de vérification (runner E2E absent de cette branche, puis scan navigateur à corriger). Après ajout des deux scripts de contrôle dans PR #8, le run #212 est SUCCESS sur la tête actuelle : identifiants de migrations, quatre vérifications Deno, tests HMAC, tests applicatifs, build et scan du bundle navigateur. Aucun appel HTTP Edge authentifié avec un vrai compte de test n'est encore déclaré réussi.
 
 ### 2. `quota-gate`
 
