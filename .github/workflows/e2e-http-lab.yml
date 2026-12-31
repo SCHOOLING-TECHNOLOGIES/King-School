@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - security/fixes-nonintegrations-2026-12-29
+    paths:
+      - "scripts/e2e-http-inscriptions.mjs"
+      - "src/**"
+      - "supabase/migrations-lab/**"
   pull_request:
     branches:
       - product/saas-pilot-2026-12-29
@@ -11,7 +15,6 @@ on:
       - "scripts/e2e-http-inscriptions.mjs"
       - "src/**"
       - "supabase/migrations-lab/**"
-      - ".github/workflows/e2e-http-lab.yml"
   workflow_dispatch:
 
 permissions:
