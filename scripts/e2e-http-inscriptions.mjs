@@ -385,6 +385,61 @@ async function main() {
   assert.ok(pdfBytes.data.size > 0, "Le PDF rangé est vide");
   pass("HTTP authentifié — acceptation, matricule et upload Storage de la fiche PDF");
 
+  // Remplacement depuis le véritable écran Dossier élève : nouvel upload, suppression de l'ancien objet et régénération du PDF.
+  const anciennePhoto = student.photo_url;
+  assert.ok(anciennePhoto, "L'élève accepté n'a pas conservé de photo initiale");
+  await staffAPage.goto(BASE_URL + "/app/eleves");
+  await staffAPage.getByLabel("Rechercher un élève").fill(RUN_PREFIX);
+  const ligneEleve = staffAPage.getByRole("button").filter({ hasText: RUN_PREFIX }).first();
+  await ligneEleve.waitFor({ state: "visible", timeout: 30000 });
+  await ligneEleve.click();
+  await staffAPage.getByRole("button", { name: "Compléter le dossier" }).waitFor({ timeout: 30000 });
+  await staffAPage.getByRole("button", { name: "Compléter le dossier" }).click();
+  const saisieDossier = staffAPage.locator("form").filter({ hasText: "Enregistrer le dossier" });
+  await saisieDossier.getByRole("button", { name: "Enregistrer le dossier" }).waitFor({ timeout: 20000 });
+  const jpegRemplacement = await staffAPage.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas JPEG de remplacement indisponible");
+    context.fillStyle = "#a02040";
+    context.fillRect(0, 0, 32, 32);
+    context.fillStyle = "#ffffff";
+    context.fillRect(5, 5, 22, 22);
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
+  await saisieDossier.locator('input[type="file"]').setInputFiles({
+    name: "king-school-e2e-replacement.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(jpegRemplacement, "base64"),
+  });
+  await saisieDossier.getByRole("button", { name: "Enregistrer le dossier" }).click();
+  await staffAPage.waitForFunction(() => document.body.innerText.includes("Dossier enregistré."), undefined, { timeout: 30000 });
+  const { data: studentAfterReplacement, error: replacementError } = await admin.from("students")
+    .select("photo_url")
+    .eq("id", student.id)
+    .eq("etablissement_id", SCHOOL_A)
+    .single();
+  requireOk(replacementError, "Vérification du remplacement de photo");
+  assert.ok(studentAfterReplacement.photo_url && studentAfterReplacement.photo_url !== anciennePhoto, "Le chemin de la photo n'a pas changé");
+  const anciennePhotoApres = await admin.storage.from(BUCKET).download(anciennePhoto);
+  assert.ok(anciennePhotoApres.error, "L'ancienne photo est encore présente après remplacement");
+  const nouvellePhotoApres = await admin.storage.from(BUCKET).download(studentAfterReplacement.photo_url);
+  requireOk(nouvellePhotoApres.error, "Téléchargement de la nouvelle photo");
+  assert.ok(nouvellePhotoApres.data.size > 0, "La nouvelle photo est vide");
+  const { data: ficheApres, error: ficheApresError } = await admin.from("documents_eleves")
+    .select("chemin")
+    .eq("etablissement_id", SCHOOL_A)
+    .eq("student_id", student.id)
+    .eq("type", "fiche")
+    .single();
+  requireOk(ficheApresError, "Vérification du PDF après remplacement");
+  const pdfApres = await admin.storage.from(BUCKET).download(ficheApres.chemin);
+  requireOk(pdfApres.error, "Téléchargement du PDF régénéré après remplacement");
+  assert.ok(pdfApres.data.size > 0, "Le PDF régénéré est vide");
+  pass("HTTP authentifié — remplacement de photo : nouvel objet lisible, ancien supprimé, PDF régénéré");
+
   const resultsPage = await publicContext.newPage();
   await resultsPage.goto(BASE_URL + "/resultat");
   await resultsPage.getByLabel("Matricule").fill(student.matricule);
