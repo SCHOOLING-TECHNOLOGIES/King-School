@@ -10,7 +10,7 @@ const responseSchema = z.discriminatedUnion("ok", [
 export const sessionAppelSchema = z.object({
   id: z.string().uuid(),
   classeId: z.string().uuid(),
-  date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   periode: z.string(),
   nombreSaisis: z.number().int().nonnegative(),
   presents: z.number().int().nonnegative(),
@@ -33,7 +33,7 @@ export const presenceParentSchema = z.object({
   nom: z.string(),
   matricule: z.string(),
   lignes: z.array(z.object({
-    date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     periode: z.string(),
     statut: z.enum(["P", "R", "J", "A"]),
   }).strict()),
@@ -42,7 +42,7 @@ export const presenceParentSchema = z.object({
 export const incidentSchema = z.object({
   id: z.string().uuid(),
   student_id: z.string().uuid(),
-  date_incident: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  date_incident: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   type: z.enum(["retard_repetitif", "absence_non_justifiee", "perturbation", "comportement", "autre"]),
   motif: z.string(),
   statut: z.enum(["a_valider", "valide", "rejete"]),
@@ -55,7 +55,7 @@ export const sanctionSchema = z.object({
   incident_id: z.string().uuid(),
   student_id: z.string().uuid(),
   type: z.enum(["observation", "avertissement", "retenue", "exclusion"]),
-  date_sanction: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  date_sanction: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   motif: z.string(),
   created_at: z.string().datetime(),
 }).strict();
@@ -64,7 +64,7 @@ export const justificatifSchema = z.object({
   id: z.string().uuid(),
   student_id: z.string().uuid(),
   parent_user_id: z.string().uuid(),
-  date_absence: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  date_absence: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   texte: z.string(),
   statut: z.enum(["a_traiter", "valide", "rejete"]),
   reponse: z.string(),
