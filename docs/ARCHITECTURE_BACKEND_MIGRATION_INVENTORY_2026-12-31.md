@@ -173,3 +173,12 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 - Le cache React Query est désormais indexé par l'ID d'établissement pour éviter de réutiliser un tarif entre espaces.
 - Trois appels de catalogue (3, 6 et 12 mois) fournissent les trois périodicités. Aucun bouton ou flux de paiement n'est activé.
 - CI #157 était queued au dernier contrôle après le correctif multi-espace ; résultat à lire avant clôture.
+
+
+## Dernier contrôle multi-espace — 31 décembre 2026
+
+- Le contexte du compte expose un établissement actif et une liste d'espaces attribués ; le composant transmet seulement l'ID de l'établissement actif sélectionné.
+- Le module navigateur `src/lib/saas-catalog.ts` est protégé par `createClientOnlyFn` et utilise `supabase.functions.invoke("saas-catalog")`. Il ne sélectionne plus arbitrairement un seul rôle via `user_roles.maybeSingle()`.
+- L'Edge Function vérifie côté serveur que le JWT, le profil, l'établissement et le rôle Préfet/DA sont actifs et cohérents dans le scope demandé.
+- CI #160 SUCCESS sur le dernier commit d'intégration catalogue ; Deno, 106 tests, build et scan des assets navigateur sont verts.
+- L'appel Edge Function avec un JWT synthétique réel n'a pas encore été exécuté ; ne pas confondre CI build ou tests SQL avec une recette HTTP authentifiée.
