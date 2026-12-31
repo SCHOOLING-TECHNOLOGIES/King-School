@@ -11,16 +11,44 @@ export interface OffreSaasCatalogue {
   maxEleves: number | null;
 }
 
+export interface AbonnementSaasActif {
+  statut: "trial" | "active" | "past_due";
+  finPeriode: string;
+  nomFormule: string;
+  periodeMois: number;
+}
+
+export interface DerniereTentativeSaas {
+  statut: "created" | "checkout_created" | "succeeded" | "failed" | "expired" | "cancelled" | "review_required";
+  periodeMois: number;
+  creeLe: string;
+  expireLe: string | null;
+}
+
 export interface CatalogueSaasEcole {
   offres: OffreSaasCatalogue[];
   effectifActif: number;
   checkoutAvailable: boolean;
+  abonnementActif: AbonnementSaasActif | null;
+  derniereTentative: DerniereTentativeSaas | null;
 }
 
 type CatalogueResponse = {
   active_student_count: number;
   checkout_available?: boolean;
   pricing_available?: boolean;
+  current_subscription?: {
+    status: "trial" | "active" | "past_due";
+    current_period_end: string;
+    plan_name: string;
+    billing_period_months: number;
+  } | null;
+  last_checkout?: {
+    status: DerniereTentativeSaas["statut"];
+    billing_period_months: number;
+    created_at: string;
+    expires_at: string | null;
+  } | null;
   plan?: {
     plan_id: string;
     plan_code: string;
@@ -68,6 +96,18 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
       return {
         effectifActif: resultat.active_student_count,
         checkoutAvailable: resultat.checkout_available === true,
+        abonnementActif: resultat.current_subscription ? {
+          statut: resultat.current_subscription.status,
+          finPeriode: resultat.current_subscription.current_period_end,
+          nomFormule: resultat.current_subscription.plan_name,
+          periodeMois: resultat.current_subscription.billing_period_months,
+        } satisfies AbonnementSaasActif : null,
+        derniereTentative: resultat.last_checkout ? {
+          statut: resultat.last_checkout.status,
+          periodeMois: resultat.last_checkout.billing_period_months,
+          creeLe: resultat.last_checkout.created_at,
+          expireLe: resultat.last_checkout.expires_at,
+        } satisfies DerniereTentativeSaas : null,
         offre: null,
       };
     }
@@ -89,6 +129,18 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
     return {
       effectifActif: resultat.active_student_count,
       checkoutAvailable: resultat.checkout_available === true,
+      abonnementActif: resultat.current_subscription ? {
+        statut: resultat.current_subscription.status,
+        finPeriode: resultat.current_subscription.current_period_end,
+        nomFormule: resultat.current_subscription.plan_name,
+        periodeMois: resultat.current_subscription.billing_period_months,
+      } satisfies AbonnementSaasActif : null,
+      derniereTentative: resultat.last_checkout ? {
+        statut: resultat.last_checkout.status,
+        periodeMois: resultat.last_checkout.billing_period_months,
+        creeLe: resultat.last_checkout.created_at,
+        expireLe: resultat.last_checkout.expires_at,
+      } satisfies DerniereTentativeSaas : null,
       offre: {
         id: plan.plan_id,
         code: plan.plan_code,
@@ -104,14 +156,19 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
 
   const effectifs = new Set(reponses.map((reponse) => reponse.effectifActif));
   const checkoutFlags = new Set(reponses.map((reponse) => reponse.checkoutAvailable));
-  if (effectifs.size !== 1 || checkoutFlags.size !== 1) {
-    throw new Error("L’effectif a changé pendant le calcul. Actualisez les tarifs.");
+  const billingSnapshots = new Set(reponses.map((reponse) =>
+    JSON.stringify([reponse.abonnementActif, reponse.derniereTentative])
+  ));
+  if (effectifs.size !== 1 || checkoutFlags.size !== 1 || billingSnapshots.size !== 1) {
+    throw new Error("L’effectif ou l’état du paiement a changé pendant le calcul. Actualisez les tarifs.");
   }
 
   return {
     offres: reponses.flatMap((reponse) => reponse.offre ? [reponse.offre] : []),
     effectifActif: reponses[0]?.effectifActif ?? 0,
     checkoutAvailable: reponses[0]?.checkoutAvailable ?? false,
+    abonnementActif: reponses[0]?.abonnementActif ?? null,
+    derniereTentative: reponses[0]?.derniereTentative ?? null,
   };
 });
 
