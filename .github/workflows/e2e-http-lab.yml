@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - security/fixes-nonintegrations-2026-12-29
+  pull_request:
+    branches:
+      - product/saas-pilot-2026-12-29
+    paths:
+      - "scripts/e2e-http-inscriptions.mjs"
+      - "src/**"
+      - "supabase/migrations-lab/**"
+      - ".github/workflows/e2e-http-lab.yml"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +40,7 @@ jobs:
       - name: Vérifier les secrets et l'URL du seul Lab autorisé
         shell: bash
         run: |
+          set -euo pipefail
           missing=()
           [[ -n "$SUPABASE_URL" ]] || missing+=("SUPABASE_URL")
           [[ -n "$SUPABASE_PUBLISHABLE_KEY" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY")
@@ -42,7 +51,7 @@ jobs:
             exit 1
           fi
 
-          if [[ "$SUPABASE_URL" != "https://rwlauafxswyuxwortzeo.supabase.co" ]]; then
+          if [[ "${SUPABASE_URL%/}" != "https://rwlauafxswyuxwortzeo.supabase.co" ]]; then
             echo "::error::Refus de lancer la recette : SUPABASE_URL ne pointe pas vers King School Security Lab."
             exit 1
           fi
@@ -70,6 +79,7 @@ jobs:
       - name: Démarrer l'application connectée uniquement au Lab
         shell: bash
         run: |
+          set -euo pipefail
           bun run dev --host 127.0.0.1 --port 4173 --strictPort > /tmp/king-school-vite.log 2>&1 &
           echo $! > /tmp/king-school-vite.pid
 
@@ -108,11 +118,13 @@ jobs:
             echo "Aucun rapport E2E généré." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Publier le rapport sans données d'authentification
+      - name: Publier le rapport E2E et le journal serveur
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: king-school-http-e2e-report
-          path: /tmp/king-school-e2e-result.json
-          if-no-files-found: ignore
+          path: |
+            /tmp/king-school-e2e-result.json
+            /tmp/king-school-vite.log
+          if-no-files-found: warn
           retention-days: 14
