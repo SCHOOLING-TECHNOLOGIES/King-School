@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertNotEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "jsr:@std/assert@1";
 
 import { normaliserStatistiquesMinistere } from "./ministere.ts";
 
@@ -88,5 +88,5 @@ Deno.test("rejects extra potentially identifying fields", () => {
     schools: [{ name: "Sensitive School", id: "uuid" }],
   });
 
-  assertNotEquals(stats, null);
+  assertEquals(stats, null);
 });
