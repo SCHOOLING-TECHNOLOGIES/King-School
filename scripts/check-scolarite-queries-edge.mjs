@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const endpoint = process.env.KS_SCOLARITE_QUERIES_URL ??
   "https://rwlauafxswyuxwortzeo.supabase.co/functions/v1/scolarite-queries";
 
-async function preflight(origin: string) {
+async function preflight(origin) {
   return await fetch(endpoint, {
     method: "OPTIONS",
     headers: {
