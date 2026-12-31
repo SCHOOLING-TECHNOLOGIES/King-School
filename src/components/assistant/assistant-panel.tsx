@@ -11,7 +11,7 @@ import { useEnLigne } from "@/hooks/use-en-ligne";
 import { SUJETS, sujetsDe } from "@/lib/assistant";
 import { cleMemoire, ecrireMemoire, lireMemoire, type Echange } from "@/lib/assistant-memoire";
 import { interrogerAssistant } from "@/lib/assistant-client";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 import { ongletsDe, type Role } from "@/lib/roles";
 
 export function AssistantPanel({ compte, role }: { compte: Contexte; role: Role }) {
