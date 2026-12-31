@@ -8,7 +8,7 @@ Projet : `rwlauafxswyuxwortzeo` (Free)
 
 | Fonction | État | Version | JWT Supabase | SHA du bundle |
 |---|---|---:|---|---|
-| `saas-checkout` | ACTIVE | 2 | requis | `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638` |
+| `saas-checkout` | ACTIVE | 2 | requis | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` |
 | `saas-opt-webhook` | ACTIVE | 3 | non, HMAC requis | `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec` |
 
 Les deux sources d'entrée et le helper partagé `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
@@ -99,3 +99,10 @@ Documentation officielle : https://docs.optgateway.com/ et https://docs.optgatew
 | `quota-gate` | v3 | `7531bd713777567aeebae26bf26c869fdcf232c5132735bf01631d9bf1b9659` | oui |
 
 Le run GitHub Actions #199 est SUCCESS sur la tête actuelle de PR #6 : Deno check, tests de signatures HMAC, tests unitaires applicatifs, build et contrôle des bundles sans secret serveur. PR #8 run #196 est également SUCCESS.
+
+
+## Situation Production — distinction du code candidat
+
+- Production possède une ancienne `quota-gate` v1 active (JWT obligatoire), qui accepte encore Parent et ne reconnaît que le rôle Préfet `dir`. Les six définitions quota Production sont school-only mais le code RPC accepte toujours les deux audiences.
+- PR #8 versionne les prérequis rôles/espaces (20261230061228 et 20261230061409), les cinq migrations OPT, le catalogue/quota, et les quatre fonctions Edge avec helper/tests. Aucun changement n'a été appliqué en Production.
+- Le domaine Production reste en attente : Preview Supabase liée à `main` = `MIGRATIONS_FAILED`; rôle enum `admin`/table `roles_attribues` absents. Les quatre fonctions candidates ne doivent pas être déployées avant les migrations et tests Preview.
