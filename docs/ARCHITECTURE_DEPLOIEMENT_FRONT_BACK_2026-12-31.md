@@ -16,8 +16,8 @@ Date de décision : 31 décembre 2026
 - La redirection Vercel historique de `/` vers `/pilot3/application/index.html` a été retirée du dépôt ; la preview de vérification a alors servi la page d'accueil en HTTP 200.
 - Les previews Vercel ont été désactivées temporairement afin de ne plus republier le runtime full-stack actuel avant la séparation. Aucune cible Production n'a été déployée.
 - Les variables Vercel non préfixées `VITE_` (`SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`) sont restreintes à Development. Les variables publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` demeurent les seules prévues pour le futur front-end Preview.
-- Le projet Supabase Security Lab Free contient le schéma de recette, ses règles RLS et son bucket privé. Lors du contrôle du 31 décembre, aucune Supabase Edge Function n'était encore déployée dans ce Lab.
-- Les handlers applicatifs sont actuellement définis dans le dépôt sous forme de fonctions serveur TanStack (`createServerFn`) et de modules `*.server.ts`. Ils ne sont pas encore portés en Supabase Edge Functions.
+- Le projet Supabase Security Lab Free contient le schéma de recette, ses règles RLS et son bucket privé. Depuis le 31 décembre 2026, une première Supabase Edge Function `quota-gate` y est active (version 1, `verify_jwt=true`). La RPC `ks3_consume_quota` existe et n'est exécutable directement que par `service_role`. Les autres handlers TanStack restent à migrer.
+- La majorité des handlers applicatifs sont encore définis dans le dépôt sous forme de fonctions serveur TanStack (`createServerFn`) et de modules `*.server.ts` : l'inventaire recense 87 appels `createServerFn` dans 13 modules, plus sept modules `*.server.ts`. `quota-gate` est la première fonction migrée indépendamment. Les opérations d'inscription, scolarité, notes, bulletins, vie scolaire, Storage et PDF ne sont pas encore migrées en totalité.
 
 ## Garde-fous
 
@@ -30,12 +30,21 @@ Date de décision : 31 décembre 2026
 ## Étapes avant une preview front-end
 
 1. Cartographier les appels `createServerFn` et séparer les responsabilités UI, accès aux données et opérations privilégiées.
-2. Migrer les opérations serveur nécessaires vers Supabase Edge Functions ou un accès direct Supabase strictement protégé par RLS.
+2. Poursuivre la migration domaine par domaine. `quota-gate` est la première fonction déployée au Lab ; les prochains domaines prioritaires sont identité/autorisation, inscriptions/résultats publics, Storage/dossiers et bulletins Parent. Tout accès direct Supabase doit être strictement protégé par RLS.
 3. Adapter le navigateur à l'API Supabase publique et à ses réponses ; aucun secret serveur ne doit atteindre le client.
 4. Construire un artefact front-end statique (ou vérifier explicitement qu'aucune Serverless Function n'est créée par le build Vercel).
 5. Réactiver une preview Vercel et vérifier le type de déploiement, l'absence de handlers backend, les routes front-end et la connexion au Lab.
-6. Reprendre la recette HTTP sur le Lab avec des identités et données synthétiques, puis nettoyer et vérifier les données de test.
+6. Définir `KS_ALLOWED_ORIGINS` pour le domaine du futur front (actuellement CORS `quota-gate` ne permet que localhost), puis reprendre la recette HTTP sur le Lab avec des identités et données synthétiques, vérifier le chemin de consommation quota et nettoyer les données de test.
 
 ## État E2E HTTP
 
 Le runner Playwright existe dans `scripts/e2e-http-inscriptions.mjs`. Les workflows GitHub ont échoué au précontrôle parce que `SUPABASE_SERVICE_ROLE_KEY` manque dans l'environnement GitHub `king-school-lab-e2e`. Les handlers HTTP n'ont pas été appelés par ces runs. Aucun parcours HTTP authentifié ou Storage n'est donc déclaré réussi à ce stade.
+
+
+## Première fonction backend migrée — 31 décembre 2026
+
+- `quota-gate` est déployée et active dans Supabase Security Lab (version 1, JWT obligatoire). La source de vérité reste GitHub : `supabase/functions/quota-gate/index.ts`.
+- La RPC `ks3_consume_quota` existe dans les deux projets Supabase. Son droit EXECUTE est limité à `service_role`; ni `anon` ni `authenticated` n'ont d'exécution directe.
+- La fonction valide le jeton utilisateur via Auth et recontrôle Parent/Direction + établissement avant d'appeler le service de quota.
+- L'origine CORS reste locale par défaut (`localhost:3000`, `localhost:5173`). L'origine exacte du front devra être ajoutée à `KS_ALLOWED_ORIGINS` quand le domaine front-only sera stabilisé.
+- Le déploiement concerne uniquement le Security Lab ; aucune fonction n'a été déployée en Production.
