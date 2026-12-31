@@ -32,6 +32,8 @@ jobs:
         run: node scripts/check-no-legacy-scolarite-imports.mjs
       - name: Vérifier l'absence d'import de l'ancien module Vie scolaire
         run: node scripts/check-no-legacy-vie-scolaire-imports.mjs
+      - name: Vérifier l'absence d'import de l'ancien module Dossiers
+        run: node scripts/check-no-legacy-dossiers-imports.mjs
       - name: Vérifier l'absence des anciens modules TanStack résultats/bulletins
         run: node scripts/check-no-legacy-results-imports.mjs
       - name: Installer Deno
