@@ -124,6 +124,7 @@ Deno.serve(async (request: Request) => {
 
     const userResponse = await fetch(`${keys.url}/auth/v1/user`, {
       headers: { apikey: keys.publishable, authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
     });
     if (!userResponse.ok) return reply({ error: "unauthorized" }, 401, origin);
     const user = await readJson(userResponse);
@@ -138,6 +139,7 @@ Deno.serve(async (request: Request) => {
         p_billing_period_months: period,
         p_request_id: requestId,
       }),
+      signal: AbortSignal.timeout(8000),
     });
     const intent = await readJson(intentResponse);
     if (!intentResponse.ok || !intent?.intent_id || !intent?.reference || !Number.isSafeInteger(intent?.amount_minor)) {
@@ -191,7 +193,15 @@ Deno.serve(async (request: Request) => {
     }
 
     let sessionUrl: URL;
-    try { sessionUrl = new URL(session?.url); } catch { return reply({ error: "invalid_gateway_response" }, 502, origin); }
+    try {
+      sessionUrl = new URL(session?.url);
+    } catch {
+      // A successful provider request with an unreadable/missing session URL is
+      // ambiguous: the provider may already have created a payable session.
+      // Quarantine the intent to prevent an automatic second checkout.
+      await quarantineIntent("invalid_gateway_response");
+      return reply({ error: "invalid_gateway_response" }, 502, origin);
+    }
     if (sessionUrl.origin !== "https://pay.optgateway.com" ||
         !sessionUrl.pathname.startsWith("/pay/") ||
         typeof session?.id !== "string" ||
@@ -216,6 +226,7 @@ Deno.serve(async (request: Request) => {
         p_provider_session_id: session.id,
         p_checkout_url: session.url,
       }),
+      signal: AbortSignal.timeout(8000),
     });
     if (!attachResponse.ok) {
       await quarantineIntent("checkout_session_persist_failed");
