@@ -2,7 +2,7 @@
 
 Date : 31 décembre 2026  
 Projet : King School Security Lab (`rwlauafxswyuxwortzeo`) — Free  
-Migration : `20261231103000_saas_school_plans_3_6_12`
+Migration : `20261231100906_saas_school_plans_3_6_12`
 
 ## Décisions produit reprises
 
@@ -28,9 +28,16 @@ Les prix sont stockés en cents USD nets à recevoir par SCHOOLING TECHNOLOGIES 
 - La table garde son ancien nom `ks3_flexmobile_*` pour préserver les références ; aucun historique n'est supprimé.
 - Une fonction SQL serveur-only `ks3_resolve_school_plan(active_student_count,billing_period_months)` résout le tarif selon l'effectif et la période. Son exécution est réservée à `service_role`.
 
-## Recette
+## Recette exécutée dans le Lab
 
-La migration comporte un bloc de vérification qui contrôle :
+Migration appliquée avec succès le 31 décembre 2026. Vérification post-migration indépendante :
+- 9 plans actifs et école uniquement ;
+- 600 → Essentielle, 601 → Pro, 1 200 → Pro, 1 201 → Premium ;
+- périodes 3/6/12 ;
+- resolver `ks3_resolve_school_plan` réservé à `service_role` (anon/authenticated : EXECUTE=false) ;
+- aucun abonnement, mapping de quota, usage, transaction ou reçu webhook créé.
+
+La migration contient également un bloc transactionnel qui contrôle :
 - 9 plans actifs, école uniquement ;
 - 600 → Essentielle, 601 → Pro, 1 200 → Pro, 1 201 → Premium ;
 - chaque période 3/6/12 mois ;
@@ -50,3 +57,18 @@ La migration comporte un bloc de vérification qui contrôle :
 - Les détails précis des capacités Pro/Premium (rapports avancés, tableaux promoteur multi-sites, permissions personnalisées) restent à traduire en matrice de fonctionnalités avant d'utiliser `ks3_subscription_plan_quotas` ou de créer une nouvelle table de capacités.
 - Les fonctions serveur TanStack `saas.functions.ts` et `comptes.server.ts` déclarent encore l'ancien modèle « pas d'abonnement » ; l'API de lecture des plans et la facturation/checkout restent à migrer.
 - La migration Production correspondante est seulement proposée dans PR #8. Elle n'est pas appliquée. Si des données historiques Parent apparaissent avant son éventuelle application, le précontrôle fera échouer la migration pour imposer une revue manuelle.
+
+
+## État final des tables de facturation après recette
+
+| Table | Lignes |
+|---|---:|
+| `ks3_subscription_plans` | 9 |
+| `ks3_subscriptions` | 0 |
+| `ks3_subscription_plan_quotas` | 0 |
+| `ks3_quota_definitions` | 0 |
+| `ks3_quota_usage` | 0 |
+| `ks3_flexmobile_transactions` | 0 |
+| `ks3_flexmobile_webhook_receipts` | 0 |
+
+Les plans sont un catalogue tarifaire de référence, pas des abonnements souscrits. Aucun paiement et aucun achat ne sont simulés. La table de quotas de plans reste vide parce que la matrice de capacités Pro/Premium et le modèle de fair-use IA ne sont pas encore validés.
