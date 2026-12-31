@@ -84,7 +84,7 @@ Deno.serve(async (request: Request) => {
   if (origin && !origins().includes(origin)) return reply({ error: "origin_not_allowed" }, 403, origin);
 
   const authorization = request.headers.get("authorization");
-  const token = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return reply({ error: "unauthorized" }, 401, origin);
 
   const supabaseKeys = getSupabaseKeys();
@@ -160,7 +160,7 @@ Deno.serve(async (request: Request) => {
     });
     if (!studentsResponse.ok) return reply({ error: "student_count_unavailable" }, 503, origin);
     const contentRange = studentsResponse.headers.get("content-range");
-    const countMatch = contentRange?.match(/\\/(\\d+)$/);
+    const countMatch = contentRange?.match(/\/(\d+)$/);
     if (!countMatch) return reply({ error: "student_count_unavailable" }, 503, origin);
     const activeStudentCount = Number(countMatch[1]);
     if (!Number.isSafeInteger(activeStudentCount) || activeStudentCount < 0) {
