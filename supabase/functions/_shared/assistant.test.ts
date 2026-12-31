@@ -32,7 +32,7 @@ Deno.test("limite les sujets sensibles aux rôles prévus", () => {
 Deno.test("extrait un matricule et des termes de recherche simples", () => {
   assertEquals(termesRecherche("Cherche l'élève KS-26-0004"), ["ks-26-0004"]);
   assertEquals(termesRecherche("Cherche l'élève Aline Mwamba"), ["aline", "mwamba"]);
-  assertEquals(termesRecherche("Montre-moi la fiche"), ["montre"]);
+  assertEquals(termesRecherche("Montre-moi la fiche"), []);
 });
 
 Deno.test("correspond exige que tous les termes se trouvent dans les champs", () => {
