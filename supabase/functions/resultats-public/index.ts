@@ -129,14 +129,14 @@ async function calculerPeriode(
   period: { id: string; annee_scolaire: string; trimestre: number; publiee: boolean },
 ) {
   const [schools, classes, eleves, matieres, evaluations] = await Promise.all([
-    readRows<Array<{ id: string; nom: string; annee_scolaire: string; actif: boolean; resultats_en_ligne: boolean }>>(
+    readRows<{ id: string; nom: string; annee_scolaire: string; actif: boolean; resultats_en_ligne: boolean }>(
       base, headers, "etablissements", {
         select: "id,nom,annee_scolaire,actif,resultats_en_ligne",
         id: `eq.${schoolId}`,
         limit: "1",
       },
     ),
-    readRows<Array<{ id: string }>>(base, headers, "classes", {
+    readRows<{ id: string }>(base, headers, "classes", {
       select: "id",
       id: `eq.${classId}`,
       etablissement_id: `eq.${schoolId}`,
@@ -206,21 +206,21 @@ async function consulter(
   if (!matricule || !code) return { ok: false, erreur: refusal };
 
   const hash = await empreinte(code);
-  const accesses = await readRows<Array<{ student_id: string }>>(base, headers, "acces_resultats", {
+  const accesses = await readRows<{ student_id: string }>(base, headers, "acces_resultats", {
     select: "student_id",
     empreinte: `eq.${hash}`,
     limit: "1",
   });
   if (!accesses[0]?.student_id) return { ok: false, erreur: refusal };
 
-  const students = await readRows<Array<{
+  const students = await readRows<{
     id: string;
     etablissement_id: string;
     classe_id: string | null;
     nom: string;
     postnom: string | null;
     prenom: string;
-  }>>(base, headers, "students", {
+  }>(base, headers, "students", {
     select: "id,etablissement_id,classe_id,nom,postnom,prenom",
     id: `eq.${accesses[0].student_id}`,
     matricule: `eq.${matricule}`,
@@ -230,12 +230,12 @@ async function consulter(
   const student = students[0];
   if (!student) return { ok: false, erreur: refusal };
 
-  const schools = await readRows<Array<{
+  const schools = await readRows<{
     nom: string;
     annee_scolaire: string;
     actif: boolean;
     resultats_en_ligne: boolean;
-  }>>(base, headers, "etablissements", {
+  }>(base, headers, "etablissements", {
     select: "nom,annee_scolaire,actif,resultats_en_ligne",
     id: `eq.${student.etablissement_id}`,
     limit: "1",
@@ -264,7 +264,7 @@ async function consulter(
 
   if (!student.classe_id) return { ok: true, resultats };
 
-  const classes = await readRows<Array<{ id: string; niveau: string; section: string }>>(base, headers, "classes", {
+  const classes = await readRows<{ id: string; niveau: string; section: string }>(base, headers, "classes", {
     select: "id,niveau,section",
     id: `eq.${student.classe_id}`,
     etablissement_id: `eq.${student.etablissement_id}`,
@@ -274,12 +274,12 @@ async function consulter(
   if (!classe) return { ok: true, resultats };
   resultats.classe = `${classe.niveau} ${classe.section}`;
 
-  const periodes = await readRows<Array<{
+  const periodes = await readRows<{
     id: string;
     annee_scolaire: string;
     trimestre: 1 | 2 | 3;
     publiee: boolean;
-  }>>(base, headers, "periodes_scolaires", {
+  }>(base, headers, "periodes_scolaires", {
     select: "id,annee_scolaire,trimestre,publiee",
     etablissement_id: `eq.${student.etablissement_id}`,
     annee_scolaire: `eq.${school.annee_scolaire}`,
