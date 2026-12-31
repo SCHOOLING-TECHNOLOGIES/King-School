@@ -12,10 +12,10 @@
 | Élément | État du 31 décembre 2026 |
 |---|---|
 | GitHub | PR #6 et PR #8 ouvertes, toutes deux en brouillon, aucune fusion |
-| Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 30 migrations enregistrées |
+| Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 31 migrations enregistrées |
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
-| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v1 ; toutes `ACTIVE`, JWT requis sauf webhook HMAC |
+| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v2 ; toutes `ACTIVE`, JWT requis sauf webhook HMAC |
 | Edge Functions Production | Ancienne `quota-gate` v1 active, JWT requis ; accepte encore school/parent et role dir seulement. `saas-catalog`, checkout et webhook ne sont pas déployés. Le code v3 et les trois autres fonctions sont candidats dans PR #8 |
 | Vercel | `king-school-frontend`, framework `tanstack-start-lovable`, builds de type `LAMBDAS`, pas encore front-only |
 
@@ -25,7 +25,7 @@ L'export complet des journaux de migrations se trouve dans `docs/INVENTAIRE_MIGR
 
 ## Inventaire des handlers TanStack restant à migrer
 
-Le scan de la branche `security/fixes-nonintegrations-2026-12-29` a identifié **84 appels `createServerFn` dans 12 modules** :
+Le scan de la branche `security/fixes-nonintegrations-2026-12-29` a identifié **83 appels `createServerFn` dans 11 modules** :
 
 | Module | Appels | Domaine principal |
 |---|---:|---|
@@ -37,11 +37,10 @@ Le scan de la branche `security/fixes-nonintegrations-2026-12-29` a identifié *
 | `finances.functions.ts` | 4 | Frais, ajustements et paiements saisis |
 | `horaires.functions.ts` | 3 | Horaires |
 | `inscriptions.functions.ts` | 9 | Demandes publiques et suivi |
-| `ministere.functions.ts` | 1 | Statistiques Ministère |
 | `resultats.functions.ts` | 13 | Périodes, évaluations et notes |
 | `scolarite.functions.ts` | 11 | Élèves, classes et mouvements |
 | `vie-scolaire.functions.ts` | 14 | Appels, présences et incidents |
-| **Total** | **84** | |
+| **Total** | **83** | |
 
 Six modules serveur partagés restent dans GitHub : `comptes.server.ts`, `dossiers.server.ts`, `doublons.server.ts`, `pdf.server.ts`, `plafonds.server.ts` et `public.server.ts`. Le module de mock `paiements-provider.server.ts`, son test `paiements-provider.test.ts` et le module SaaS historique `saas.functions.ts` ont été supprimés lorsqu'il a été confirmé qu'ils n'étaient plus utilisés.
 
@@ -107,7 +106,7 @@ Au contrôle du 31 décembre :
 - `user_roles` contient zéro ligne ;
 - les six définitions quota Production sont toutes audience `school`, les plans/souscriptions/usages sont à zéro.
 
-Cette v1 n'est donc pas identique à la règle produit school-only et Préfet/DA. Ne pas la remplacer isolément : PR #8 prépare d'abord les deux migrations de rôles/espaces, les migrations SaaS/quota et les quatre Edge Functions candidates. Aucune migration ou fonction candidate PR #8 n'a été appliquée/déployée en Production.
+Cette v1 n'est donc pas identique à la règle produit school-only et Préfet/DA. Ne pas la remplacer isolément : PR #8 prépare d'abord les deux migrations de rôles/espaces, les migrations SaaS/quota et les Edge Functions candidates ; `ministere-statistiques` reste un candidat désactivé car Production ne possède pas `roles_attribues`. Aucune migration ou fonction candidate PR #8 n'a été appliquée/déployée en Production.
 
 ## Recette SaaS exécutée dans le Lab
 
@@ -234,14 +233,14 @@ Le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true` ne doit être activé qu'après avo
 PR #8 contient désormais :
 - les prérequis `20261230061228_add_admin_and_minedu_app_roles` et `20261230061409_school_spaces_parent_prof_and_bulletin_domain` ;
 - les migrations privilèges, index FK, tarifs SaaS, quota school-only et cinq migrations OPT ;
-- les quatre Edge Functions `quota-gate`, `saas-catalog`, `saas-checkout`, `saas-opt-webhook`, helper HMAC, tests et workflow Deno.
+- les quatre Edge Functions SaaS/quota et leurs tests, plus `ministere-statistiques` et son validateur d'anonymisation, tous conservés comme candidats dans les branches.
 
 Tous ces changements restent des candidats. Le journal Production demeure à 14 migrations ; les Edge Functions présentes en Production se limitent à l'ancienne `quota-gate` v1. La Preview liée à `main` est toujours `MIGRATIONS_FAILED`, donc aucun merge ni déploiement ne doit être fait avant réparation de la Preview et revue des DDL.
 
 
 ## Mise à jour checkout OPT / RLS — 31 décembre 2026
 
-- Le journal du Security Lab comporte maintenant 30 migrations ; Production reste à 14. Les deux derniers jalons sont `20261231110956_opt_school_billing_read_scope` et `20261231111151_add_checkout_intent_fk_indexes`. Leur pendant Production est uniquement candidat dans PR #8.
+- Le journal du Security Lab comporte maintenant 31 migrations ; Production reste à 14. Les deux derniers jalons sont `20261231110956_opt_school_billing_read_scope` et `20261231111151_add_checkout_intent_fk_indexes`. Leur pendant Production est uniquement candidat dans PR #8.
 - Les policies RLS des souscriptions et des transactions retirent toute lecture Parent ; le payeur d'école Préfet/DA actif, pour le même établissement, est le seul profil pouvant lire ses propres données de facturation. RLS est activée ; aucun droit de modification direct n'est donné au navigateur.
 - Trois index checkout ajoutés sur les colonnes FK du payeur, du plan et de l'abonnement. Advisor Lab : 8 → 5 FK non indexées ; 60 index non utilisés sont à suivre après charge réaliste.
 - Test SQL multi-écoles : succès, idempotence, attachement, rejeu, remboursement et divergence de montant, puis ROLLBACK ; les quatre tables de facturation OPT reviennent à zéro.
@@ -250,7 +249,7 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 
 ## Mise à jour finale — statut payeur, retours navigateur et tests RLS (31/12/2026)
 
-- Edge Functions Lab relues après déploiement : `quota-gate` v3 (JWT), `saas-catalog` v6 (JWT), `saas-checkout` v4 (JWT), `saas-opt-webhook` v3 (HMAC, sans JWT Supabase), `ministere-statistiques` v1 (JWT, flags d'approbation fermés par défaut).
+- Edge Functions Lab relues après déploiement : `quota-gate` v3 (JWT), `saas-catalog` v6 (JWT), `saas-checkout` v4 (JWT), `saas-opt-webhook` v3 (HMAC, sans JWT Supabase), `ministere-statistiques` v2 (JWT, flags d'approbation fermés par défaut).
 - SHA bundle `saas-catalog` v6 : `1b675c77f475519152e0c2d325485e7afe2b0eb04b590b6c8e02b1ad4ed4ea71`. SHA bundle `saas-checkout` v4 : `e878c6d175c5d5a5ffbeefd9e2ce1ad853f68de916f5d1baef3bfdb28b00d80c`. Sources servies et helper partagé OPT comparés exactement aux sources GitHub.
 - `saas-catalog` renvoie les détails d'abonnement/checkout uniquement si `school_subscriber_user_id` / `payer_user_id` correspond à l'utilisateur authentifié. Les autres opérateurs actifs de l'école reçoivent seulement un booléen `checkout_blocked`, sans référence fournisseur, URL checkout ou identifiant du payeur.
 - Tests RLS en transaction annulée : (1) Préfet payeur : 1 souscription + 1 transaction visibles ; (2) DA même école mais non payeur : 0/0 ; (3) Parent même école : 0/0 ; (4) payeur d'une autre école : 0/0. ROLLBACK a aussi annulé l'attribution DA temporaire.
@@ -278,3 +277,17 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 - L'accès métier reste fermé : le code exige un compte actif `minedu_admin` présent à la fois dans `user_roles` et `roles_attribues`, ainsi que deux flags d'approbation strictement égaux à `true`. Aucun de ces flags n'a été configuré dans cette intervention.
 - Production inchangée ; la fonction ne figure pas dans la Production et sa migration reste dans `supabase/migrations-lab/`.
 - Réserve : aucun appel HTTP authentifié avec un compte Ministère synthétique n'a été exécuté. La recette HTTP et l'approbation des règles de diffusion MINEDU restent ouvertes.
+
+
+## Statistiques Ministère — migration et Edge Function Lab (31 décembre 2026)
+
+- Migration Lab appliquée : `20261231114454_ministere_statistiques_anonymisees`. Journal Lab : 31 migrations ; Production : 14.
+- RPC `public.statistiques_ministere()` : `SECURITY DEFINER`, `search_path=pg_catalog`, exécutable uniquement par `service_role`. `anon` et `authenticated` sont refusés.
+- Edge Function `ministere-statistiques` : `ACTIVE`, version 2, `verify_jwt=true`, bundle SHA `4fe08c0d40aca93ac6e939233ebd78a21d9d2a68f2ac741796106ac6192c71f8`. La source et le helper `_shared/ministere.ts` servis ont été comparés aux sources GitHub.
+- Contrôles : JWT/Auth, profil actif, rôle institutionnel unique `minedu_admin` sans établissement dans `user_roles` et `roles_attribues`. La fonction appelle la RPC par clé serveur puis valide strictement la forme JSON anonymisée.
+- Double verrou d'activation : `KS_MINISTRY_STATS_ENABLED=true` ET `KS_MINISTRY_STATS_POLICY_APPROVED=true`. Aucun de ces flags n'a été configuré par cette intervention ; la fonction renvoie donc `503` tant que les autorisations ne sont pas posées.
+- Seuil de suppression provisoire : cinq élèves ; les groupes Ville/Niveau exigent également cinq établissements. La granularité doit être validée par MINEDU-NC avant toute activation ou migration Production.
+- Résultat réel Lab (2 écoles actives, 2 élèves, 2 classes, 3 enseignants, aucune présence) : tous les compteurs sont masqués, `parVille=[]`, `parNiveau=[]`, `presence=null`.
+- Aucun rôle `minedu_admin` n'est attribué dans le Lab ; aucun test HTTP authentifié avec un compte Ministère n'a été réalisé.
+- Production ne contient pas `public.roles_attribues` ; son pendant SQL est gardé dans `docs/propositions-schema/04_ministere_statistiques_anonymisees.sql` dans PR #8, pas dans les migrations actives. Aucune modification Production.
+- Le handler TanStack `ministere.functions.ts` a été supprimé ; l'écran utilise `src/lib/ministere-catalog.ts` via Edge Function. Inventaire restant : 83 appels `createServerFn` dans 11 modules.
