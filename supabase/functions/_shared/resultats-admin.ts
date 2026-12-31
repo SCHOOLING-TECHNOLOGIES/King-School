@@ -13,7 +13,12 @@ export type ActionResultats =
   | "publish-term"
   | "read-quarter"
   | "read-annual"
-  | "parent-published";
+  | "parent-published"
+  | "read-bulletin-points"
+  | "generate-bulletins"
+  | "save-bulletin-followup"
+  | "classify-evaluation"
+  | "bulletin-settings";
 
 const STAFF_READ: readonly ActionResultats[] = [
   "list-periods",
@@ -33,9 +38,9 @@ const STAFF_WRITE: readonly ActionResultats[] = [
 export function actionResultatsAutorisee(role: string, action: string): boolean {
   if (role === "parent") return action === "parent-published";
   if (role === "dir") {
-    return [...STAFF_READ, ...STAFF_WRITE, "set-period-dates", "treat-evaluation", "publish-term"].includes(action as ActionResultats);
+    return [...STAFF_READ, ...STAFF_WRITE, "set-period-dates", "treat-evaluation", "publish-term", "read-bulletin-points", "generate-bulletins", "save-bulletin-followup", "classify-evaluation", "bulletin-settings"].includes(action as ActionResultats);
   }
-  if (role === "direction") return STAFF_READ.includes(action as ActionResultats);
+  if (role === "direction") return [...STAFF_READ, "read-bulletin-points", "generate-bulletins", "save-bulletin-followup"].includes(action as ActionResultats);
   if (role === "prof") return [...STAFF_READ, ...STAFF_WRITE].includes(action as ActionResultats);
   return false;
 }
