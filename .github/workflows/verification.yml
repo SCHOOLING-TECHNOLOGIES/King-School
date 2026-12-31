@@ -40,6 +40,10 @@ jobs:
         run: node scripts/check-no-legacy-finances-imports.mjs
       - name: Vérifier l'absence d'import de l'ancien module Comptes
         run: node scripts/check-no-legacy-comptes-imports.mjs
+      - name: Vérifier la syntaxe du scanner Convocations/Horaires
+        run: node --check scripts/check-no-legacy-convocations-horaires-imports.mjs
+      - name: Vérifier l'absence d'import des handlers non provisionnés
+        run: node scripts/check-no-legacy-convocations-horaires-imports.mjs
       - name: Vérifier l'absence des anciens modules TanStack résultats/bulletins
         run: node scripts/check-no-legacy-results-imports.mjs
       - name: Installer Deno
