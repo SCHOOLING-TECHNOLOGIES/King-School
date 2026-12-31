@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useEnLigne } from "@/hooks/use-en-ligne";
 import { comptesQueryOptions } from "@/lib/comptes-queries";
 import { DOMAINES } from "@/lib/bulletin-rdc";
-import { type Contexte } from "@/lib/comptes.functions";
+import { type Contexte } from "@/lib/comptes-client";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { creerCodeResultats } from "@/lib/inscriptions-admin";
 import { detailsSchema, type Details } from "@/lib/dossier";
