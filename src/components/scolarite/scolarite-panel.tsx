@@ -30,14 +30,16 @@ import {
   changerClasseEleve,
   definirArchiveClasse,
   definirArchiveEleve,
+  modifierEleve,
+} from "@/lib/scolarite.functions";
+import {
   listerClasses,
   listerEleves,
   listerMatieres,
   listerParentsDisponibles,
-  modifierEleve,
   type ClasseListe,
   type EleveListe,
-} from "@/lib/scolarite.functions";
+} from "@/lib/scolarite-queries";
 
 const niveaux = [
   "Maternelle",
