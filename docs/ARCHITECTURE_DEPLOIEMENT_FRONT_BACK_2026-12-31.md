@@ -30,7 +30,7 @@ Date de décision : 31 décembre 2026
 
 ### Backend source
 
-- Le dépôt compte 87 appels `createServerFn` dans 13 modules et sept modules `*.server.ts` partagés.
+- Le dépôt compte 84 appels `createServerFn` dans 12 modules et six modules `*.server.ts` partagés.
 - `saas-catalog` calcule le tarif depuis l'effectif actif et le rôle vérifiés côté serveur ; il ne lance aucun checkout.
 - `quota-gate` contrôle une consommation interne à l'échelle école et refuse Parent. Les définitions de quotas restent à zéro dans le Lab ; aucune politique de quota IA publique n'est activée.
 - L'écran `AbonnementPanel` utilise `src/lib/saas-catalog.ts` via `createClientOnlyFn`, transmet l'établissement actif, et laisse l'Edge Function revalider les droits. Le cache est isolé par établissement.
@@ -118,3 +118,10 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 - L'écran utilise `estCheckoutBloque` ; il bloque abonnement actif, tentative non expirée, expiration inconnue et revue manuelle. Les états failed/cancelled/expired peuvent autoriser une nouvelle demande après contrôle.
 - Deux routes authentifiées sont ajoutées : `/paiement/retour` et `/paiement/annule`. Le retour browser ne valide jamais une transaction ; le webhook HMAC seul confirme l'abonnement.
 - RLS vérifiée via utilisateurs synthétiques en transaction rollbackée : payeur Préfet voit souscription/transaction (1/1) ; DA non payeur de même école (0/0) ; Parent même école (0/0) ; payeur autre école (0/0).
+
+
+## Nettoyage du faux chemin de paiement / mode SaaS — 31 décembre 2026
+
+- L'ancien module `saas.functions.ts` a été supprimé : catalogue vide, simulateur de souscription qui refusait toute demande et lecteur de mode de présentation devenu redondant. Dashboard, assistant, scolarité, résultats, présences et bannière réseau utilisent maintenant le contexte d'espace authentifié (`role` + établissement actif) sans requête `createServerFn` supplémentaire. Ce mode ne conditionne pas l'accès au paiement ; seuls les rôles/établissements et les contrôles métiers serveur/RLS déterminent les droits.
+- Le mock `FlexPayMock` et le type `abonnement_parent` du faux fournisseur ont été supprimés avec son test. L'architecture de paiement active est désormais uniquement OPT Gateway, école-only, sous forme d'Edge Functions et de RPC.
+- La bannière réseau reçoit explicitement l'ID de l'établissement actif depuis AppShell ; le cache `mode-acces-produit` n'est plus utilisé. Ce nettoyage réduit l'inventaire à 84 appels `createServerFn` dans 12 modules. Il ne modifie aucune permission serveur ni politique RLS.
