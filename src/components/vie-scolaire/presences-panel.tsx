@@ -10,7 +10,7 @@ import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
-import { listerEleves, listerClasses } from "@/lib/scolarite.functions";
+import { listerEleves, listerClasses } from "@/lib/scolarite-queries";
 import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
 import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerPresencesPublieesParent, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire.functions";
 import type { Contexte } from "@/lib/comptes.functions";
