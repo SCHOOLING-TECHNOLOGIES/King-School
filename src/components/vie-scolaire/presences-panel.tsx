@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { CheckCheck, ClipboardCheck, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -12,7 +11,7 @@ import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
 import { listerEleves, listerClasses } from "@/lib/scolarite-queries";
 import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
-import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerPresencesPublieesParent, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire.functions";
+import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerPresencesPublieesParent, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire-client";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const STATUTS = [
@@ -113,8 +112,8 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
     }])));
   }, [sessionId, sessionAffiche?.session.id]);
 
-  const creer = useServerFn(creerSessionAppel);
-  const enregistrer = useServerFn(enregistrerPresences);
+  const creer = creerSessionAppel;
+  const enregistrer = enregistrerPresences;
 
   async function creerAppelLocal() {
     if (!classeId) return;
