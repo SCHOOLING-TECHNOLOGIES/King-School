@@ -36,7 +36,7 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231104539 | opt_gateway_checkout_intents_and_webhooks |
 | 20261231104919 | opt_checkout_single_pending_refunds_and_replay |
 | 20261231104933 | fix_opt_gateway_checkout_safety |
-| 20261231105418 | opt_refund_manual_review_no_auto_cancel |\n| 20261231105631 | opt_checkout_quarantine_uncertain_provider_response |
+| 20261231105418 | opt_refund_manual_review_no_auto_cancel |
 | 20261231105631 | opt_checkout_quarantine_uncertain_provider_response |
 
 ## Production — 14 versions enregistrées
