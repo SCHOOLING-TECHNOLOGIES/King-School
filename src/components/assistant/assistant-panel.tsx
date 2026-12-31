@@ -1,6 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { MessageCircleQuestion, Send } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -11,13 +10,12 @@ import { Input } from "@/components/ui/input";
 import { useEnLigne } from "@/hooks/use-en-ligne";
 import { SUJETS, sujetsDe } from "@/lib/assistant";
 import { cleMemoire, ecrireMemoire, lireMemoire, type Echange } from "@/lib/assistant-memoire";
-import { interrogerAssistant } from "@/lib/assistant.functions";
+import { interrogerAssistant } from "@/lib/assistant-client";
 import type { Contexte } from "@/lib/comptes.functions";
 import { ongletsDe, type Role } from "@/lib/roles";
 
 export function AssistantPanel({ compte, role }: { compte: Contexte; role: Role }) {
   const cle = cleMemoire(compte.etablissement?.id ?? "", role, compte.userId);
-  const interroger = useServerFn(interrogerAssistant);
   const enLigne = useEnLigne();
   const [question, setQuestion] = useState("");
   const [echanges, setEchanges] = useState<Echange[]>(() => lireMemoire(cle));
@@ -29,7 +27,7 @@ export function AssistantPanel({ compte, role }: { compte: Contexte; role: Role 
   }, [echanges.length]);
 
   const envoi = useMutation({
-    mutationFn: (q: string) => interroger({ data: { question: q } }),
+    mutationFn: (q: string) => interrogerAssistant({ data: { question: q } }),
     onSuccess: (r, q) => {
       if (!r.ok) return void toast.error(r.erreur);
       const suite = [...echanges, { id: crypto.randomUUID(), question: q, reponse: r.reponse }];
