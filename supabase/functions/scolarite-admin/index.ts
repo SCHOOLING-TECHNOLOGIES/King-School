@@ -8,6 +8,7 @@ import {
   validerCreationEleveScolarite,
   validerCreationMatiereScolarite,
   validerModificationEleve,
+  validerDetailsScolarite,
   validerUuidEtBool,
 } from "../_shared/scolarite-admin.ts";
 
@@ -1191,8 +1192,8 @@ Deno.serve(async (request: Request) => {
     const actor = await verifierActeur(
       config.base, config.publishable, config.serviceHeaders, token, action,
     );
-    const data = body.data && typeof body.data === "object" && !Array.isArray(body.data)
-      ? body.data
+    const data: Row = body.data && typeof body.data === "object" && !Array.isArray(body.data)
+      ? body.data as Row
       : {};
     let result: Row;
     switch (action) {
