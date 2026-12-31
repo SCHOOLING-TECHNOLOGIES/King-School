@@ -31,34 +31,24 @@ type CatalogueResponse = {
   };
 };
 
-export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (): Promise<CatalogueSaasEcole> => {
+export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: string): Promise<CatalogueSaasEcole> => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) {
+    throw new Error("Aucun établissement actif n’est sélectionné.");
+  }
+
   const { supabase } = await import("@/integrations/supabase/client");
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) {
     throw new Error("Connectez-vous pour consulter le catalogue de votre établissement.");
   }
 
-  const userId = sessionData.session.user.id;
-  const [{ data: roleRow, error: roleError }, { data: profile, error: profileError }] = await Promise.all([
-    supabase.from("user_roles").select("role, etablissement_id").eq("user_id", userId).maybeSingle(),
-    supabase.from("profiles").select("actif").eq("id", userId).maybeSingle(),
-  ]);
-
-  if (roleError || profileError) {
-    throw new Error("Impossible de vérifier votre accès à l’établissement.");
-  }
-  if (!profile?.actif) {
-    throw new Error("Votre compte est inactif.");
-  }
-  if (!roleRow?.etablissement_id || !["dir", "admin"].includes(roleRow.role)) {
-    return { offres: [], effectifActif: 0 };
-  }
-
+  // schoolId is only a requested scope. The Edge Function validates the JWT,
+  // active profile, active establishment and current dir/admin role server-side.
   const periodes = [3, 6, 12] as const;
   const reponses = await Promise.all(periodes.map(async (billingPeriodMonths) => {
     const { data, error } = await supabase.functions.invoke("saas-catalog", {
       body: {
-        school_id: roleRow.etablissement_id,
+        school_id: schoolId,
         billing_period_months: billingPeriodMonths,
       },
     });
