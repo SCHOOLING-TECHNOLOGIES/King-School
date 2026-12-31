@@ -36,7 +36,7 @@ function FormulaireIncident({ compte, onCree }: { compte: Contexte; onCree: () =
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: () => creer({ data: { eleveId, date, type: type as keyof typeof TYPES, motif } }),
+    mutationFn: () => creerIncident({ data: { eleveId, date, type: type as keyof typeof TYPES, motif } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Incident signalé au responsable pour validation.");
@@ -81,7 +81,7 @@ function SanctionForm({ incidentId, eleveNom, onCree }: { incidentId: string; el
   const [motif, setMotif] = useState("");
   const [ouvert, setOuvert] = useState(false);
   const mutation = useMutation({
-    mutationFn: () => ajouter({ data: { incidentId, type: type as keyof typeof SANCTIONS, date, motif } }),
+    mutationFn: () => ajouterSanction({ data: { incidentId, type: type as keyof typeof SANCTIONS, date, motif } }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
       toast.success("Sanction enregistrée.");
@@ -107,7 +107,7 @@ export function DisciplinePanel({ compte, onglet }: { compte: Contexte; onglet: 
   const traiter = traiterIncident;
   const noms = new Map((elevesQuery.data ?? []).map((e) => [e.id, `${e.nom} ${e.prenom} · ${e.matricule}`]));
   const mutation = useMutation({
-    mutationFn: ({ incidentId, decision }: { incidentId: string; decision: "valide" | "rejete" }) => traiter({ data: { incidentId, decision } }),
+    mutationFn: ({ incidentId, decision }: { incidentId: string; decision: "valide" | "rejete" }) => traiterIncident({ data: { incidentId, decision } }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
       toast.success("Décision enregistrée.");
