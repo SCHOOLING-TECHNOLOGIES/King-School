@@ -103,7 +103,7 @@ Environnement externe : aucun appel OPT Gateway exécuté ; secrets marchands ab
 | Fonction | État | Version | JWT Supabase | SHA du bundle |
 |---|---|---:|---|---|
 | `saas-checkout` | ACTIVE | 2 | requis | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` |
-| `saas-opt-webhook` | ACTIVE | 2 | non, HMAC requis | `81aab6e3f36534fb4baff17b387550b5b262d0e4b167d63e37691abe67f8ae22` |
+| `saas-opt-webhook` | ACTIVE | 3 | non, HMAC requis | `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec` |
 
 Les deux sources servies et leurs fichiers `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
 
@@ -166,7 +166,7 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 
 ## Corrections finales checkout / webhook — 31 décembre 2026
 
-- `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v2 sont actives dans le Security Lab. Le code lu dans Supabase correspond aux sources GitHub de la branche #6.
+- `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3 sont actives dans le Security Lab. Le code lu dans Supabase correspond aux sources GitHub de la branche #6.
 - Le catalogue rend `checkout_available=true` uniquement lorsque tous les paramètres de sandbox et de webhook sont cohérents. Le bouton UI demeure désactivé autrement.
 - Le checkout exige le mode sandbox `sk_test_`, le secret `whsec_`, `OPTGATEWAY_WEBHOOK_CONFIGURED=true`, des méthodes actives, une URL de retour HTTPS et `OPTGATEWAY_FEES_PAID_BY=customer`.
 - Un échec incertain côté fournisseur place l'intention en revue manuelle par RPC service_role et évite de créer une autre session au retry.
@@ -182,4 +182,4 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 - Toute incertitude sur la réponse provider, la session ou son enregistrement déclenche la RPC `ks3_mark_checkout_intent_review` et place l'intent en quarantaine, afin d'éviter une seconde tentative automatique.
 - Migration Lab `20261231105631_opt_checkout_quarantine_uncertain_provider_response` appliquée ; Production non modifiée.
 - Test SQL transactionnel : intent marqué `review_required`, deuxième checkout refusé ; ROLLBACK et zéro résidu.
-- Versions actuellement servies : `saas-catalog` v4, `saas-checkout` v2, `saas-opt-webhook` v3. Sources GitHub exactes vérifiées.
+- Versions actuellement servies : `saas-catalog` v4, `saas-checkout` v2, `saas-opt-webhook` v3. Sources GitHub exactes vérifiées. Dernier CI PR #6 #199 SUCCESS.
