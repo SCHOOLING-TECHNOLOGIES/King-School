@@ -115,16 +115,16 @@ export type PresenceSaisie = {
   motif: string;
 };
 
-export const creerSessionAppel = ({ data }: Input<{
+export const creerSessionAppel = async ({ data }: Input<{
   classeId: string; date: string; periode?: string;
-}>) => invoke<{ id: string }>("create-session", data);
+}>) => ({ ok: true as const, ...await invoke<{ ok: true; id: string }>("create-session", data) });
 export const listerSessionsAppel = ({ data }: Input<{ classeId: string }>) =>
   invoke<SessionAppelListe[]>("list-sessions", data);
 export const listerPresenceSession = ({ data }: Input<{ sessionId: string }>) =>
   invoke<{ session: SessionAppelListe; eleves: PresenceLigne[] } | null>("read-session", data);
-export const enregistrerPresences = ({ data }: Input<{
+export const enregistrerPresences = async ({ data }: Input<{
   sessionId: string; presences: PresenceSaisie[];
-}>) => invoke<{ nombre: number; efface: number }>("save-presences", data);
+}>) => ({ ok: true as const, ...await invoke<{ nombre: number; efface: number }>("save-presences", data) });
 export const listerPresencesEleve = ({ data }: Input<{ eleveId: string }>) =>
   invoke<{ date: string; periode: string; statut: string; heureRetard: string | null; motif: string }[]>(
     "student-history", data,
@@ -137,18 +137,18 @@ export const listerIncidents = () =>
     id: string; student_id: string; date_incident: string; type: string; motif: string;
     statut: string; auteur_id: string | null; valide_par: string | null;
   }[]>("list-incidents", {});
-export const creerIncident = ({ data }: Input<{
+export const creerIncident = async ({ data }: Input<{
   eleveId: string; date: string;
   type: "retard_repetitif" | "absence_non_justifiee" | "perturbation" | "comportement" | "autre";
   motif: string;
-}>) => invoke<{ id: string }>("create-incident", data);
+}>) => ({ ok: true as const, ...await invoke<{ id: string }>("create-incident", data) });
 export const traiterIncident = ({ data }: Input<{
   incidentId: string; decision: "valide" | "rejete";
-}>) => invoke<Record<string, never>>("treat-incident", data);
+}>) => invoke<Record<string, never>>("treat-incident", data).then(() => ({ ok: true as const }));
 export const ajouterSanction = ({ data }: Input<{
   incidentId: string; type: "observation" | "avertissement" | "retenue" | "exclusion";
   date: string; motif?: string;
-}>) => invoke<{ id: string }>("add-sanction", data);
+}>) => ({ ok: true as const, ...await invoke<{ id: string }>("add-sanction", data) });
 export const listerSanctions = () =>
   invoke<{
     id: string; incident_id: string; student_id: string; type: string;
@@ -157,7 +157,7 @@ export const listerSanctions = () =>
 
 export const creerJustificatif = ({ data }: Input<{
   eleveId: string; dateAbsence: string; texte: string;
-}>) => invoke<{ id: string }>("create-justification", data);
+}>) => ({ ok: true as const, ...await invoke<{ id: string }>("create-justification", data) });
 export const listerJustificatifs = () =>
   invoke<{
     id: string; student_id: string; parent_user_id: string; date_absence: string;
@@ -165,4 +165,4 @@ export const listerJustificatifs = () =>
   }[]>("list-justifications", {});
 export const traiterJustificatif = ({ data }: Input<{
   justificatifId: string; decision: "valide" | "rejete"; reponse?: string;
-}>) => invoke<Record<string, never>>("treat-justification", data);
+}>) => invoke<Record<string, never>>("treat-justification", data).then(() => ({ ok: true as const }));
