@@ -1,4 +1,14 @@
 import {
+  APPRECIATIONS,
+  calculerBulletins,
+  colonnesDe,
+  DECISIONS,
+  DOMAINES,
+  type Appreciations,
+  type Colonne,
+  type Decision,
+  type MatiereRdc,
+  type ResultatRdc,
   actionResultatsAutorisee,
   colonnesResultatsPourNiveau,
   datesPeriodeValides,
@@ -17,13 +27,16 @@ import {
   type NoteResultat,
 } from "../_shared/resultats-public.ts";
 import { originePermise, originesAutorisees } from "../_shared/inscriptions.ts";
+import { bulletinsPdf, type EcoleBulletin, type EleveBulletin } from "../_shared/bulletins-pdf.ts";
 
 type Row = Record<string, unknown>;
 type Action =
   | "list-periods" | "set-period-dates" | "list-classes" | "list-subjects"
   | "list-evaluations" | "create-evaluation" | "read-notes" | "save-notes"
   | "submit-evaluation" | "treat-evaluation" | "publish-term"
-  | "read-quarter" | "read-annual" | "parent-published";
+  | "read-quarter" | "read-annual" | "parent-published"
+  | "read-bulletin-points" | "generate-bulletins" | "save-bulletin-followup"
+  | "classify-evaluation" | "bulletin-settings";
 type Actor = { id: string; name: string; role: string; schoolId: string };
 
 class ErreurMetier extends Error {}
@@ -882,6 +895,490 @@ async function parentPublished(
   return results;
 }
 
+
+function safeSegment(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sans-nom";
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function cleanAppreciations(value: unknown): Appreciations {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const output: Record<string, { application?: string; conduite?: string }> = {};
+  const valid = new Set(Object.keys(APPRECIATIONS));
+  for (const [column, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!COLONNES_BULLETIN.includes(column as never) || !raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const item = raw as Record<string, unknown>;
+    const application = typeof item.application === "string" && valid.has(item.application) ? item.application : undefined;
+    const conduite = typeof item.conduite === "string" && valid.has(item.conduite) ? item.conduite : undefined;
+    if (application || conduite) output[column] = { application, conduite };
+  }
+  return output as Appreciations;
+}
+
+async function chargerClasseBulletin(
+  cfg: NonNullable<ReturnType<typeof config>>,
+  actor: Actor,
+  classId: string,
+) {
+  requireUuid(classId, "Choisissez une classe valide.");
+  const classes = await select<Array<{
+    id: string; niveau: string; section: string; annee_scolaire: string;
+  }>>(cfg.base, cfg.headers, "classes", {
+    select: "id,niveau,section,annee_scolaire",
+    id: `eq.${classId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  const classroom = classes[0];
+  if (!classroom) throw new ErreurMetier("Cette classe est introuvable.");
+  const [schools, students, subjects, evaluations] = await Promise.all([
+    select<Array<{
+      nom: string; ville: string; province: string; commune: string; code_ecole: string;
+    }>>(cfg.base, cfg.headers, "etablissements", {
+      select: "nom,ville,province,commune,code_ecole",
+      id: `eq.${actor.schoolId}`,
+      limit: "1",
+    }),
+    selectAll<{
+      id: string; matricule: string; nom: string; postnom: string; prenom: string;
+      sexe: "F" | "M" | null; date_naissance: string | null; details: Record<string, unknown> | null;
+    }>(cfg.base, cfg.headers, "students", {
+      select: "id,matricule,nom,postnom,prenom,sexe,date_naissance,details",
+      etablissement_id: `eq.${actor.schoolId}`,
+      classe_id: `eq.${classId}`,
+      archive: "eq.false",
+      order: "nom.asc,prenom.asc",
+    }),
+    selectAll<{
+      id: string; nom: string; coefficient: number | string; domaine: string | null;
+    }>(cfg.base, cfg.headers, "matieres", {
+      select: "id,nom,coefficient,domaine",
+      etablissement_id: `eq.${actor.schoolId}`,
+      classe_id: `eq.${classId}`,
+    }),
+    selectAll<{
+      id: string; matiere_id: string; titre: string; colonne: string | null;
+      bareme: number | string; statut: string; date_evaluation: string;
+    }>(cfg.base, cfg.headers, "evaluations", {
+      select: "id,matiere_id,titre,colonne,bareme,statut,date_evaluation",
+      etablissement_id: `eq.${actor.schoolId}`,
+      classe_id: `eq.${classId}`,
+      order: "date_evaluation.asc",
+    }),
+  ]);
+  const school = schools[0];
+  if (!school) throw new ErreurMetier("Établissement introuvable.");
+  const studentIds = students.map((student) => student.id);
+  const [notes, followups] = await Promise.all([
+    fetchNotes(cfg.base, cfg.headers, actor.schoolId, evaluations.map((evaluation) => ({
+      id: evaluation.id, matiere_id: evaluation.matiere_id, bareme: Number(evaluation.bareme),
+      statut: evaluation.statut,
+    }))),
+    studentIds.length
+      ? selectAll<{
+        student_id: string; appreciations: unknown; decision: string;
+      }>(cfg.base, cfg.headers, "bulletins_eleves", {
+        select: "student_id,appreciations,decision",
+        annee_scolaire: `eq.${classroom.annee_scolaire}`,
+        etablissement_id: `eq.${actor.schoolId}`,
+        student_id: `in.(${studentIds.join(",")})`,
+      })
+      : Promise.resolve([]),
+  ]);
+  const result = calculerBulletins({
+    niveau: classroom.niveau,
+    matieres: subjects.map((subject): MatiereRdc => ({
+      id: subject.id,
+      nom: subject.nom,
+      coefficient: Number(subject.coefficient),
+      domaine: subject.domaine ?? "",
+    })),
+    evaluations: evaluations.map((evaluation) => ({
+      id: evaluation.id,
+      matiereId: evaluation.matiere_id,
+      colonne: evaluation.colonne as Colonne | null,
+      bareme: Number(evaluation.bareme),
+      validee: evaluation.statut === "validee",
+    })),
+    notes: notes.map((note) => ({
+      evaluationId: note.evaluation_id,
+      eleveId: note.student_id,
+      valeur: Number(note.valeur),
+    })),
+    eleveIds: studentIds,
+  });
+  const saved = new Map(followups.map((row) => [row.student_id, row]));
+  const eleves: EleveBulletin[] = students.map((student) => {
+    const previous = saved.get(student.id);
+    const decisionValue = previous?.decision ?? "";
+    return {
+      id: student.id,
+      matricule: student.matricule,
+      nom: [student.nom, student.postnom, student.prenom].filter(Boolean).join(" "),
+      sexe: student.sexe,
+      dateNaissance: student.date_naissance,
+      lieuNaissance: typeof student.details?.lieuNaissance === "string" ? student.details.lieuNaissance : "",
+      numeroPermanent: typeof student.details?.numeroPermanent === "string" ? student.details.numeroPermanent : "",
+      appreciations: cleanAppreciations(previous?.appreciations),
+      decision: (Object.hasOwn(DECISIONS, decisionValue) ? decisionValue : "") as Decision,
+    };
+  });
+  return {
+    classe: {
+      id: classroom.id,
+      nom: `${classroom.niveau} ${classroom.section}`,
+      niveau: classroom.niveau,
+      annee: classroom.annee_scolaire,
+    },
+    ecole: {
+      nom: school.nom,
+      ville: school.ville,
+      province: school.province,
+      commune: school.commune,
+      code: school.code_ecole,
+    } satisfies EcoleBulletin,
+    resultat: result,
+    evaluations,
+    eleves,
+  };
+}
+
+async function obtenirPoints(
+  cfg: NonNullable<ReturnType<typeof config>>,
+  actor: Actor,
+  data: Row,
+): Promise<unknown> {
+  const loaded = await chargerClasseBulletin(cfg, actor, requireUuid(data.classeId, "Choisissez une classe valide."));
+  const subjectNames = new Map(loaded.resultat.matieres.map((subject) => [subject.id, subject.nom]));
+  const columns = colonnesDe(loaded.classe.niveau);
+  return {
+    points: {
+      niveau: loaded.classe.niveau,
+      classe: loaded.classe.nom,
+      annee: loaded.classe.annee,
+      ecole: loaded.ecole,
+      resultat: loaded.resultat,
+      eleves: loaded.eleves.map((student) => ({
+        id: student.id,
+        matricule: student.matricule,
+        nom: student.nom,
+        appreciations: student.appreciations,
+        decision: student.decision,
+      })),
+      aClasser: loaded.evaluations.filter((evaluation) => !columns.includes(evaluation.colonne as Colonne))
+        .map((evaluation) => ({
+          id: evaluation.id,
+          titre: evaluation.titre,
+          matiere: subjectNames.get(evaluation.matiere_id) ?? "Matière",
+          date: evaluation.date_evaluation,
+        })),
+    },
+  };
+}
+
+function pathSegment(value: string): string {
+  return safeSegment(value);
+}
+
+function cheminBulletin(
+  schoolId: string,
+  year: string,
+  className: string,
+  student: EleveBulletin,
+): string {
+  const folder = [
+    schoolId,
+    pathSegment(year),
+    pathSegment(className),
+    `${pathSegment(student.matricule)}_${pathSegment(student.nom)}`,
+  ].join("/");
+  return `${folder}/bulletin.pdf`;
+}
+
+async function uploadBulletin(
+  cfg: NonNullable<ReturnType<typeof config>>,
+  actor: Actor,
+  classId: string,
+  className: string,
+  year: string,
+  student: EleveBulletin,
+  pdf: Uint8Array,
+): Promise<void> {
+  const path = cheminBulletin(actor.schoolId, year, className, student);
+  const oldDocuments = await selectAll<{
+    id: string; chemin: string; classe_id: string;
+  }>(cfg.base, cfg.headers, "documents_eleves", {
+    select: "id,chemin,classe_id",
+    etablissement_id: `eq.${actor.schoolId}`,
+    student_id: `eq.${student.id}`,
+    annee_scolaire: `eq.${year}`,
+    type: "eq.bulletin",
+  });
+  const buffer = new ArrayBuffer(pdf.byteLength);
+  new Uint8Array(buffer).set(pdf);
+  const storageUrl = new URL(`${cfg.base}/storage/v1/object/dossiers-eleves/${path.split("/").map(encodeURIComponent).join("/")}`);
+  const upload = await fetch(storageUrl, {
+    method: "POST",
+    headers: { ...cfg.headers, "content-type": "application/pdf", "x-upsert": "true" },
+    body: buffer,
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!upload.ok) throw new Error("bulletin_storage_upload_failed");
+  try {
+    await mutate(cfg.base, cfg.headers, "documents_eleves", "POST", {
+      on_conflict: "student_id,classe_id,annee_scolaire,type",
+    }, {
+      etablissement_id: actor.schoolId,
+      student_id: student.id,
+      classe_id: classId,
+      annee_scolaire: year,
+      type: "bulletin",
+      chemin: path,
+      auteur_id: actor.id,
+      created_at: new Date().toISOString(),
+    }, "resolution=merge-duplicates,return=minimal");
+  } catch (error) {
+    await fetch(storageUrl, { method: "DELETE", headers: cfg.headers }).catch(() => undefined);
+    throw error;
+  }
+  const obsolete = oldDocuments.filter((document) => document.chemin !== path);
+  if (obsolete.length) {
+    for (const document of obsolete) {
+      const safePath = document.chemin.split("/").map(encodeURIComponent).join("/");
+      const remove = await fetch(new URL(`${cfg.base}/storage/v1/object/dossiers-eleves/${safePath}`), {
+        method: "DELETE",
+        headers: cfg.headers,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!remove.ok && remove.status !== 404) throw new Error("old_bulletin_cleanup_failed");
+    }
+    await mutate(cfg.base, cfg.headers, "documents_eleves", "DELETE", {
+      id: `in.(${obsolete.map((document) => document.id).join(",")})`,
+      etablissement_id: `eq.${actor.schoolId}`,
+    }, undefined, "return=minimal");
+  }
+}
+
+async function genererBulletins(
+  cfg: NonNullable<ReturnType<typeof config>>,
+  actor: Actor,
+  data: Row,
+): Promise<unknown> {
+  const classId = requireUuid(data.classeId, "Choisissez une classe valide.");
+  if (!Array.isArray(data.eleveIds) || !data.eleveIds.length || data.eleveIds.length > 10 ||
+      !data.eleveIds.every(uuidResultatsValide) || new Set(data.eleveIds).size !== data.eleveIds.length) {
+    throw new ErreurMetier("Sélectionnez entre 1 et 10 élèves sans doublon.");
+  }
+  const loaded = await chargerClasseBulletin(cfg, actor, classId);
+  const selected = new Set(data.eleveIds as string[]);
+  const requested = loaded.eleves.filter((student) => selected.has(student.id));
+  if (requested.length !== selected.size) {
+    throw new ErreurMetier("Un des élèves n'est plus dans cette classe. Actualisez la page.");
+  }
+  const chosen = requested.filter((student) =>
+    Object.values(loaded.resultat.eleves[student.id]?.points ?? {}).some((points) => Object.keys(points).length > 0)
+  );
+  if (!chosen.length) return { nombre: 0, pdf: null };
+  const common = {
+    ecole: loaded.ecole,
+    classe: loaded.classe.nom,
+    niveau: loaded.classe.niveau,
+    anneeScolaire: loaded.classe.annee,
+    resultat: loaded.resultat,
+    effectif: loaded.eleves.length,
+  };
+  for (const student of chosen) {
+    const bytes = await bulletinsPdf({
+      ...common,
+      eleves: [{ ...student, bulletin: loaded.resultat.eleves[student.id]! }],
+    });
+    await uploadBulletin(cfg, actor, classId, loaded.classe.nom, loaded.classe.annee, student, bytes);
+  }
+  await journal(cfg.base, cfg.headers, actor, "Bulletins créés", loaded.classe.nom, {}, {
+    annee: loaded.classe.annee,
+    eleves: chosen.map((student) => student.matricule),
+  });
+  const combined = await bulletinsPdf({
+    ...common,
+    eleves: chosen.map((student) => ({ ...student, bulletin: loaded.resultat.eleves[student.id]! })),
+  });
+  return { nombre: chosen.length, pdf: bytesToBase64(combined) };
+}
+
+async function enregistrerSuiviBulletin(
+  cfg: NonNullable<ReturnType<typeof config>>,
+  actor: Actor,
+  data: Row,
+): Promise<unknown> {
+  const studentId = requireUuid(data.eleveId, "Élève introuvable.");
+  const decision = typeof data.decision === "string" && Object.hasOwn(DECISIONS, data.decision)
+    ? data.decision : null;
+  if (!decision) throw new ErreurMetier("Choisissez une décision valide.");
+  const appreciationInput = data.appreciations;
+  if (!appreciationInput || typeof appreciationInput !== "object" || Array.isArray(appreciationInput)) {
+    throw new ErreurMetier("Les appréciations sont invalides.");
+  }
+  const validAppreciations = new Set(Object.keys(APPRECIATIONS));
+  const appreciations: Record<string, { application?: string; conduite?: string }> = {};
+  for (const [column, raw] of Object.entries(appreciationInput as Record<string, unknown>)) {
+    if (!COLONNES_BULLETIN.includes(column as never) || !raw || typeof raw !== "object" || Array.isArray(raw)) {
+      throw new ErreurMetier("Une appréciation contient une colonne invalide.");
+    }
+    const value = raw as Record<string, unknown>;
+    const application = value.application ?? "";
+    const conduite = value.conduite ?? "";
+    if ((application !== "" && (typeof application !== "string" || !validAppreciations.has(application))) ||
+        (conduite !== "" && (typeof conduite !== "string" || !validAppreciations.has(conduite)))) {
+      throw new ErreurMetier("Une appréciation contient un choix invalide.");
+    }
+    appreciations[column] = {
+      ...(application ? { application: String(application) } : {}),
+      ...(conduite ? { conduite: String(conduite) } : {}),
+    };
+  }
+  const [students] = await Promise.all([
+    select<Array<{
+      id: string; nom: string; postnom: string; prenom: string; matricule: string; classe_id: string | null;
+    }>>(cfg.base, cfg.headers, "students", {
+      select: "id,nom,postnom,prenom,matricule,classe_id",
+      id: `eq.${studentId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      archive: "eq.false",
+      limit: "1",
+    }),
+  ]);
+  const student = students[0];
+  if (!student?.classe_id) throw new ErreurMetier("Élève introuvable.");
+  const classes = await select<Array<{ annee_scolaire: string }>>(cfg.base, cfg.headers, "classes", {
+    select: "annee_scolaire",
+    id: `eq.${student.classe_id}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  const year = classes[0]?.annee_scolaire;
+  if (!year) throw new ErreurMetier("Classe introuvable.");
+  const existing = await select<Array<{ appreciations: unknown; decision: string }>>(cfg.base, cfg.headers, "bulletins_eleves", {
+    select: "appreciations,decision",
+    student_id: `eq.${studentId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    annee_scolaire: `eq.${year}`,
+    limit: "1",
+  });
+  const after = { appreciations, decision };
+  await mutate(cfg.base, cfg.headers, "bulletins_eleves", "POST", {
+    on_conflict: "student_id,annee_scolaire",
+  }, {
+    student_id: studentId,
+    etablissement_id: actor.schoolId,
+    annee_scolaire: year,
+    ...after,
+    updated_at: new Date().toISOString(),
+  }, "resolution=merge-duplicates,return=minimal");
+  await journal(cfg.base, cfg.headers, actor, "Appréciations du bulletin modifiées",
+    `${student.nom} ${student.prenom} · ${student.matricule}`,
+    existing[0] ?? {},
+    after);
+  return { ok: true };
+}
+
+async function classerEvaluation(
+  cfg: NonNullable<ReturnType<typeof config>>,
+  actor: Actor,
+  data: Row,
+): Promise<unknown> {
+  const evaluationId = requireUuid(data.evaluationId, "Évaluation introuvable.");
+  const column = data.colonne;
+  if (typeof column !== "string") throw new ErreurMetier("Choisissez une colonne valide.");
+  const evaluations = await select<Array<{ id: string; titre: string; colonne: string | null; classe_id: string }>>(
+    cfg.base, cfg.headers, "evaluations", {
+      select: "id,titre,colonne,classe_id",
+      id: `eq.${evaluationId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      limit: "1",
+    },
+  );
+  const evaluation = evaluations[0];
+  if (!evaluation) throw new ErreurMetier("Évaluation introuvable.");
+  const classes = await select<Array<{ niveau: string }>>(cfg.base, cfg.headers, "classes", {
+    select: "niveau",
+    id: `eq.${evaluation.classe_id}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  const level = classes[0]?.niveau;
+  if (!level || !colonnesDe(level).includes(column as Colonne)) {
+    throw new ErreurMetier("Cette période n'existe pas pour cette classe.");
+  }
+  await mutate(cfg.base, cfg.headers, "evaluations", "PATCH", {
+    id: `eq.${evaluationId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    select: "id",
+  }, { colonne: column }, "return=minimal");
+  await journal(cfg.base, cfg.headers, actor, "Évaluation classée dans le bulletin", evaluation.titre,
+    { colonne: evaluation.colonne }, { colonne: column });
+  return { ok: true };
+}
+
+async function reglerBulletin(
+  cfg: NonNullable<ReturnType<typeof config>>,
+  actor: Actor,
+  data: Row,
+): Promise<unknown> {
+  const classId = requireUuid(data.classeId, "Choisissez une classe valide.");
+  const schoolInput = asRow(data.ecole);
+  const province = typeof schoolInput.province === "string" ? schoolInput.province.trim() : "";
+  const commune = typeof schoolInput.commune === "string" ? schoolInput.commune.trim() : "";
+  const code = typeof schoolInput.code === "string" ? schoolInput.code.trim() : "";
+  if (province.length > 60 || commune.length > 80 || code.length > 40) {
+    throw new ErreurMetier("Les informations d'identification de l'école sont trop longues.");
+  }
+  const classes = await select<Array<{ id: string }>>(cfg.base, cfg.headers, "classes", {
+    select: "id",
+    id: `eq.${classId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  if (!classes.length) throw new ErreurMetier("Classe introuvable.");
+  const domainInput = asRow(data.domaines);
+  const allowedDomains = new Set<string>(["", ...DOMAINES]);
+  const entries = Object.entries(domainInput);
+  if (entries.length > 100) throw new ErreurMetier("Trop de branches à modifier.");
+  for (const [subjectId, value] of entries) {
+    if (!uuidResultatsValide(subjectId) || typeof value !== "string" || !allowedDomains.has(value)) {
+      throw new ErreurMetier("Un domaine scolaire est invalide.");
+    }
+  }
+  const before = await select<Array<{ province: string; commune: string; code_ecole: string }>>(
+    cfg.base, cfg.headers, "etablissements", {
+      select: "province,commune,code_ecole",
+      id: `eq.${actor.schoolId}`,
+      limit: "1",
+    },
+  );
+  await mutate(cfg.base, cfg.headers, "etablissements", "PATCH", {
+    id: `eq.${actor.schoolId}`,
+  }, { province, commune, code_ecole: code }, "return=minimal");
+  for (const [subjectId, domain] of entries) {
+    await mutate(cfg.base, cfg.headers, "matieres", "PATCH", {
+      id: `eq.${subjectId}`,
+      classe_id: `eq.${classId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+    }, { domaine: domain }, "return=minimal");
+  }
+  await journal(cfg.base, cfg.headers, actor, "Réglages du bulletin modifiés", "École",
+    before[0] ?? {},
+    { province, commune, code, classeId, domaines: domainInput });
+  return { ok: true };
+}
+
 async function dispatch(
   cfg:NonNullable<ReturnType<typeof config>>,
   actor:Actor,
@@ -907,6 +1404,11 @@ async function dispatch(
     }
     case "read-annual": return await actionAnnual(cfg,actor,requireUuid(data.classeId,"Choisissez une classe valide."));
     case "parent-published": return await parentPublished(cfg,actor);
+    case "read-bulletin-points": return await obtenirPoints(cfg,actor,data);
+    case "generate-bulletins": return await genererBulletins(cfg,actor,data);
+    case "save-bulletin-followup": return await enregistrerSuiviBulletin(cfg,actor,data);
+    case "classify-evaluation": return await classerEvaluation(cfg,actor,data);
+    case "bulletin-settings": return await reglerBulletin(cfg,actor,data);
   }
 }
 
@@ -935,7 +1437,8 @@ Deno.serve(async (request:Request)=>{
     const body=asRow(payload),action=body.action as Action;
     const actions:Action[]=["list-periods","set-period-dates","list-classes","list-subjects","list-evaluations",
       "create-evaluation","read-notes","save-notes","submit-evaluation","treat-evaluation","publish-term",
-      "read-quarter","read-annual","parent-published"];
+      "read-quarter","read-annual","parent-published","read-bulletin-points","generate-bulletins",
+      "save-bulletin-followup","classify-evaluation","bulletin-settings"];
     if(!actions.includes(action))return reply({ok:false,erreur:"unknown_action"},400,origin);
     const user=await acteur(cfg,token,action);
     const data=asRow(body.data);
