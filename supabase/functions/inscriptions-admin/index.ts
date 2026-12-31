@@ -4,7 +4,7 @@ import {
   identiteEcole,
   uuidValide,
 } from "../_shared/inscriptions-admin.ts";
-import { originePermise, originesAutorisees } from "../_shared/inscriptions.ts";
+import { normaliserCodeDossier, originePermise, originesAutorisees } from "../_shared/inscriptions.ts";
 
 type Action =
   | "list"
@@ -631,7 +631,9 @@ async function actionCreateResultsCode(
   if (!student) throw new ErreurMetier("Élève introuvable.");
   const random = crypto.getRandomValues(new Uint8Array(16));
   const code = codeResultatsAleatoire(random);
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+  const codeNormalise = normaliserCodeDossier(code);
+  if (!codeNormalise) throw new Error("generated_results_code_invalid");
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeNormalise));
   const fingerprint = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
   await mutate(base, headers, "acces_resultats", "POST", { on_conflict: "student_id" }, {
     student_id: studentId,
