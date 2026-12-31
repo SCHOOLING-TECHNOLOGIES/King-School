@@ -1,7 +1,6 @@
 import { originePermise, originesAutorisees } from "../_shared/inscriptions.ts";
 import {
   LIBELLES,
-  ROLES,
   estRoleCompte,
   identifiantTelephoneCompte,
   masquerTelephoneCompte,
@@ -58,7 +57,8 @@ function config(): { base: string; publishable: string; headers: Record<string, 
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const service = secret ?? legacy ?? null;
   if (!base || !publishable || !service) return null;
-  const headers: Record<string, string> = { apikey: service, authorization: `Bearer ${service}` };
+  const headers: Record<string, string> = { apikey: service };
+  if (!secret && legacy) headers.authorization = `Bearer ${legacy}`;
   return { base, publishable, headers };
 }
 
@@ -407,7 +407,7 @@ async function currentContext(
   }
   let school: { id: string; nom: string; ville: string; annee_scolaire: string; actif: boolean } | null = null;
   if (isUuid(current.etablissement_id)) {
-    const schools = await readRows<typeof school extends null ? never : NonNullable<typeof school>>(
+    const schools = await readRows<{ id: string; nom: string; ville: string; annee_scolaire: string; actif: boolean }>(
       base, headers, "etablissements", {
         select: "id,nom,ville,annee_scolaire,actif", id: `eq.${current.etablissement_id}`, limit: "1",
       },
