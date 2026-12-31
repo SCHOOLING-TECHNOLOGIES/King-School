@@ -122,6 +122,6 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 
 ## Nettoyage du faux chemin de paiement / mode SaaS — 31 décembre 2026
 
-- L'ancien module `saas.functions.ts` a été supprimé : catalogue vide et simulateur de souscription qui refusait toute demande. Le dashboard utilise désormais le contexte d'espace authentifié pour choisir la présentation, sans appel `createServerFn` supplémentaire.
+- L'ancien module `saas.functions.ts` a été supprimé : catalogue vide, simulateur de souscription qui refusait toute demande et lecteur de mode de présentation devenu redondant. Dashboard, assistant, scolarité, résultats, présences et bannière réseau utilisent maintenant le contexte d'espace authentifié (`role` + établissement actif) sans requête `createServerFn` supplémentaire. Ce mode ne conditionne pas l'accès au paiement ; seuls les rôles/établissements et les contrôles métiers serveur/RLS déterminent les droits.
 - Le mock `FlexPayMock` et le type `abonnement_parent` du faux fournisseur ont été supprimés avec son test. L'architecture de paiement active est désormais uniquement OPT Gateway, école-only, sous forme d'Edge Functions et de RPC.
-- Ce nettoyage réduit l'inventaire à 84 appels `createServerFn` dans 12 modules. Il ne modifie aucune permission serveur ni politique RLS.
+- La bannière réseau reçoit explicitement l'ID de l'établissement actif depuis AppShell ; le cache `mode-acces-produit` n'est plus utilisé. Ce nettoyage réduit l'inventaire à 84 appels `createServerFn` dans 12 modules. Il ne modifie aucune permission serveur ni politique RLS.
