@@ -66,6 +66,22 @@ La configuration CORS actuelle conserve uniquement les origines locales `http://
 - Le menu « Abonnement » est disponible pour `dir` et `admin`. Le Parent n'a ni abonnement ni contribution numérique.
 - Limite de validation : le code est passé Deno/tests/build et la version déployée a été relue, mais aucun appel HTTP authentifié avec un compte de test n'est encore déclaré réussi. Les origines CORS par défaut restent localhost jusqu'à stabilisation du domaine front-only.
 
+### `quota-gate`
+
+Le code est présent dans `supabase/functions/quota-gate/index.ts` et a été déployé dans le Security Lab le 31 décembre 2026 : statut `ACTIVE`, version 3, `verify_jwt=true`, SHA du bundle `7531bd713777567aeebae26bf26c869fdcf232c5132735bf01631d9bf1b9659`. La version déployée a été relue via Supabase et correspond au fichier GitHub.
+
+La RPC `public.ks3_consume_quota(text,uuid,uuid,text,integer)` existe dans le Lab et en Production. Elle est `SECURITY DEFINER`, propriétaire `postgres`, et `EXECUTE` n'est accordé qu'à `service_role` ; les rôles `anon` et `authenticated` ne peuvent pas l'exécuter directement. Le handler valide le JWT via Auth, extrait l'identifiant utilisateur depuis le token et n'accepte pas un propriétaire arbitraire transmis par le client. Il n'accepte plus que l'audience école, vérifie compte actif + école active + rôle `dir` (Préfet) ou `admin` (DA), et refuse le Parent. Le quota est agrégé au niveau de l'école ; le titulaire réel de l'abonnement est conservé lorsqu'un abonnement existe.
+
+Le CORS actuel conserve uniquement les origines locales `http://localhost:3000` et `http://localhost:5173` par défaut. Avant toute connexion depuis un front-end déployé, définir `KS_ALLOWED_ORIGINS` avec l'origine exacte du front stable. Le déploiement Lab n'implique aucun déploiement Production.
+
+### `saas-catalog`
+
+Le code est présent dans `supabase/functions/saas-catalog/index.ts` et a été déployé dans le Security Lab : statut `ACTIVE`, version 3, `verify_jwt=true`, SHA du bundle `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`. Le code déployé a été relu et correspond exactement au fichier GitHub.
+
+La fonction vérifie le JWT avec Supabase Auth, l'état actif du profil, le rôle `dir` ou `admin` rattaché à l'établissement demandé et l'état actif de l'école. Elle compte côté serveur les lignes `students.archive=false`, résout le plan et la périodicité via `ks3_resolve_school_plan`, et renvoie le tarif. Elle ne crée ni souscription, ni checkout, ni transaction de paiement. Le test SQL confirme que `students.archive` existe et que la requête de comptage est compatible avec le schéma Lab actuel.
+
+Le frontend utilise `src/lib/saas-catalog.ts` et `src/components/saas/abonnement-panel.tsx`. Le panneau transmet seulement l'identifiant de l'école active ; l'Edge Function revalide toute autorisation côté serveur. Le cache React Query est scindé par établissement. Le correctif multi-espace (retrait de `maybeSingle()` sur `user_roles`) est dans la branche PR #6 ; CI #157 est en attente lors de la mise à jour du présent document. Aucun test HTTP authentifié complet n'est encore déclaré réussi.
+
 ### `flexmobile-webhook`
 
 Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne traite aucun paiement ni webhook. Ne pas le présenter comme un webhook actif et ne pas le déployer comme intégration de paiement.
@@ -112,7 +128,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 
 - CI de vérification #104–#136 : les runs terminés sur les commits correspondants sont SUCCESS, y compris #132, #133, #134, #135 et #136. Le contrôle Deno de quota-gate, les tests, le build et le scan des assets navigateur sont verts.
 - E2E HTTP #54, #59, #60 et #61 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé. Le workflow est désormais filtré sur les fichiers réellement liés à l'inscription, à l'authentification et au Storage, pas sur tout `src/**`.
-- `quota-gate` est active dans le Security Lab en version 3, JWT requis. La version a été relue après déploiement ; le parcours métier HTTP n'a pas encore été exécuté.
+- `quota-gate` et `saas-catalog` sont actives dans le Security Lab en version 3, JWT requis ; les sources servies correspondent aux fichiers GitHub. Le test transactionnel de la RPC quota est passé puis annulé ; le parcours HTTP Edge authentifié reste en attente du secret GitHub.
 
 
 ## Premier endpoint Supabase migré — 31 décembre 2026
@@ -147,3 +163,13 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 - Zéro élève actif : l'écran demande d'enregistrer au moins un élève actif ; aucun tarif minimum n'est inventé.
 - CI #155 SUCCESS : Deno des deux Edge Functions, 106 tests, build et scan des assets navigateur.
 - Aucun test HTTP authentifié de l'Edge Function par navigateur ; les secrets et identités de recette sont encore à configurer côté environnement GitHub.
+
+
+## Intégration UI du catalogue — 31 décembre 2026
+
+- Le composant `AbonnementPanel` appelle le module client-only `src/lib/saas-catalog.ts`.
+- L'école active vient du contexte d'espace authentifié ; elle est passée comme simple scope demandé à l'Edge Function.
+- L'ancienne lecture directe de `user_roles.maybeSingle()` et `profiles.maybeSingle()` a été retirée du navigateur : elle était incompatible avec les comptes multi-rôles/multi-écoles. Le backend revalide le JWT, le profil actif, le rôle `dir/admin` et l'école active.
+- Le cache React Query est désormais indexé par l'ID d'établissement pour éviter de réutiliser un tarif entre espaces.
+- Trois appels de catalogue (3, 6 et 12 mois) fournissent les trois périodicités. Aucun bouton ou flux de paiement n'est activé.
+- CI #157 était queued au dernier contrôle après le correctif multi-espace ; résultat à lire avant clôture.
