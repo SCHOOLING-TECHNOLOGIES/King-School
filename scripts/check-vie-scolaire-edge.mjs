@@ -32,7 +32,7 @@ assert.equal(get.status, 401, "La fonction doit exiger un JWT");
 const post = await fetch(endpoint, {
   method: "POST",
   headers: { "content-type": "application/json" },
-  body: JSON.stringify({ operation: "listerIncidents", data: {} }),
+  body: JSON.stringify({ action: "list-incidents", data: {} }),
   signal: AbortSignal.timeout(15000),
 });
 assert.equal(post.status, 401, "Les opérations doivent refuser les requêtes sans session");
