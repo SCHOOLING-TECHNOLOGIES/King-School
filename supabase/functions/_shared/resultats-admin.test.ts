@@ -19,6 +19,10 @@ Deno.test("les rôles staff conservent leurs autorisations distinctes", () => {
   assertEquals(actionResultatsAutorisee("prof", "publish-term"), false);
   assertEquals(actionResultatsAutorisee("parent", "parent-published"), true);
   assertEquals(actionResultatsAutorisee("parent", "read-quarter"), false);
+  assertEquals(actionResultatsAutorisee("dir", "generate-bulletins"), true);
+  assertEquals(actionResultatsAutorisee("direction", "generate-bulletins"), true);
+  assertEquals(actionResultatsAutorisee("direction", "bulletin-settings"), false);
+  assertEquals(actionResultatsAutorisee("prof", "read-bulletin-points"), false);
 });
 
 Deno.test("les rôles hors périmètre et les actions inconnues sont refusés", () => {
