@@ -71,3 +71,19 @@ L'issue GitHub #7 reste ouverte jusqu'à la fin de l'E2E HTTP et de la revue du 
 - L'E2E HTTP complet demeure bloqué par les secrets manquants de l'environnement GitHub `king-school-lab-e2e`. Aucun dépôt réel, upload photo ou suivi complet par navigateur n'est déclaré réussi pour cette tranche.
 
 Le périmètre reste Lab uniquement. Aucun changement sur Supabase Production, aucun déploiement Vercel, aucune fusion de PR.
+
+## Fonction Direction déplacée vers Edge — 31 décembre 2026
+
+- Nouveau endpoint `supabase/functions/inscriptions-admin/index.ts` : actions `list`, `read`, `accept`, `refuse`, `services` et `create-results-code`.
+- Nouvelle fonction partagée `supabase/functions/_shared/inscriptions-admin.ts` et 6 tests unitaires de rôles, actions, UUID, code de résultats et normalisation d'identité.
+- Le client `src/lib/inscriptions-admin.ts` utilise `supabase.functions.invoke` et valide les réponses avec Zod strict.
+- Le panneau `src/components/inscriptions/inscriptions-panel.tsx` n'importe plus les fonctions TanStack pour la liste, les lectures, le traitement des demandes, les réglages publics et les codes de résultats ; les classes et effectifs sont inclus dans la réponse Edge.
+- Supabase Lab : `inscriptions-admin` ACTIVE v3, `verify_jwt=true`. Le JWT de passerelle est complété par vérification serveur de l'utilisateur, du profil actif, du rôle autorisé et de l'établissement actif. Les opérations sont toujours filtrées par établissement.
+- Les chemins Storage photo sont vérifiés au format exact `<schoolId>/photos/<UUID>.jpg`. La mise à jour d'un refus est conditionnelle au statut `en_attente` et vérifie qu'une ligne a été modifiée ; cela évite le double refus concurrent.
+- Les fichiers réellement déployés (entrypoint et helpers partagés) ont été relus depuis Supabase et comparés octet pour octet avec GitHub : correspondance confirmée.
+- Domaine Vercel du projet vérifié dans Vercel : `king-school-frontend.vercel.app`. Le smoke teste maintenant son préflight CORS, localhost, le refus d'une origine étrangère et l'exigence JWT.
+- CI run #339 : **SUCCESS** — 21 fichiers / 128 tests, Deno check, helpers de sécurité, smoke HTTP public et Direction, compilation et scan de 29 assets navigateur sans marqueur server-only.
+- Le panneau Direction n'importe plus les anciens handlers inscriptions. Le fichier historique `src/lib/inscriptions.functions.ts` demeure encore dans le dépôt comme chemin de rollback, mais les écrans publics et Direction n'appellent plus ces handlers.
+- Limites restantes : la fonction Edge renvoie encore `pdf: null` pour les vues publiques et Direction ; la fiche HTML imprimable reste disponible, mais la génération/rangement PDF côté serveur via `pdf-lib` et Storage n'est pas encore migrée. Le runner E2E navigateur complet est toujours bloqué avant lancement par les secrets manquants de l'environnement GitHub `king-school-lab-e2e`.
+
+Le périmètre reste le Security Lab uniquement. Aucun changement Supabase Production, aucun déploiement Vercel, aucune fusion de PR.
