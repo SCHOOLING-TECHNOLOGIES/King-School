@@ -202,3 +202,8 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 - Le tableau de bord, l'assistant, la scolarité, les résultats, les présences et le bandeau réseau n'appellent plus `obtenirModeAccesProduit` via `createServerFn` ni un ancien cache React Query. Ils utilisent le contexte authentifié de l'espace actif pour la présentation/hors ligne uniquement. Les chargements et écritures de données restent protégés par les handlers et RLS.
 - `src/lib/paiements-provider.server.ts`, le mock FlexPay et son test ont été retirés ; l'ancienne variante `abonnement_parent` n'est plus proposée dans le code.
 - Inventaire de migration backend réduit de 87 à 84 appels `createServerFn` et de 13 à 12 modules.
+
+
+## Ministère — statistique anonymisée en attente d'approbation
+
+Le nouveau endpoint institutionnel n'ouvre aucune capacité SaaS aux parents et ne réutilise aucun handler de paiement. La RPC du Lab agrège seulement les totaux et masque les groupes sous cinq ; les répartitions par ville/niveau exigent au moins cinq écoles. Le compte `minedu_admin` n'est pas encore attribué et les deux flags d'activation ne sont pas posés. Aucun affichage statistique n'est donc activé. Les prérequis Production sont absents (`roles_attribues`) et la proposition reste hors des migrations actives.
