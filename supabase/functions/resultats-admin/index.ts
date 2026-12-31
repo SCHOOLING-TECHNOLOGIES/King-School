@@ -750,7 +750,7 @@ async function traiterEvaluation(
   },"return=representation");
   if(!updated.length)throw new ErreurMetier("Cette évaluation a déjà été traitée.");
   await journal(cfg.base,cfg.headers,actor,approved?"Notes validées par le Préfet":"Notes renvoyées pour correction",
-    ev.titre,{statut:ev.statut},{statut,motif});
+    ev.titre,{statut:ev.statut},{statut:status,motif});
   return {ok:true};
 }
 
