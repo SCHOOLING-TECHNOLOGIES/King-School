@@ -41,7 +41,7 @@ export function normaliserEcolesOuvertes(
 }
 
 export function originesAutorisees(raw: string | undefined): string[] {
-  return (raw ?? "http://localhost:3000,http://localhost:5173")
+  return (raw ?? "http://localhost:3000,http://localhost:5173,https://king-school-frontend.vercel.app")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
