@@ -15,7 +15,7 @@
 | Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 31 migrations enregistrées |
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
-| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v2 ; toutes `ACTIVE`, JWT requis sauf webhook HMAC |
+| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v3 ; toutes `ACTIVE`, JWT requis sauf webhook HMAC |
 | Edge Functions Production | Ancienne `quota-gate` v1 active, JWT requis ; accepte encore school/parent et role dir seulement. `saas-catalog`, checkout et webhook ne sont pas déployés. Le code v3 et les trois autres fonctions sont candidats dans PR #8 |
 | Vercel | `king-school-frontend`, framework `tanstack-start-lovable`, builds de type `LAMBDAS`, pas encore front-only |
 
@@ -133,7 +133,7 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 
 - Retrait des privilèges `TRUNCATE`, `REFERENCES`, `TRIGGER` et `MAINTAIN` sur toutes les tables publiques pour `anon`, `authenticated` et `service_role` ; les droits CRUD nécessaires sont préservés.
 - 43 index FK créés ; l'Advisor est passé de 48 à 5 alertes FK. Les cinq restantes sont déjà couvertes par des index composites utilisant les mêmes colonnes dans l'ordre inverse. Aucun doublon n'a été ajouté uniquement pour faire tomber le compteur.
-- Advisor : 6 tables RLS-enabled/no-policy (tables intentionnellement exposées uniquement par service_role), 5 FK sans index couvrant, 60 index inutilisés dans un Lab à faible trafic et un avertissement Auth sur la protection des mots de passe compromis désactivée.
+- Advisor : 7 tables RLS-enabled/no-policy (tables intentionnellement exposées uniquement par service_role), 5 FK sans index couvrant, 58 index inutilisés dans un Lab à faible trafic et un avertissement Auth sur la protection des mots de passe compromis désactivée.
 - Les index inutilisés restent à réévaluer après charge représentative ; aucune suppression automatique.
 
 ### Production
@@ -242,14 +242,14 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 
 - Le journal du Security Lab comporte maintenant 31 migrations ; Production reste à 14. Les deux derniers jalons sont `20261231110956_opt_school_billing_read_scope` et `20261231111151_add_checkout_intent_fk_indexes`. Leur pendant Production est uniquement candidat dans PR #8.
 - Les policies RLS des souscriptions et des transactions retirent toute lecture Parent ; le payeur d'école Préfet/DA actif, pour le même établissement, est le seul profil pouvant lire ses propres données de facturation. RLS est activée ; aucun droit de modification direct n'est donné au navigateur.
-- Trois index checkout ajoutés sur les colonnes FK du payeur, du plan et de l'abonnement. Advisor Lab : 8 → 5 FK non indexées ; 60 index non utilisés sont à suivre après charge réaliste.
+- Trois index checkout ajoutés sur les colonnes FK du payeur, du plan et de l'abonnement. Advisor Lab : 8 → 5 FK non indexées ; 58 index non utilisés sont à suivre après charge réaliste.
 - Test SQL multi-écoles : succès, idempotence, attachement, rejeu, remboursement et divergence de montant, puis ROLLBACK ; les quatre tables de facturation OPT reviennent à zéro.
 - Les quatre sources Edge Functions et les fichiers du helper HMAC ont été comparés au contenu servi par Supabase : correspondance exacte.
 
 
 ## Mise à jour finale — statut payeur, retours navigateur et tests RLS (31/12/2026)
 
-- Edge Functions Lab relues après déploiement : `quota-gate` v3 (JWT), `saas-catalog` v6 (JWT), `saas-checkout` v4 (JWT), `saas-opt-webhook` v3 (HMAC, sans JWT Supabase), `ministere-statistiques` v2 (JWT, flags d'approbation fermés par défaut).
+- Edge Functions Lab relues après déploiement : `quota-gate` v3 (JWT), `saas-catalog` v6 (JWT), `saas-checkout` v4 (JWT), `saas-opt-webhook` v3 (HMAC, sans JWT Supabase), `ministere-statistiques` v3 (JWT, flags d'approbation fermés par défaut).
 - SHA bundle `saas-catalog` v6 : `1b675c77f475519152e0c2d325485e7afe2b0eb04b590b6c8e02b1ad4ed4ea71`. SHA bundle `saas-checkout` v4 : `e878c6d175c5d5a5ffbeefd9e2ce1ad853f68de916f5d1baef3bfdb28b00d80c`. Sources servies et helper partagé OPT comparés exactement aux sources GitHub.
 - `saas-catalog` renvoie les détails d'abonnement/checkout uniquement si `school_subscriber_user_id` / `payer_user_id` correspond à l'utilisateur authentifié. Les autres opérateurs actifs de l'école reçoivent seulement un booléen `checkout_blocked`, sans référence fournisseur, URL checkout ou identifiant du payeur.
 - Tests RLS en transaction annulée : (1) Préfet payeur : 1 souscription + 1 transaction visibles ; (2) DA même école mais non payeur : 0/0 ; (3) Parent même école : 0/0 ; (4) payeur d'une autre école : 0/0. ROLLBACK a aussi annulé l'attribution DA temporaire.
@@ -266,7 +266,7 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 - Les consommateurs restants (DashboardPanel, AssistantPanel, ScolaritePanel, ResultatsPanel, PresencesPanel et BandeauReseau) utilisent maintenant le contexte d'espace authentifié (`compte.role` et `compte.etablissement.id`) ou le couple `role`/`etablissementId` transmis par le shell. La règle locale reproduit l'ancien mode de présentation sans vérifier un paiement. Les handlers métier qui chargent les élèves, classes, notes, finances, présences, incidents et convocations gardent leurs contrôles serveur/RLS ; aucun droit métier n'est accordé par ce simple choix UI.
 - Le shell transmet l'établissement actif au BandeauReseau ; la bannière ne dépend plus de la clé de cache React Query `mode-acces-produit`.
 - Le module mock `src/lib/paiements-provider.server.ts`, qui acceptait encore `abonnement_parent` et FlexPay simulation, ainsi que son test dédié, ont été supprimés. Aucun chemin de paiement Parent ou FlexPay ne reste dans le flux SaaS actif.
-- Inventaire actualisé : 84 appels `createServerFn` dans 12 modules ; six modules `*.server.ts` partagés. Les domaines restants sont listés dans ce document.
+- Inventaire actualisé : 83 appels `createServerFn` dans 11 modules ; six modules `*.server.ts` partagés. Les domaines restants sont listés dans ce document.
 
 
 ## Dernière exécution — Edge Function statistiques Ministère (31/12/2026)
@@ -283,9 +283,9 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 
 - Migration Lab appliquée : `20261231114454_ministere_statistiques_anonymisees`. Journal Lab : 31 migrations ; Production : 14.
 - RPC `public.statistiques_ministere()` : `SECURITY DEFINER`, `search_path=pg_catalog`, exécutable uniquement par `service_role`. `anon` et `authenticated` sont refusés.
-- Edge Function `ministere-statistiques` : `ACTIVE`, version 2, `verify_jwt=true`, bundle SHA `4fe08c0d40aca93ac6e939233ebd78a21d9d2a68f2ac741796106ac6192c71f8`. La source et le helper `_shared/ministere.ts` servis ont été comparés aux sources GitHub.
+- Edge Function `ministere-statistiques` : `ACTIVE`, version 3, `verify_jwt=true`, bundle SHA `0954449d405c629b5feb2c020c8d4c2bc25866320c4927c05e2a2cbd5d2a3d4b`. La source et le helper `_shared/ministere.ts` servis ont été comparés aux sources GitHub.
 - Contrôles : JWT/Auth, profil actif, rôle institutionnel unique `minedu_admin` sans établissement dans `user_roles` et `roles_attribues`. La fonction appelle la RPC par clé serveur puis valide strictement la forme JSON anonymisée.
-- Double verrou d'activation : `KS_MINISTRY_STATS_ENABLED=true` ET `KS_MINISTRY_STATS_POLICY_APPROVED=true`. Aucun de ces flags n'a été configuré par cette intervention ; la fonction renvoie donc `503` tant que les autorisations ne sont pas posées.
+- Verrou source ajouté : `MINISTERE_STATS_RELEASE_APPROVED=false` bloque l'accès même si les deux flags `KS_MINISTRY_STATS_ENABLED` et `KS_MINISTRY_STATS_POLICY_APPROVED` étaient préexistants à `true`. Le code doit être modifié dans un commit revu après approbation MINEDU avant toute diffusion.
 - Seuil de suppression provisoire : cinq élèves ; les groupes Ville/Niveau exigent également cinq établissements. La granularité doit être validée par MINEDU-NC avant toute activation ou migration Production.
 - Résultat réel Lab (2 écoles actives, 2 élèves, 2 classes, 3 enseignants, aucune présence) : tous les compteurs sont masqués, `parVille=[]`, `parNiveau=[]`, `presence=null`.
 - Aucun rôle `minedu_admin` n'est attribué dans le Lab ; aucun test HTTP authentifié avec un compte Ministère n'a été réalisé.
