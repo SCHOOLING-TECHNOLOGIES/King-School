@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { Download, Printer, ReceiptText, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -10,7 +9,7 @@ import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { telechargerCsv } from "@/lib/export-csv";
-import { enregistrerPaiement, listerFinances, modifierFraisEleve, modifierTauxFinancier } from "@/lib/finances.functions";
+import { enregistrerPaiement, listerFinances, modifierFraisEleve, modifierTauxFinancier } from "@/lib/finances-client";
 import type { Contexte } from "@/lib/comptes.functions";
 
 type Paiement = {
@@ -86,9 +85,9 @@ export function FinancesPanel({ compte, onglet }: { compte: Contexte; onglet: st
   const [motifAjuste, setMotifAjuste] = useState("");
   const [recu, setRecu] = useState<Recu | null>(null);
   const [recherche, setRecherche] = useState("");
-  const enregistrer = useServerFn(enregistrerPaiement);
-  const modifierTaux = useServerFn(modifierTauxFinancier);
-  const modifierFrais = useServerFn(modifierFraisEleve);
+  const enregistrer = enregistrerPaiement;
+  const modifierTaux = modifierTauxFinancier;
+  const modifierFrais = modifierFraisEleve;
   const eleve = eleves.find((e) => e.id === eleveId) ?? null;
 
   useEffect(() => {
