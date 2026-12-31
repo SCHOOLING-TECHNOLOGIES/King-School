@@ -8,3 +8,6 @@ verify_jwt = true
 
 [functions.resultats-public]
 verify_jwt = false
+
+[functions.scolarite-queries]
+verify_jwt = true
