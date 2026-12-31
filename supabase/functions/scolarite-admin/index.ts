@@ -254,10 +254,12 @@ async function enregistrerPhoto(
   }
   const path = `${schoolId}/photos/${crypto.randomUUID()}.jpg`;
   const url = new URL(`${base}/storage/v1/object/dossiers-eleves/${path.split("/").map(encodeURIComponent).join("/")}`);
+  const storageBody = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(storageBody).set(bytes);
   const response = await fetch(url, {
     method: "POST",
     headers: { ...headers, "content-type": "image/jpeg", "x-upsert": "false" },
-    body: bytes,
+    body: storageBody,
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error(`storage_upload_failed:${response.status}`);
