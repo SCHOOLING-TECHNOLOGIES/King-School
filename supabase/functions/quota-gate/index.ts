@@ -101,8 +101,10 @@ Deno.serve(async (request: Request) => {
     const audience = body?.audience;
     const quotaCode = body?.quota_code;
     const units = body?.units ?? 1;
-    if (!["school", "parent"].includes(audience) ||
-        typeof quotaCode !== "string" || !/^[a-z0-9_]{2,50}$/.test(quotaCode) ||
+    if (audience !== "school") {
+      return reply({ error: "school_subscription_required" }, 403, origin);
+    }
+    if (typeof quotaCode !== "string" || !/^[a-z0-9_]{2,50}$/.test(quotaCode) ||
         !Number.isInteger(units) || units < 1 || units > 10000) {
       return reply({ error: "invalid_request" }, 400, origin);
     }
@@ -114,13 +116,7 @@ Deno.serve(async (request: Request) => {
     if (!roleResponse.ok) return reply({ error: "authorization_check_failed" }, 503, origin);
     const roles = await roleResponse.json();
 
-    let schoolId: string | null = null;
-    if (audience === "parent") {
-      if (!roles.some((row: { role: string }) => row.role === "parent")) {
-        return reply({ error: "parent_role_required" }, 403, origin);
-      }
-    } else {
-      schoolId = body?.school_id;
+    const schoolId = body?.school_id;
       if (!validUuid(schoolId) || !roles.some((row: { role: string; etablissement_id: string }) =>
         row.role === "dir" && row.etablissement_id === schoolId)) {
         return reply({ error: "prefet_role_required" }, 403, origin);
@@ -145,9 +141,8 @@ Deno.serve(async (request: Request) => {
       const subResponse = await fetch(subUrl, { headers: serviceHeaders });
       if (!subResponse.ok) return reply({ error: "subscription_check_failed" }, 503, origin);
       const subscriptions = await subResponse.json();
-      if (subscriptions.length && subscriptions[0].school_subscriber_user_id !== user.id) {
-        return reply({ error: "subscription_holder_only" }, 403, origin);
-      }
+    if (subscriptions.length && subscriptions[0].school_subscriber_user_id !== user.id) {
+      return reply({ error: "subscription_holder_only" }, 403, origin);
     }
 
     const rpcResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/ks3_consume_quota`, {
