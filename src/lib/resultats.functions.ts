@@ -5,8 +5,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { COLONNES, colonnesDe, type Colonne } from "./bulletin-rdc";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chargerActeur, ecrireJournal, ErreurMetier, etablissementAbonne, executer, supabaseAdmin } from "@/lib/comptes.server";
-import { normaliserCode, normaliserMatricule } from "./inscription";
-import { empreinte, limiter } from "./public.server";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 const id = z.string().uuid();
@@ -676,62 +674,3 @@ export const calculerBilanAnnuel = createServerFn({ method: "GET" })
     }
     return { anneeScolaire, complet, rangsDisponibles: acteur.role === "prof" ? false : rangsDisponibles, lignes: annuel };
   });
-
-export interface ResultatsEleve {
-  ecole: string;
-  anneeScolaire: string;
-  nom: string;
-  matricule: string;
-  classe: string;
-  trimestres: { titre: string; effectif: number; moyenne: number | null; rang: number | null; complet: boolean; matieres: MatiereBulletin[] }[];
-}
-
-/** Résultats publiés d'un seul élève, sans compte : matricule et code personnel sont tous deux nécessaires. */
-export const consulterResultats = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ matricule: z.string().max(40), code: z.string().max(40) }).parse(d))
-  .handler(({ data }) => executer(async (): Promise<{ resultats: ResultatsEleve }> => {
-    await limiter("resultats", 30, 15);
-    const matricule = normaliserMatricule(data.matricule);
-    const code = normaliserCode(data.code);
-    const refus = "Matricule ou code incorrect. Vérifiez la fiche remise par l'école.";
-    if (!matricule || !code) throw new ErreurMetier(refus);
-    const { data: acces, error } = await db.from("acces_resultats").select("student_id").eq("empreinte", await empreinte(code)).maybeSingle();
-    if (error) throw error;
-    const { data: eleve, error: erreurEleve } = acces
-      ? await db.from("students").select("id, etablissement_id, classe_id, nom, postnom, prenom")
-          .eq("id", acces.student_id).eq("matricule", matricule).eq("archive", false).maybeSingle()
-      : { data: null, error: null };
-    if (erreurEleve) throw erreurEleve;
-    if (!eleve) throw new ErreurMetier(refus);
-    const { data: ecole, error: erreurEcole } = await db.from("etablissements").select("nom, annee_scolaire, resultats_en_ligne")
-      .eq("id", eleve.etablissement_id).eq("actif", true).maybeSingle();
-    if (erreurEcole) throw erreurEcole;
-    if (!ecole?.resultats_en_ligne) throw new ErreurMetier("Votre école ne publie pas les résultats en ligne pour le moment.");
-    const resultats: ResultatsEleve = {
-      ecole: ecole.nom, anneeScolaire: ecole.annee_scolaire, matricule,
-      nom: [eleve.nom, eleve.postnom, eleve.prenom].filter(Boolean).join(" "), classe: "Sans classe", trimestres: [],
-    };
-    if (!eleve.classe_id) return { resultats };
-    const [{ data: classe, error: erreurClasse }, { data: periodes, error: erreurPeriodes }] = await Promise.all([
-      db.from("classes").select("niveau, section").eq("id", eleve.classe_id).single(),
-      db.from("periodes_scolaires").select("id").eq("etablissement_id", eleve.etablissement_id)
-        .eq("annee_scolaire", ecole.annee_scolaire).eq("publiee", true).order("trimestre"),
-    ]);
-    if (erreurClasse) throw erreurClasse;
-    if (erreurPeriodes) throw erreurPeriodes;
-    resultats.classe = `${classe.niveau} ${classe.section}`;
-    // Seule la ligne de cet élève sort du serveur, jamais celles de ses camarades.
-    const ajouter = (titre: string, bulletin: { lignes: LigneBulletin[]; rangsDisponibles: boolean } | null) => {
-      const ligne = bulletin?.lignes.find((l) => l.eleveId === eleve.id);
-      if (ligne) resultats.trimestres.push({ titre, effectif: bulletin!.lignes.length, moyenne: ligne.moyenne, rang: ligne.rang, complet: ligne.complet, matieres: ligne.matieres });
-    };
-    for (const p of periodes ?? []) {
-      const b = await calculerPeriode(eleve.etablissement_id, eleve.classe_id, p.id);
-      if (b?.publiee) ajouter(`${b.trimestre === 1 ? "1er" : `${b.trimestre}e`} trimestre`, b);
-    }
-    if ((periodes ?? []).length === 3) {
-      const annee = await calculerAnnee(eleve.etablissement_id, eleve.classe_id);
-      if (annee?.publiee) ajouter("Bilan annuel", annee);
-    }
-    return { resultats };
-  }));
