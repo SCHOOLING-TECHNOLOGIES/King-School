@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { ClipboardList, Plus, Send, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -13,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PointsClasse } from "@/components/resultats/points-classe";
 import { colonneProposee, colonnesDe, libelleCle, type Colonne } from "@/lib/bulletin-rdc";
 import { listerClasses, listerMatieres } from "@/lib/scolarite-queries";
-import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerBulletinsPubliesParent, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats.functions";
+import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerBulletinsPubliesParent, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats-admin";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { enregistrerActionTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
 import type { Contexte } from "@/lib/comptes.functions";
@@ -43,7 +42,6 @@ function FormulaireEvaluation({
   onCree: (id: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerEvaluation);
   const matieres = useQuery({
     queryKey: ["scolarite", "matieres", classeId],
     queryFn: () => listerMatieres({ data: { classeId } }),
@@ -63,7 +61,7 @@ function FormulaireEvaluation({
     setChoixColonne("");
   }, [periode?.id, ouvert, niveau]);
   const mutation = useMutation({
-    mutationFn: () => creer({ data: {
+    mutationFn: () => creerEvaluation({ data: {
       classeId, periodeId: periode!.id, matiereId, titre, type: type as keyof typeof TYPES,
       bareme: Number(bareme), date, colonne,
     } }),
@@ -112,12 +110,11 @@ function FormulaireEvaluation({
 
 function CalendrierTrimestres({ periodes }: { periodes: PeriodeListe[] }) {
   const queryClient = useQueryClient();
-  const definir = useServerFn(definirDatesPeriode);
   const [dates, setDates] = useState<Record<number, { debut: string; fin: string }>>({});
   const [erreur, setErreur] = useState<string | null>(null);
   useEffect(() => setDates(Object.fromEntries(periodes.map((p) => [p.trimestre, { debut: p.dateDebut ?? "", fin: p.dateFin ?? "" }]))), [periodes]);
   const mutation = useMutation({
-    mutationFn: (trimestre: 1 | 2 | 3) => definir({ data: {
+    mutationFn: (trimestre: 1 | 2 | 3) => definirDatesPeriode({ data: {
       trimestre,
       dateDebut: dates[trimestre]?.debut || null,
       dateFin: dates[trimestre]?.fin || null,
@@ -167,9 +164,6 @@ function NotesEvaluation({
     queryFn: () => listerNotesEvaluation({ data: { evaluationId } }),
     enabled: Boolean(evaluationId),
   });
-  const enregistrer = useServerFn(enregistrerNotes);
-  const soumettre = useServerFn(soumettreEvaluation);
-  const traiter = useServerFn(traiterEvaluation);
   const [valeurs, setValeurs] = useState<Record<string, string>>({});
   const [motif, setMotif] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -211,7 +205,7 @@ function NotesEvaluation({
         return { mode: "hors_ligne" as const };
       }
       try {
-        return { mode: "serveur" as const, resultat: await enregistrer({ data }) };
+        return { mode: "serveur" as const, resultat: await enregistrerNotes({ data }) };
       } catch (error) {
         if (modeAcces !== "abonne") throw error;
         const espace = enregistrerActionTemporaire(userId, "hors_ligne_abonne", "notes", data, role);
@@ -242,7 +236,7 @@ function NotesEvaluation({
     onError: () => setErreur("Les notes n'ont pas été enregistrées."),
   });
   const mutationSoumettre = useMutation({
-    mutationFn: () => soumettre({ data: { evaluationId } }),
+    mutationFn: () => soumettreEvaluation({ data: { evaluationId } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Évaluation envoyée au Préfet pour validation.");
@@ -252,7 +246,7 @@ function NotesEvaluation({
     onError: () => setErreur("La soumission a échoué."),
   });
   const mutationTraitement = useMutation({
-    mutationFn: (decision: "valider" | "retourner") => traiter({ data: { evaluationId, decision, motif } }),
+    mutationFn: (decision: "valider" | "retourner") => traiterEvaluation({ data: { evaluationId, decision, motif } }),
     onSuccess: async (r) => {
       if (!r.ok) return setErreur(r.erreur);
       toast.success("Décision du Préfet enregistrée.");
@@ -404,9 +398,8 @@ function ResultatsEtablissementPanel({ compte }: { compte: Contexte }) {
   }, [evaluations.data, evaluationId]);
   const periode = periodes.data?.find((p) => p.id === periodeId);
   const classe = classes.data?.find((c) => c.id === classeId);
-  const publier = useServerFn(publierTrimestre);
   const mutationPublier = useMutation({
-    mutationFn: () => publier({ data: { periodeId } }),
+    mutationFn: () => publierTrimestre({ data: { periodeId } }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
       toast.success("Trimestre publié aux parents.");
