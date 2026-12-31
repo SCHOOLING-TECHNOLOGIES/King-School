@@ -191,11 +191,93 @@ Deno.serve(async (request: Request) => {
       return reply({ error: "student_count_unavailable" }, 503, origin);
     }
 
+    // Expose a minimal billing state to authorised school operators. Do not
+    // disclose payer IDs, provider references, checkout URLs or raw failure data.
+    const nowIso = new Date().toISOString();
+    const subscriptionUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscriptions`);
+    subscriptionUrl.searchParams.set("select", "status,current_period_end,plan_id");
+    subscriptionUrl.searchParams.set("school_id", `eq.${schoolId}`);
+    subscriptionUrl.searchParams.set("status", "in.(trial,active,past_due)");
+    subscriptionUrl.searchParams.set("current_period_end", `gt.${nowIso}`);
+    subscriptionUrl.searchParams.set("order", "created_at.desc");
+    subscriptionUrl.searchParams.set("limit", "1");
+    const subscriptionResponse = await fetch(subscriptionUrl, {
+      headers: serviceHeaders,
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!subscriptionResponse.ok) return reply({ error: "subscription_status_unavailable" }, 503, origin);
+    const subscriptions = await readJson(subscriptionResponse) as Array<{
+      status?: string;
+      current_period_end?: string;
+      plan_id?: string;
+    }> | null;
+
+    let currentSubscription: {
+      status: string;
+      current_period_end: string;
+      plan_name: string;
+      billing_period_months: number;
+    } | null = null;
+
+    if (subscriptions?.length && subscriptions[0].plan_id &&
+        typeof subscriptions[0].current_period_end === "string") {
+      const planUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscription_plans`);
+      planUrl.searchParams.set("select", "name,billing_period_months");
+      planUrl.searchParams.set("id", `eq.${subscriptions[0].plan_id}`);
+      planUrl.searchParams.set("limit", "1");
+      const planResponse = await fetch(planUrl, {
+        headers: serviceHeaders,
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!planResponse.ok) return reply({ error: "subscription_plan_unavailable" }, 503, origin);
+      const currentPlans = await readJson(planResponse) as Array<{
+        name?: string;
+        billing_period_months?: number;
+      }> | null;
+      if (!currentPlans?.length || typeof currentPlans[0].name !== "string") {
+        return reply({ error: "subscription_plan_unavailable" }, 503, origin);
+      }
+      currentSubscription = {
+        status: String(subscriptions[0].status ?? "active"),
+        current_period_end: subscriptions[0].current_period_end,
+        plan_name: currentPlans[0].name,
+        billing_period_months: Number(currentPlans[0].billing_period_months),
+      };
+    }
+
+    const checkoutUrl = new URL(`${supabaseUrl}/rest/v1/ks3_checkout_intents`);
+    checkoutUrl.searchParams.set(
+      "select",
+      "status,billing_period_months,created_at,expires_at",
+    );
+    checkoutUrl.searchParams.set("school_id", `eq.${schoolId}`);
+    checkoutUrl.searchParams.set("order", "created_at.desc");
+    checkoutUrl.searchParams.set("limit", "1");
+    const checkoutResponse = await fetch(checkoutUrl, {
+      headers: serviceHeaders,
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!checkoutResponse.ok) return reply({ error: "checkout_status_unavailable" }, 503, origin);
+    const checkoutRows = await readJson(checkoutResponse) as Array<{
+      status?: string;
+      billing_period_months?: number;
+      created_at?: string;
+      expires_at?: string | null;
+    }> | null;
+    const lastCheckout = checkoutRows?.length ? {
+      status: String(checkoutRows[0].status ?? "unknown"),
+      billing_period_months: Number(checkoutRows[0].billing_period_months),
+      created_at: String(checkoutRows[0].created_at ?? ""),
+      expires_at: checkoutRows[0].expires_at ?? null,
+    } : null;
+
     if (activeStudentCount === 0) {
       return reply({
         school_id: schoolId,
         active_student_count: 0,
         pricing_available: false,
+        current_subscription: currentSubscription,
+        last_checkout: lastCheckout,
         billing_period_months: billingPeriodMonths,
         target_payment_provider: "opt_gateway",
         checkout_available: checkoutConfigurationReady(),
@@ -238,6 +320,8 @@ Deno.serve(async (request: Request) => {
       pricing_student_count: pricingStudentCount,
       billing_period_months: billingPeriodMonths,
       plan: plans[0],
+      current_subscription: currentSubscription,
+      last_checkout: lastCheckout,
       target_payment_provider: "opt_gateway",
       checkout_available: checkoutConfigurationReady(),
       checkout_started: false,
