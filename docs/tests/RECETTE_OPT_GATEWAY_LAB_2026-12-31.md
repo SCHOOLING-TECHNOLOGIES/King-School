@@ -1,0 +1,78 @@
+# Recette OPT Gateway — Security Lab
+
+Date : 31 décembre 2026  
+Projet : `rwlauafxswyuxwortzeo` (Free)  
+État externe : aucun appel OPT Gateway exécuté ; secrets marchands absents.
+
+## Fonctions déployées
+
+| Fonction | État | Version | JWT Supabase | SHA du bundle |
+|---|---|---:|---|---|
+| `saas-checkout` | ACTIVE | 1 | requis | `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638` |
+| `saas-opt-webhook` | ACTIVE | 1 | non, HMAC requis | `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286` |
+
+Les deux sources d'entrée et le helper partagé `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
+
+## Sécurité du checkout
+
+- `saas-checkout` n'accepte que `OPTGATEWAY_KEY=sk_test_...` ; une clé live ne satisfait pas le contrôle.
+- Nécessite aussi `OPTGATEWAY_WEBHOOK_SECRET=whsec_...`, `OPTGATEWAY_METHODS` (valeurs autorisées : `illicocash`, `mobile_money`, `card`, `pepele`), `KS_SAAS_RETURN_URL` HTTPS, une URL d'annulation HTTPS facultative et `OPTGATEWAY_FEES_PAID_BY=customer`.
+- Vérifie le JWT utilisateur via Supabase Auth et appelle `ks3_create_checkout_intent` avec l'identité vérifiée. La formule, l'effectif et le prix sont calculés côté serveur ; le client ne peut pas imposer un montant.
+- Utilise `POST https://pay.optgateway.com/v1/checkout/sessions`, avec référence unique, période, méthodes proposées et expiration de 60 minutes. La réponse est contrôlée avant attachement.
+- Mode fermé : aucun secret marchand n'est configuré ; le handler répond 503. Aucune requête externe ne fut envoyée.
+
+## Sécurité du webhook
+
+- `saas-opt-webhook` vérifie la signature HMAC-SHA256 sur le corps brut, l'en-tête `OPTGateway-Signature` et une tolérance de 300 secondes.
+- Rejette les identifiants d'événement invalides, les références hors préfixe `KS-`, les montants non valides ou une devise différente d'USD.
+- Hash SHA-256 du corps et identifiant d'événement assurent la déduplication ; une panne réseau/Supabase produit 503 pour laisser le prestataire retenter. Une signature mal formée ou invalide donne 400.
+- Une redirection navigateur ne crée jamais d'abonnement. Seul un événement signé, vérifié, rapproché et accepté peut activer le plan.
+- Remboursement vérifié : transaction `refunded`, intent `review_required`, abonnement maintenu en attente d'une revue humaine. Aucun blocage automatique des données scolaires.
+
+## Schéma et permissions
+
+- Table `ks3_checkout_intents` : RLS activée, aucun accès direct anon/authenticated ; opérations service_role uniquement.
+- RPC `ks3_create_checkout_intent`, `ks3_attach_opt_checkout_session`, `ks3_process_opt_checkout_webhook` : SECURITY DEFINER, EXECUTE réservé à service_role.
+- Idempotence par école/payeur/request ID et référence unique ; une seule tentative ouverte par école.
+- URL checkout : domaine OPT officiel seulement, validée par regex SQL ; test : vraie URL OPT acceptée et domaine tiers refusé.
+- Durée de validité : 60 minutes. Intent expiré ou deuxième paiement concurrent passe en revue manuelle.
+
+## Test SQL transactionnel
+
+1. Préfet actif trouvé dans le Lab.
+2. `ks3_create_checkout_intent` : intent créé sur la base de l'effectif SQL et du resolver.
+3. `ks3_attach_opt_checkout_session` : session synthétique rattachée à une URL OPT officielle.
+4. `checkout.session.completed` : abonnement et transaction réussis créés.
+5. Même événement rejoué : duplicate retourné, sans deuxième abonnement.
+6. `payment.refunded` : résultat `refund_manual_review`, transaction `refunded`, intent `review_required`, abonnement toujours `active` en attente de décision.
+7. `ROLLBACK` terminé.
+
+Relecture après rollback :
+- `ks3_checkout_intents` : 0 ;
+- abonnements : 0 ;
+- transactions OPT Gateway : 0 ;
+- reçus webhook OPT : 0 ;
+- catalogue actif : 9 plans.
+
+Le test ne contacte pas le serveur OPT Gateway et ne constitue pas un test de paiement externe.
+
+## Tests Deno et CI
+
+- `supabase/functions/_shared/optgateway.test.ts` : montants USD exacts, signature HMAC, corps modifié, timestamp périmé, secret erroné, en-têtes dupliqués/malformés.
+- CI #183 (PR #6) et #184 (PR #8) : SUCCESS. Deno checkout/webhook, tests, build et scan des secrets navigateur.
+- Le workflow E2E HTTP des inscriptions reste bloqué avant checkout par l'absence du secret GitHub `SUPABASE_SERVICE_ROLE_KEY` dans l'environnement `king-school-lab-e2e`.
+
+## Configuration à effectuer dans Supabase Dashboard
+
+Secrets à saisir dans Supabase > Edge Functions > Secrets, jamais dans Git, Vercel, `VITE_*` ou le chat :
+- `OPTGATEWAY_KEY` : clé test `sk_test_...` ;
+- `OPTGATEWAY_WEBHOOK_SECRET` : `whsec_...` ;
+- `OPTGATEWAY_METHODS` : méthodes réellement activées sur le compte ;
+- `OPTGATEWAY_FEES_PAID_BY=customer` : uniquement après confirmation dans les Paramètres du compte marchand ;
+- `KS_SAAS_RETURN_URL` : URL HTTPS du futur front-end stable ;
+- `KS_SAAS_CANCEL_URL` : facultative, HTTPS ;
+- `KS_ALLOWED_ORIGINS` : origine exacte du futur front.
+
+La grille OPT Gateway publie des frais différents suivant le moyen de paiement. Aucun taux moyen n'est codé ; les frais restent à la charge du payeur selon la règle produit et la configuration du compte marchand.
+
+Documentation officielle : https://docs.optgateway.com/ et https://docs.optgateway.com/tarifs.
