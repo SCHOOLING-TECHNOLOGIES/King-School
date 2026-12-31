@@ -97,7 +97,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 
 ## Exécution E2E et CI après l’inventaire
 
-- CI de vérification #104–#133 : les runs terminés correspondants ont été SUCCESS sur leurs commits ; #132 était encore en cours lors de la dernière lecture. #133 (PR #8) est SUCCESS ; le run #134 (PR #6) était queued après la dernière mise à jour du workflow.
+- CI de vérification #104–#136 : les runs terminés sur les commits correspondants sont SUCCESS, y compris #132, #133, #134, #135 et #136. Le contrôle Deno de quota-gate, les tests, le build et le scan des assets navigateur sont verts.
 - E2E HTTP #26, #28, #29, #31 et #54 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé.
 - `quota-gate` est active dans le Security Lab en version 3, JWT requis. La version a été relue après déploiement ; le parcours métier HTTP n'a pas encore été exécuté.
 
