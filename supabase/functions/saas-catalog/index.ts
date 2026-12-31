@@ -62,6 +62,7 @@ function checkoutConfigurationReady(): boolean {
   const key = Deno.env.get("OPTGATEWAY_KEY") ?? "";
   const webhookSecret = Deno.env.get("OPTGATEWAY_WEBHOOK_SECRET") ?? "";
   const returnUrl = Deno.env.get("KS_SAAS_RETURN_URL") ?? "";
+  const cancelUrl = Deno.env.get("KS_SAAS_CANCEL_URL") ?? "";
   const methodsRaw = Deno.env.get("OPTGATEWAY_METHODS") ?? "";
   const feesPaidByCustomer = Deno.env.get("OPTGATEWAY_FEES_PAID_BY") === "customer";
   const webhookConfigured = Deno.env.get("OPTGATEWAY_WEBHOOK_CONFIGURED") === "true";
@@ -71,13 +72,27 @@ function checkoutConfigurationReady(): boolean {
   const allowed = new Set(["illicocash", "mobile_money", "card", "pepele"]);
   const methodsValid = Array.isArray(methods) && methods.length > 0 &&
     methods.every((value) => typeof value === "string" && allowed.has(value));
-  let returnUrlValid = false;
-  try { returnUrlValid = new URL(returnUrl).protocol === "https:"; } catch { /* invalid */ }
+
+  let returnOrigin: string | null = null;
+  try {
+    const parsed = new URL(returnUrl);
+    if (parsed.protocol === "https:") returnOrigin = parsed.origin;
+  } catch { /* invalid */ }
+  const browserOriginReady = returnOrigin !== null && origins().includes(returnOrigin);
+
+  let cancelUrlValid = true;
+  if (cancelUrl) {
+    try {
+      const parsed = new URL(cancelUrl);
+      cancelUrlValid = parsed.protocol === "https:" && parsed.origin === returnOrigin;
+    } catch { cancelUrlValid = false; }
+  }
 
   return key.startsWith("sk_test_") &&
     webhookSecret.startsWith("whsec_") &&
     methodsValid &&
-    returnUrlValid &&
+    browserOriginReady &&
+    cancelUrlValid &&
     feesPaidByCustomer &&
     webhookConfigured;
 }
