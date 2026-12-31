@@ -19,7 +19,6 @@ const BUCKET = "dossiers-eleves";
 const TEST_IP = "203.0.113.44";
 const VISITOR_HASH = createHash("sha256").update("kin-school:" + TEST_IP).digest("hex").slice(0, 32);
 const RUN_PREFIX = "KS-E2E-" + randomBytes(6).toString("hex").toUpperCase();
-const PASSWORD = randomBytes(24).toString("base64url");
 const result = { runPrefix: RUN_PREFIX, project: "King School Security Lab", checks: [], http: [], cleanup: null };
 const createdUsers = [];
 let admin;
@@ -123,7 +122,7 @@ async function createPublicRequest(page, firstName, dob) {
   });
 
   await page.getByRole("button", { name: "Envoyer la demande" }).click();
-  await page.waitForFunction(() => document.body.innerText.includes("Demande envoyée à"), { timeout: 30000 });
+  await page.waitForFunction(() => document.body.innerText.includes("Demande envoyée à"), undefined, { timeout: 30000 });
   const body = await page.locator("body").innerText();
   const match = body.match(/INS-[A-Z0-9]{5}-[A-Z0-9]{5}/);
   assert.ok(match, "Le formulaire n'a pas affiché de numéro de dossier");
@@ -304,7 +303,9 @@ async function main() {
 
   const crossTenantRequest = await captureCrossTenantRequest(staffAPage, refusedRow.id);
   assert.ok(crossTenantRequest, "Impossible de capturer l'appel HTTP de lecture du dossier");
-  pass("HTTP authentifié — lecture du dossier déclenchée par le panneau de traitement");
+  const displayedPhotoCount = await staffAPage.getByAltText("Photo de l'élève").count();
+  assert.ok(displayedPhotoCount > 0, "Le handler de lecture n'a pas affiché la photo privée téléchargée");
+  pass("HTTP authentifié — lecture du dossier et téléchargement de la photo privée");
 
   const bSignIn = await publicClient.auth.signInWithPassword({ email: userB.email, password: userB.password });
   requireOk(bSignIn.error, "Obtention du JWT de test Direction B");
@@ -343,7 +344,7 @@ async function main() {
   await refusalButton.click();
   await staffAPage.getByLabel("Motif du refus, visible par la famille").fill("Dossier de recette refusé.");
   await staffAPage.getByRole("button", { name: "Refuser la demande" }).click();
-  await staffAPage.waitForFunction(() => document.body.innerText.includes("Demande refusée."), { timeout: 30000 });
+  await staffAPage.waitForFunction(() => document.body.innerText.includes("Demande refusée."), undefined, { timeout: 30000 });
   const { data: refusedAfter, error: refusedAfterError } = await admin.from("demandes_inscription")
     .select("statut,photo_chemin")
     .eq("id", refusedRow.id)
@@ -359,7 +360,7 @@ async function main() {
   await acceptRow.click();
   await staffAPage.getByLabel("Classe de l'élève").selectOption(CLASS_A);
   await staffAPage.getByRole("button", { name: "Accepter et donner le matricule" }).click();
-  await staffAPage.waitForFunction(() => document.body.innerText.includes("Élève inscrit. Matricule"), { timeout: 30000 });
+  await staffAPage.waitForFunction(() => document.body.innerText.includes("Élève inscrit. Matricule"), undefined, { timeout: 30000 });
 
   const { data: student, error: studentError } = await admin.from("students")
     .select("id,matricule,photo_url")
