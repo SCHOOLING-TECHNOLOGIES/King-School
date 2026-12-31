@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { listerComptes, listerComptesMinistere, listerEcoles, obtenirContexte } from "./comptes.functions";
+import { listerComptes, listerComptesMinistere, listerEcoles, obtenirContexte } from "./comptes-client";
 
 export const contexteQueryOptions = (userId: string) =>
   queryOptions({
