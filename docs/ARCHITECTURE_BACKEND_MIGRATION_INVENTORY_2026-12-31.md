@@ -12,7 +12,7 @@
 | Élément | État du 31 décembre 2026 |
 |---|---|
 | GitHub | PR #6 et PR #8 ouvertes, toutes deux en brouillon, aucune fusion |
-| Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 28 migrations enregistrées |
+| Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 30 migrations enregistrées |
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
 | Edge Functions Lab | `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3 ; toutes `ACTIVE` |
@@ -135,7 +135,7 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 
 - Retrait des privilèges `TRUNCATE`, `REFERENCES`, `TRIGGER` et `MAINTAIN` sur toutes les tables publiques pour `anon`, `authenticated` et `service_role` ; les droits CRUD nécessaires sont préservés.
 - 43 index FK créés ; l'Advisor est passé de 48 à 5 alertes FK. Les cinq restantes sont déjà couvertes par des index composites utilisant les mêmes colonnes dans l'ordre inverse. Aucun doublon n'a été ajouté uniquement pour faire tomber le compteur.
-- Advisor : 6 tables RLS-enabled/no-policy (tables intentionnellement exposées uniquement par service_role), 5 FK sans index couvrant, 59 index inutilisés dans un Lab à faible trafic et un avertissement Auth sur la protection des mots de passe compromis désactivée.
+- Advisor : 6 tables RLS-enabled/no-policy (tables intentionnellement exposées uniquement par service_role), 5 FK sans index couvrant, 60 index inutilisés dans un Lab à faible trafic et un avertissement Auth sur la protection des mots de passe compromis désactivée.
 - Les index inutilisés restent à réévaluer après charge représentative ; aucune suppression automatique.
 
 ### Production
@@ -238,3 +238,12 @@ PR #8 contient désormais :
 - les quatre Edge Functions `quota-gate`, `saas-catalog`, `saas-checkout`, `saas-opt-webhook`, helper HMAC, tests et workflow Deno.
 
 Tous ces changements restent des candidats. Le journal Production demeure à 14 migrations ; les Edge Functions présentes en Production se limitent à l'ancienne `quota-gate` v1. La Preview liée à `main` est toujours `MIGRATIONS_FAILED`, donc aucun merge ni déploiement ne doit être fait avant réparation de la Preview et revue des DDL.
+
+
+## Mise à jour checkout OPT / RLS — 31 décembre 2026
+
+- Le journal du Security Lab comporte maintenant 30 migrations ; Production reste à 14. Les deux derniers jalons sont `20261231110956_opt_school_billing_read_scope` et `20261231111151_add_checkout_intent_fk_indexes`. Leur pendant Production est uniquement candidat dans PR #8.
+- Les policies RLS des souscriptions et des transactions retirent toute lecture Parent ; le payeur d'école Préfet/DA actif, pour le même établissement, est le seul profil pouvant lire ses propres données de facturation. RLS est activée ; aucun droit de modification direct n'est donné au navigateur.
+- Trois index checkout ajoutés sur les colonnes FK du payeur, du plan et de l'abonnement. Advisor Lab : 8 → 5 FK non indexées ; 60 index non utilisés sont à suivre après charge réaliste.
+- Test SQL multi-écoles : succès, idempotence, attachement, rejeu, remboursement et divergence de montant, puis ROLLBACK ; les quatre tables de facturation OPT reviennent à zéro.
+- Les quatre sources Edge Functions et les fichiers du helper HMAC ont été comparés au contenu servi par Supabase : correspondance exacte.
