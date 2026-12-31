@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCheck, Plus, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -9,7 +8,7 @@ import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { listerEleves } from "@/lib/scolarite-queries";
-import { ajouterSanction, creerIncident, listerIncidents, listerSanctions, traiterIncident } from "@/lib/vie-scolaire.functions";
+import { ajouterSanction, creerIncident, listerIncidents, listerSanctions, traiterIncident } from "@/lib/vie-scolaire-client";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const TYPES: Record<string, string> = {
@@ -28,7 +27,7 @@ const SANCTIONS: Record<string, string> = {
 
 function FormulaireIncident({ compte, onCree }: { compte: Contexte; onCree: () => Promise<void> }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerIncident);
+  const creer = creerIncident;
   const eleves = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves() });
   const actifs = (eleves.data ?? []).filter((e) => !e.archive);
   const [eleveId, setEleveId] = useState("");
@@ -76,7 +75,7 @@ function FormulaireIncident({ compte, onCree }: { compte: Contexte; onCree: () =
 }
 
 function SanctionForm({ incidentId, eleveNom, onCree }: { incidentId: string; eleveNom: string; onCree: () => Promise<void> }) {
-  const ajouter = useServerFn(ajouterSanction);
+  const ajouter = ajouterSanction;
   const [type, setType] = useState("observation");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [motif, setMotif] = useState("");
@@ -105,7 +104,7 @@ export function DisciplinePanel({ compte, onglet }: { compte: Contexte; onglet: 
   const incidentsQuery = useQuery({ queryKey: ["vie-scolaire", "incidents"], queryFn: () => listerIncidents() });
   const sanctionsQuery = useQuery({ queryKey: ["vie-scolaire", "sanctions"], queryFn: () => listerSanctions(), enabled: onglet === "sanctions" });
   const elevesQuery = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves() });
-  const traiter = useServerFn(traiterIncident);
+  const traiter = traiterIncident;
   const noms = new Map((elevesQuery.data ?? []).map((e) => [e.id, `${e.nom} ${e.prenom} · ${e.matricule}`]));
   const mutation = useMutation({
     mutationFn: ({ incidentId, decision }: { incidentId: string; decision: "valide" | "rejete" }) => traiter({ data: { incidentId, decision } }),
