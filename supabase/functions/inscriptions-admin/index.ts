@@ -95,6 +95,28 @@ async function select<T>(
   return await json<T>(response, "database_read_failed");
 }
 
+async function selectAll<T>(
+  base: string,
+  headers: Record<string, string>,
+  table: string,
+  parameters: Record<string, string>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < 100_000; offset += pageSize) {
+    const url = api(base, table);
+    for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
+    const response = await fetch(url, {
+      headers: { ...headers, range: `${offset}-${offset + pageSize - 1}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    const page = await json<T[]>(response, "database_read_failed");
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error("database_result_too_large");
+}
+
 async function mutate<T>(
   base: string,
   headers: Record<string, string>,
@@ -305,14 +327,12 @@ async function elevesInscrits(
 
 function cheminPhotoValide(schoolId: string, path: string | null): boolean {
   if (!path) return true;
-  const segments = path.split("/");
-  return path.startsWith(`${schoolId}/photos/`) &&
-    segments.length === 3 &&
-    segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..") &&
-    !path.includes("\\") &&
-    /^[A-Za-z0-9_./-]+$/.test(path);
+  const pattern = new RegExp(
+    `^${schoolId}/photos/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\\\.jpg$`,
+    "i",
+  );
+  return pattern.test(path);
 }
-
 function urlObjet(base: string, path: string): URL {
   const safe = path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
   return new URL(`${base}/storage/v1/object/dossiers-eleves/${safe}`);
@@ -398,11 +418,10 @@ async function actionList(
         limit: "1000",
       },
     ),
-    select<Array<{ classe_id: string | null }>>(base, headers, "students", {
+    selectAll<{ classe_id: string | null }>(base, headers, "students", {
       select: "classe_id",
       etablissement_id: `eq.${schoolId}`,
       archive: "eq.false",
-      limit: "5000",
     }),
   ]);
   const school = schools[0];
@@ -536,16 +555,18 @@ async function actionRefuse(
   let photoPath = typeof row.photo_chemin === "string" ? row.photo_chemin : null;
   let nouveauRefus = false;
   if (row.statut === "en_attente") {
-    await mutate(base, headers, "demandes_inscription", "PATCH", {
+    const updated = await mutate<Array<{ id: string }>>(base, headers, "demandes_inscription", "PATCH", {
       id: `eq.${demandId}`,
       etablissement_id: `eq.${schoolId}`,
       statut: "eq.en_attente",
+      select: "id",
     }, {
       statut: "refusee",
       motif_refus: motif,
       traite_par: actor.id,
       traite_le: new Date().toISOString(),
-    }, "return=minimal");
+    }, "return=representation");
+    if (!updated.length) throw new ErreurMetier("Cette demande a déjà été traitée.");
     nouveauRefus = true;
   } else if (row.statut !== "refusee" || !photoPath) {
     throw new ErreurMetier("Cette demande a déjà été traitée.");
