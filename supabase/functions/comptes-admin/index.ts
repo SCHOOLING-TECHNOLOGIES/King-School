@@ -463,7 +463,7 @@ async function currentContext(
   }];
   const rolesOutput = [...new Set(fallback.map((x) => x.role))];
 
-  const baseTables = ["paiements", "convocations", "horaires_cours", "documents_eleves", "roles_attribues"];
+  const baseTables = ["convocations", "horaires_cours", "documents_eleves", "roles_attribues"];
   const probes = await Promise.all(baseTables.map(async (table) => {
     const response = await fetch(`${base}/rest/v1/${table}?select=id&limit=1`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
     return response?.ok === true;
