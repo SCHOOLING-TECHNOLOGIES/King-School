@@ -23,7 +23,7 @@ Date de décision : 31 décembre 2026
 
 ### Supabase
 
-- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 30 migrations ; quatre Edge Functions actives : `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4 et `saas-opt-webhook` v3. Le webhook est public avec vérification HMAC ; les trois autres exigent un JWT Supabase.
+- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 30 migrations ; cinq Edge Functions actives : `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v1. Le webhook OPT est public avec vérification HMAC ; les quatre autres exigent un JWT Supabase. `ministere-statistiques` reste fermé tant que les deux flags d'approbation ne sont pas explicitement activés.
 - Production : `movysiygwvockkgxamof`, 30 tables, 14 migrations ; une ancienne `quota-gate` v1 y est active (JWT requis), avec l'ancien chemin Parent et rôle Préfet seulement. `saas-catalog`, `saas-checkout` et `saas-opt-webhook` n'y sont pas déployées. Les quatre fonctions mises à jour sont candidates dans PR #8.
 - La branche Supabase liée `main` reste `MIGRATIONS_FAILED`.
 - La table de migrations Production n'a reçu aucune migration candidate PR #8. L'enum `app_role` n'inclut pas encore `admin`/`minedu_admin`, `roles_attribues` est absente et `matieres.domaine` manque ; ces deux migrations préalables sont maintenant dans PR #8. `user_roles` contenait zéro ligne au dernier contrôle.
@@ -125,3 +125,14 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 - L'ancien module `saas.functions.ts` a été supprimé : catalogue vide, simulateur de souscription qui refusait toute demande et lecteur de mode de présentation devenu redondant. Dashboard, assistant, scolarité, résultats, présences et bannière réseau utilisent maintenant le contexte d'espace authentifié (`role` + établissement actif) sans requête `createServerFn` supplémentaire. Ce mode ne conditionne pas l'accès au paiement ; seuls les rôles/établissements et les contrôles métiers serveur/RLS déterminent les droits.
 - Le mock `FlexPayMock` et le type `abonnement_parent` du faux fournisseur ont été supprimés avec son test. L'architecture de paiement active est désormais uniquement OPT Gateway, école-only, sous forme d'Edge Functions et de RPC.
 - La bannière réseau reçoit explicitement l'ID de l'établissement actif depuis AppShell ; le cache `mode-acces-produit` n'est plus utilisé. Ce nettoyage réduit l'inventaire à 84 appels `createServerFn` dans 12 modules. Il ne modifie aucune permission serveur ni politique RLS.
+
+
+## Mise à jour — Edge Function des statistiques anonymisées du Ministère (31 décembre 2026)
+
+- Fonction déployée uniquement dans le Security Lab : `ministere-statistiques` v1, `ACTIVE`, `verify_jwt=true`.
+- Bundle SHA-256 : `49c88417f836dc763c33ff5be38de238ac700d8cdfc650b11af118613c35432e`. L'entrypoint et le helper `_shared/ministere.ts` servis par Supabase ont été comparés aux fichiers GitHub : correspondance exacte.
+- RPC `public.statistiques_ministere()` : `SECURITY DEFINER`, exécutable par `service_role` seulement ; `anon` et `authenticated` sont refusés.
+- Contrôle de forme JSON et des seuils : succès. Les comptes globaux inférieurs à cinq sont masqués ; les groupes Ville exigent au moins cinq écoles ; les groupes Niveau appliquent le seuil documenté. Les valeurs agrégées n'ont pas été copiées dans ce rapport.
+- Garde-fou applicatif : exige un compte actif avec le rôle unique `minedu_admin` dans `user_roles` et `roles_attribues`, puis exige `KS_MINISTRY_STATS_ENABLED=true` ET `KS_MINISTRY_STATS_POLICY_APPROVED=true`. Ces deux flags n'ont pas été activés ; le endpoint demeure fermé.
+- Aucun compte réel Ministère créé, aucun accès public activé, aucune donnée Production consultée/modifiée et aucune fonction déployée en Production.
+- Validation HTTP avec un JWT `minedu_admin` synthétique et approbation formelle du Ministère restent à exécuter avant activation. Définir aussi `KS_ALLOWED_ORIGINS` lorsque le domaine front-only sera stabilisé.
