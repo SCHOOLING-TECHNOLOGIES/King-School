@@ -434,7 +434,7 @@ async function creerEleve(
         student_id: studentId,
         parent_user_id: parentId,
         lien: "Parent",
-      }), "return=minimal");
+      })), "return=minimal");
     }
 
     await journaliser(base, headers, actor, "Élève inscrit",
