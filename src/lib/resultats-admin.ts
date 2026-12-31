@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { supabase } from "@/integrations/supabase/client";
-import { APPRECIATIONS, COLONNES, DECISIONS, type Appreciations, type Decision, type ResultatRdc } from "@/lib/bulletin-rdc";
+import { APPRECIATIONS, COLONNES, DECISIONS, DOMAINES, type Appreciations, type Colonne, type Decision, type ResultatRdc } from "@/lib/bulletin-rdc";
 
 const id = z.string().uuid();
 const nullableNumber = z.number().finite().nullable();
@@ -110,7 +110,7 @@ const pointsClasseSchema = z.object({
   resultat: resultatRdcSchema,
   eleves: z.array(z.object({
     id, matricule: z.string(), nom: z.string(),
-    appreciations: z.record(z.string(), z.object({
+    appreciations: z.record(z.enum(COLONNES), z.object({
       application: appreciationValueSchema.optional(),
       conduite: appreciationValueSchema.optional(),
     }).strict()),
