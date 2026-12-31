@@ -11,11 +11,11 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-start", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tanstack/react-start")>();
+vi.mock("@/lib/comptes-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/comptes-client")>();
   return {
     ...actual,
-    useServerFn: () => mocks.choisir,
+    choisirRoleActif: mocks.choisir,
   };
 });
 
