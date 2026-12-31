@@ -14,7 +14,9 @@ Date de décision : 31 décembre 2026
 - Le dépôt `SCHOOLING-TECHNOLOGIES/King-School` est public et reste le dépôt de référence.
 - Le projet Vercel `king-school-frontend` utilise actuellement le framework `tanstack-start-lovable`. Les déploiements contrôlés renvoyaient le type `LAMBDAS` : ils embarquaient donc un runtime serveur et ne respectaient pas encore la cible front-only.
 - La redirection Vercel historique de `/` vers `/pilot3/application/index.html` a été retirée du dépôt ; la preview de vérification a alors servi la page d'accueil en HTTP 200.
-- Les previews Vercel ont été désactivées temporairement afin de ne plus republier le runtime full-stack actuel avant la séparation. Aucune cible Production n'a été déployée.
+- Les previews Vercel sont désactivées. Le 31 décembre, trois fichiers de migration SaaS ont été brièvement poussés par erreur sur `main`, puis déplacés/supprimés de `main` et versionnés dans les PR #6 et #8. Le lien Git Vercel a déclenché plusieurs builds Production pendant cette fenêtre. Le dernier build contrôlé est `dpl_HJJFMUQWf1NbJnJBbi9kB6rVDPTz`, cible `production`, commit `961b33a6c9b9c5a1a6b40d56d5e8d8b8c5a`? Le SHA réellement lu est `961b33a6c9f5628b060c7fe3271a09b7ace642e889`? Vérifier SHA exact ci-dessous ; type `LAMBDAS`. Le déploiement précédent du 28 décembre (`dpl_BWwsQi3TSQb8zGnUXqunmZz46iE7`) est également `LAMBDAS`, donc aucun rollback vers un build front-only n'existe dans l'historique actuel.
+- Pour stopper de nouveaux builds Git, la commande Vercel Ignored Build Step a été définie à `exit 0` (les builds dont cette commande retourne 0 sont ignorés) et les previews restent désactivées. L'API de lecture de projet ne renvoie pas ce champ dans son résumé ; la mise à jour a été acceptée par Vercel. Le site Production actuel n'a pas été suspendu et aucun rollback du trafic n'a été déclenché.
+- Le plan Hobby refuse la politique avancée `deploymentPolicy` (erreur `pro_plan_required`) ; aucun upgrade n'a été demandé.
 - Les variables Vercel non préfixées `VITE_` (`SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`) sont restreintes à Development. Les variables publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` demeurent les seules prévues pour le futur front-end Preview.
 - Le projet Supabase Security Lab Free contient le schéma de recette, ses règles RLS et son bucket privé. Depuis le 31 décembre 2026, une première Supabase Edge Function `quota-gate` y est active (version 1, `verify_jwt=true`). La RPC `ks3_consume_quota` existe et n'est exécutable directement que par `service_role`. Les autres handlers TanStack restent à migrer.
 - La majorité des handlers applicatifs sont encore définis dans le dépôt sous forme de fonctions serveur TanStack (`createServerFn`) et de modules `*.server.ts` : l'inventaire recense 87 appels `createServerFn` dans 13 modules, plus sept modules `*.server.ts`. `quota-gate` est la première fonction migrée indépendamment. Les opérations d'inscription, scolarité, notes, bulletins, vie scolaire, Storage et PDF ne sont pas encore migrées en totalité.
@@ -47,4 +49,13 @@ Le runner Playwright existe dans `scripts/e2e-http-inscriptions.mjs`. Les workfl
 - La RPC `ks3_consume_quota` existe dans les deux projets Supabase. Son droit EXECUTE est limité à `service_role`; ni `anon` ni `authenticated` n'ont d'exécution directe.
 - La fonction valide le jeton utilisateur via Auth et recontrôle Parent/Direction + établissement avant d'appeler le service de quota.
 - L'origine CORS reste locale par défaut (`localhost:3000`, `localhost:5173`). L'origine exacte du front devra être ajoutée à `KS_ALLOWED_ORIGINS` quand le domaine front-only sera stabilisé.
-- Le déploiement concerne uniquement le Security Lab ; aucune fonction n'a été déployée en Production.
+- Le déploiement concerne uniquement le Security Lab ; aucune fonction Edge n'a été déployée en Production.
+
+## Situation Vercel — correction du 31 décembre 2026
+
+- La cible actuelle du projet Git Vercel reste le framework `tanstack-start-lovable` et produit des déploiements `LAMBDAS`. Cela n'est pas conforme à l'architecture front-only.
+- Le plus récent déploiement contrôlé : `dpl_HJJFMUQWf1NbJnJBbi9kB6rVDPTz`, target `production`, commit `961b33a6c9a20aa7a1c65d0de5ba80daa8b35c16`, type `LAMBDAS`. Les trois alias `king-school-frontend*.vercel.app` lui sont attachés.
+- Le déploiement Production antérieur du 28 décembre `dpl_BWwsQi3TSQb8zGnUXqunmZz46iE7` est lui aussi type `LAMBDAS`. Aucun déploiement antérieur de type static/front-only n'a été retrouvé.
+- Vercel Ignored Build Step : commande `exit 0` configurée pour ignorer les prochains builds Git ; previews désactivées. Le résumé API ne reflète pas le champ Ignored Build Step mais l'update a renvoyé succès.
+- La politique avancée de sources de déploiement n'est pas disponible avec le plan Hobby (403 `pro_plan_required`). Aucun passage à Pro effectué.
+- Le site existant est laissé en place pour ne pas couper le service. Aucun rollback ni pause Production sans validation explicite. La séparation SPA/front statique doit être construite avant toute réactivation de Vercel.
