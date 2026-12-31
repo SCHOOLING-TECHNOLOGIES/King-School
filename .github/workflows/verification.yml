@@ -20,6 +20,8 @@ jobs:
         run: node scripts/check-supabase-migration-files.mjs
       - name: Vérifier la syntaxe du runner E2E HTTP
         run: node --check scripts/e2e-http-inscriptions.mjs
+      - name: Vérifier la syntaxe du smoke Scolarité
+        run: node --check scripts/check-scolarite-queries-edge.mjs
       - name: Installer Deno
         uses: denoland/setup-deno@v2
         with:
@@ -40,18 +42,24 @@ jobs:
         run: deno check supabase/functions/inscriptions-admin/index.ts
       - name: Vérifier la Edge Function resultats-public
         run: deno check supabase/functions/resultats-public/index.ts
+      - name: Vérifier la Edge Function scolarite-queries
+        run: deno check supabase/functions/scolarite-queries/index.ts
       - name: Tester les règles du parcours public inscriptions
         run: deno test supabase/functions/_shared/inscriptions.test.ts
       - name: Tester les autorisations des opérations Direction inscriptions
         run: deno test supabase/functions/_shared/inscriptions-admin.test.ts
       - name: Tester les calculs de la consultation publique des résultats
         run: deno test supabase/functions/_shared/resultats-public.test.ts
+      - name: Tester les règles d'accès en lecture Scolarité
+        run: deno test supabase/functions/_shared/scolarite.test.ts
       - name: Tester l'Edge Function inscriptions-public dans le Lab
         run: node scripts/check-inscriptions-public-edge.mjs
       - name: Tester l'authentification de l'Edge Function inscriptions-admin dans le Lab
         run: node scripts/check-inscriptions-admin-edge.mjs
       - name: Tester l'Edge Function resultats-public dans le Lab
         run: node scripts/check-resultats-public-edge.mjs
+      - name: Tester l'authentification de l'Edge Function scolarite-queries dans le Lab
+        run: node scripts/check-scolarite-queries-edge.mjs
       - name: Tester les helpers OPT Gateway
         run: deno test supabase/functions/_shared/optgateway.test.ts
       - name: Tester les règles d'anonymisation Ministère
