@@ -37,11 +37,29 @@ const denied = await fetch(endpoint, {
 });
 assert.equal(denied.status, 403, "Une origine non autorisée doit être refusée");
 
-const wrongMethod = await fetch(endpoint, {
+const invalidSubmission = await fetch(endpoint, {
   method: "POST",
-  headers: { origin: "http://localhost:5173" },
+  headers: {
+    origin: "http://localhost:5173",
+    "content-type": "application/json",
+  },
+  body: JSON.stringify({ action: "submit", data: {} }),
   signal: AbortSignal.timeout(15000),
 });
-assert.equal(wrongMethod.status, 405, "Les écritures ne doivent pas être acceptées");
+assert.equal(invalidSubmission.status, 200, "Le endpoint public doit accepter le POST métier");
+const invalidPayload = await invalidSubmission.json();
+assert.equal(invalidPayload.ok, false, "Un formulaire incomplet doit être rejeté par la validation Edge");
+assert.equal(typeof invalidPayload.erreur, "string");
 
-console.log(`PASS inscriptions-public HTTP — ${payload.length} école(s), CORS autorisé/refusé, POST refusé`);
+const unknownAction = await fetch(endpoint, {
+  method: "POST",
+  headers: {
+    origin: "http://localhost:5173",
+    "content-type": "application/json",
+  },
+  body: JSON.stringify({ action: "unknown", data: {} }),
+  signal: AbortSignal.timeout(15000),
+});
+assert.equal(unknownAction.status, 400, "Une action inconnue doit être refusée");
+
+console.log(`PASS inscriptions-public HTTP — ${payload.length} école(s), CORS autorisé/refusé, POST validé, action inconnue refusée`);
