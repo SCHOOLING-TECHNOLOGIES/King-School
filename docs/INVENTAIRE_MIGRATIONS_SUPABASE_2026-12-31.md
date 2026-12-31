@@ -40,6 +40,7 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231105631 | opt_checkout_quarantine_uncertain_provider_response |
 | 20261231110956 | opt_school_billing_read_scope |
 | 20261231111151 | add_checkout_intent_fk_indexes |
+| 20261231114454 | ministere_statistiques_anonymisees |
 
 ## Production — 14 versions enregistrées
 
@@ -142,3 +143,10 @@ La PR #8 contient également les candidats Edge Functions `quota-gate`, `saas-ca
 - Advisor Lab : les FK non indexées sont passées de 8 à 5 ; les cinq restantes sont les composites déjà couvertes dans l'ordre inverse. Les index inutilisés sont à 60 dans le Lab à faible trafic.
 - Recette SQL transactionnelle checkout : deux écoles de test synthétiques ; intention, retry idempotent, session attachée, succès signé simulé côté RPC, rejeu du même événement ignoré, remboursement en revue manuelle, montant divergent mis en quarantaine. Après ROLLBACK : intents 0, abonnements 0, transactions OPT 0, reçus webhook OPT 0.
 - Aucun appel au réseau OPT Gateway, aucune clé marchande utilisée et aucun paiement déclenché. La vérification HMAC est testée séparément par Deno.
+
+
+## Migration Ministère — 31 décembre 2026
+
+Security Lab : `20261231114454_ministere_statistiques_anonymisees` enregistrée et appliquée. Elle crée `public.statistiques_ministere()`, une fonction SQL SECURITY DEFINER avec `search_path=pg_catalog`, EXECUTE réservé à `service_role`, agrégats anonymisés au seuil provisoire cinq et suppression supplémentaire par ville/niveau si moins de cinq écoles.
+
+Production : aucune version associée appliquée. `public.roles_attribues` est absent de Production ; la proposition est dans `docs/propositions-schema/04_ministere_statistiques_anonymisees.sql` de PR #8 et nécessite la migration de prérequis ainsi qu'une approbation MINEDU-NC avant activation.
