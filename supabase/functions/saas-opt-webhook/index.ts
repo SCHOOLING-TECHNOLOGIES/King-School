@@ -33,6 +33,7 @@ const ACCEPTED_EVENTS = new Set([
   "payment.expired",
   "payment.cancelled",
   "payment.review_required",
+  "payment.refunded",
   "checkout.session.expired",
   "checkout.session.cancelled",
 ]);
