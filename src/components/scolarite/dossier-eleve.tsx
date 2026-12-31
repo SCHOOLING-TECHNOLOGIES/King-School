@@ -11,7 +11,7 @@ import { Alerte } from "@/components/ks/page-publique";
 import { Button } from "@/components/ui/button";
 import type { Details } from "@/lib/dossier";
 import { detailsSchema } from "@/lib/dossier";
-import { enregistrerDossier, obtenirDossier, produireFiche } from "@/lib/dossiers.functions";
+import { enregistrerDossier, obtenirDossier, produireFiche } from "@/lib/dossiers-client";
 import { telechargerPdf } from "@/lib/fichiers";
 
 /** Photo, fiche et renseignements complets d'un élève inscrit. */
