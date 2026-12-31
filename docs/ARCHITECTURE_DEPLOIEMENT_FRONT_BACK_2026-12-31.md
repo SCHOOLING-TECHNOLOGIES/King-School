@@ -23,7 +23,7 @@ Date de décision : 31 décembre 2026
 
 ### Supabase
 
-- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 30 migrations ; quatre Edge Functions actives : `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3. Le webhook est public avec vérification HMAC ; les trois autres exigent un JWT Supabase.
+- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 30 migrations ; quatre Edge Functions actives : `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4 et `saas-opt-webhook` v3. Le webhook est public avec vérification HMAC ; les trois autres exigent un JWT Supabase.
 - Production : `movysiygwvockkgxamof`, 30 tables, 14 migrations ; une ancienne `quota-gate` v1 y est active (JWT requis), avec l'ancien chemin Parent et rôle Préfet seulement. `saas-catalog`, `saas-checkout` et `saas-opt-webhook` n'y sont pas déployées. Les quatre fonctions mises à jour sont candidates dans PR #8.
 - La branche Supabase liée `main` reste `MIGRATIONS_FAILED`.
 - La table de migrations Production n'a reçu aucune migration candidate PR #8. L'enum `app_role` n'inclut pas encore `admin`/`minedu_admin`, `roles_attribues` est absente et `matieres.domaine` manque ; ces deux migrations préalables sont maintenant dans PR #8. `user_roles` contenait zéro ligne au dernier contrôle.
@@ -108,3 +108,13 @@ L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` e
 - Test SQL multi-écoles : création de deux intentions, idempotence, session attachée, confirmation, rejeu, remboursement en revue manuelle et montant divergent mis en quarantaine ; rollback complet et zéro résidu.
 - Les sources des quatre Edge Functions actives et du helper HMAC ont été comparées octet pour octet aux fichiers servis par Supabase ; correspondance confirmée.
 - Les clés OPT test et webhook n'ont pas été ajoutées ; aucune requête externe ni paiement n'a été envoyé.
+
+
+## État du catalogue, du paiement et des retours — 31 décembre 2026
+
+- Version Lab servie : `saas-catalog` v6 (JWT) et `saas-checkout` v4 (JWT) ; sources servies identiques à GitHub.
+- Le catalogue ne révèle le détail d'un abonnement ou d'une tentative qu'au payeur enregistré. Aux autres opérateurs actifs de l'école il ne renvoie qu'un verrou `checkout_blocked`, pour éviter les doubles paiements sans exposer les références bancaires.
+- Le checkout reste fail-closed jusqu'à ce que le domaine de retour HTTPS soit autorisé par `KS_ALLOWED_ORIGINS`, l'URL d'annulation (si définie) corresponde à la même origine, et les paramètres marchands soient complets.
+- L'écran utilise `estCheckoutBloque` ; il bloque abonnement actif, tentative non expirée, expiration inconnue et revue manuelle. Les états failed/cancelled/expired peuvent autoriser une nouvelle demande après contrôle.
+- Deux routes authentifiées sont ajoutées : `/paiement/retour` et `/paiement/annule`. Le retour browser ne valide jamais une transaction ; le webhook HMAC seul confirme l'abonnement.
+- RLS vérifiée via utilisateurs synthétiques en transaction rollbackée : payeur Préfet voit souscription/transaction (1/1) ; DA non payeur de même école (0/0) ; Parent même école (0/0) ; payeur autre école (0/0).
