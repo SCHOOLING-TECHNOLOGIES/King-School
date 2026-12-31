@@ -6,7 +6,7 @@ Projets :
 
 Cet inventaire est un export des journaux `supabase_migrations.schema_migrations` lus via l'intégration Supabase le 31 décembre 2026. Il distingue explicitement les versions appliquées des fichiers candidats présents dans GitHub.
 
-## Security Lab — 27 versions enregistrées
+## Security Lab — 28 versions enregistrées
 
 | Version | Nom |
 |---|---|
@@ -37,6 +37,7 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231104919 | opt_checkout_single_pending_refunds_and_replay |
 | 20261231104933 | fix_opt_gateway_checkout_safety |
 | 20261231105418 | opt_refund_manual_review_no_auto_cancel |
+| 20261231105631 | opt_checkout_quarantine_uncertain_provider_response |
 
 ## Production — 14 versions enregistrées
 
@@ -69,6 +70,7 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231104919 | opt_checkout_single_pending_refunds_and_replay | Expiration 60 min et index un intent ouvert par école ; fichier source reconstruit à partir des effets vérifiés du journal Lab |
 | 20261231104933 | fix_opt_gateway_checkout_safety | Regex URL, expiration, verrou par école et garde-fous de checkout ; candidat Production, non appliqué |
 | 20261231105418 | opt_refund_manual_review_no_auto_cancel | Refund = transaction refunded et revue manuelle, sans annulation automatique des données/abonnement ; source restaurée depuis la définition live Lab |
+| 20261231105631 | opt_checkout_quarantine_uncertain_provider_response | RPC service_role qui met en revue manuelle une intention après réponse fournisseur incertaine, pour éviter une deuxième session automatique ; candidat Production non appliqué |
 
 ## Écarts et garde-fous
 
@@ -89,8 +91,18 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 
 ## OPT Gateway — contrôle du 31 décembre 2026
 
-- Security Lab : 27 migrations ; Production : 14 migrations. Le journal Production est inchangé.
-- Les versions 20261231104539, 20261231104919, 20261231104933 et 20261231105418 sont appliquées au Lab et candidates de revue dans PR #8 ; elles ne sont pas appliquées en Production.
+- Security Lab : 28 migrations ; Production : 14 migrations. Le journal Production est inchangé.
+- Les versions 20261231104539, 20261231104919, 20261231104933, 20261231105418 et 20261231105631 sont appliquées au Lab et candidates de revue dans PR #8 ; elles ne sont pas appliquées en Production.
 - Les fichiers de source des versions 104919 et 105418 ont été restaurés à partir des effets/definitions observés sur le Lab ; ils sont clairement commentés comme sources reconstruites, pas présentés comme des exports binaires historiques.
 - Test SQL checkout/webhook/refund en transaction annulée : success event idempotent, refund marque la transaction comme `refunded` et place l'intent en `review_required` ; l'abonnement reste actif pour décision humaine. Zéro résidu après ROLLBACK.
 - Les fonctions Edge de checkout/webhook sont actives uniquement dans le Lab et fail-closed ; aucune clé marchande n'a été utilisée.
+
+
+## État OPT après la dernière migration Lab
+
+- Le journal Lab contient 28 migrations ; la dernière est `20261231105631_opt_checkout_quarantine_uncertain_provider_response`.
+- L'intention de checkout expire après 60 minutes ; un seul checkout ouvert par école est autorisé. Un seul abonnement courant d'école est imposé par l'index unique historique `ks3_one_current_school_sub`.
+- Réponse OPT incertaine, session invalide, divergence montant/devise, ou persistance impossible : intent en `review_required` par une RPC réservée à service_role. Une nouvelle tentative ne crée pas automatiquement une deuxième session.
+- Test transactionnel post-correctif : un succès crée une souscription, le rejeu du même événement est idempotent, le remboursement passe en revue manuelle et conserve l'abonnement actif, un deuxième checkout école est refusé, un échec n'active rien, et un montant divergent est mis en quarantaine.
+- Après ROLLBACK : `ks3_checkout_intents=0`, souscriptions OPT=0, transactions OPT=0, reçus OPT=0.
+- Migrations Production correspondantes dans PR #8 uniquement ; non appliquées en Production.
