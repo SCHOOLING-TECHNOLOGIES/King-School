@@ -15,7 +15,7 @@
 | Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 28 migrations enregistrées |
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
-| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v2 ; toutes `ACTIVE` |
+| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3 ; toutes `ACTIVE` |
 | Edge Functions Production | Aucune des quatre fonctions n'a été déployée en Production |
 | Vercel | `king-school-frontend`, framework `tanstack-start-lovable`, builds de type `LAMBDAS`, pas encore front-only |
 
@@ -87,7 +87,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 
 ### 4. `saas-opt-webhook`
 
-- Source : `supabase/functions/saas-opt-webhook/index.ts`; active dans le Security Lab, version 2, `verify_jwt=false`, bundle SHA `81aab6e3f36534fb4baff17b387550b5b262d0e4b167d63e37691abe67f8ae22`.
+- Source : `supabase/functions/saas-opt-webhook/index.ts`; active dans le Security Lab, version 3, `verify_jwt=false`, bundle SHA `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec`.
 - Source et helper partagés relus dans Supabase : identiques aux fichiers GitHub.
 - Valide le corps brut avec HMAC-SHA256, l'en-tête `OPTGateway-Signature`, un timestamp à ±300 secondes, la référence, le montant, la devise et l'ID de session pour `checkout.session.completed`.
 - Déduplique par identifiant d'événement et hash du corps ; une erreur réseau vers Supabase répond `503` afin que le prestataire puisse retenter. Un événement mal signé ou mal formé reçoit `400`.
@@ -113,7 +113,7 @@ Migration `20261231100906_saas_school_plans_3_6_12` appliquée au Lab :
 - Périodes 3/6/12 et économies annuelles testées : 20 USD de moins que quatre trimestres et 10 USD de moins que deux semestres pour chacune des formules.
 - Le resolver `ks3_resolve_school_plan(integer,smallint)` n'est exécutable que par `service_role`.
 - Zéro souscription, zéro mapping plan/quota, zéro définition de quota, zéro usage, zéro transaction et zéro reçu webhook créés.
-- Le checkout OPT Gateway et le webhook signé sont codés et déployés dans le Lab (v2 chacun). Le checkout exige une clé `sk_test_`, un secret `whsec_`, le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true`, des méthodes actives, une URL HTTPS et les frais client. Le webhook public exige une signature HMAC-SHA256 avant de lire le corps JSON. Aucune clé marchand n'a été ajoutée par cette intervention ; aucune requête externe de paiement n'a été envoyée.
+- Le checkout OPT Gateway et le webhook signé sont codés et déployés dans le Lab (`saas-checkout` v2, `saas-opt-webhook` v3). Le checkout exige une clé `sk_test_`, un secret `whsec_`, le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true`, des méthodes actives, une URL HTTPS et les frais client. Le webhook public exige une signature HMAC-SHA256 avant de lire le corps JSON. Aucune clé marchand n'a été ajoutée par cette intervention ; aucune requête externe de paiement n'a été envoyée.
 
 Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliquée au Lab. Rapport : `docs/tests/RECETTE_QUOTA_RPC_LAB_2026-12-31.md`.
 
@@ -177,7 +177,7 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 - Migration `20261231104933_fix_opt_gateway_checkout_safety` : durée d'intention 60 minutes, expiration, verrou par école, blocage d'un double checkout et contrôle d'un abonnement courant.
 - Migration `20261231105418_opt_refund_manual_review_no_auto_cancel` : remboursement vérifié = transaction `refunded`, intent `review_required`, pas d'annulation automatique de l'abonnement ou des données scolaires.
 - Test transactionnel SQL : intent créé, session attachée, succès → abonnement créé, événement dupliqué ignoré, remboursement → transaction refunded + revue manuelle ; après ROLLBACK : zéro intent, zéro abonnement, zéro transaction et zéro reçu OPT résiduel.
-- Deno tests : parsing exact des montants USD, signature HMAC valide, corps modifié rejeté, signature périmée, mauvais secret, doublons et valeurs malformées. Les workflows de vérification #188, #189, #190, #191, #192, #193 et #195 sont SUCCESS sur leurs commits respectifs ; #196 reste en cours sur PR #8.
+- Deno tests : parsing exact des montants USD, signature HMAC valide, corps modifié rejeté, signature périmée, mauvais secret, doublons et valeurs malformées. Les workflows de vérification #188 à #199 terminés sur leurs commits respectifs sont SUCCESS ; le dernier run #199 valide la tête courante de PR #6.
 - Checkout UI : bouton visible mais désactivé tant que `checkout_available` n'est pas vrai. Un changement de période réinitialise la clé d'idempotence ; les reprises d'une même demande réutilisent la même clé.
 - Les réponses OPT incertaines sont mises en revue manuelle via `ks3_mark_checkout_intent_review` afin d'éviter de créer une deuxième session automatiquement.
 - Limite restante : aucun secret marchand n'a été fourni ou configuré par cette intervention ; le compte marchand doit confirmer les méthodes, la page webhook enregistrée, le barème et le mode de frais client. Les fonctions sont actives mais fail-closed ; aucun paiement réel ou externe n'a eu lieu.
@@ -190,7 +190,7 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 |---|---:|---|---|
 | `saas-catalog` | v4 | requis | Profil/école/rôle ; effectif DB ; `checkout_available` calculé côté Edge |
 | `saas-checkout` | v2 | requis | Clé `sk_test_`, secret webhook, flag marchand, méthodes, retour HTTPS et frais payés par le client ; quarantaine des réponses incertaines |
-| `saas-opt-webhook` | v2 | non | Signature HMAC-SHA256 sur le corps brut, timestamp 300 s, événements idempotents |
+| `saas-opt-webhook` | v3 | non | Signature HMAC-SHA256 sur le corps brut, timestamp 300 s, événements idempotents |
 | `quota-gate` | v3 | requis | Établissement actif, Préfet/DA, audience école, Parent refusé |
 
 Le webhook est délibérément `verify_jwt=false` parce que le fournisseur de paiement ne possède pas de session Supabase. La fonction ne fait confiance qu'à une signature HMAC valide et à une référence, un montant, une devise et un événement traités côté serveur.
@@ -206,3 +206,13 @@ Le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true` ne doit être activé qu'après avo
 - Une tentative école suivante est bloquée tant qu'une revue humaine n'a pas clos l'intent.
 - Test SQL : quarantaine appliquée, deuxième demande rejetée, rollback sans résidu.
 - Edge Functions réellement servies : `saas-catalog` v4, `saas-checkout` v2, `saas-opt-webhook` v3 ; sources exactes vérifiées dans GitHub.
+
+
+## Contrôle avant remise en privé — 31 décembre 2026
+
+- Dépôt GitHub `SCHOOLING-TECHNOLOGIES/King-School` encore public au dernier contrôle ; aucune modification de visibilité effectuée.
+- Scan ciblé de 17 fichiers critiques sur la branche PR #6 : workflows, `.env.example`, `.gitignore`, configuration Supabase, quatre Edge Functions, helper de signature, intégration Supabase et composants SaaS.
+- Aucun motif de clé live OPT, secret Supabase, token GitHub, clé AWS, clé privée ou URL Postgres avec mot de passe trouvé.
+- Le seul motif `whsec_` détecté est le secret synthétique de test dans `optgateway.test.ts` ; il ne sert qu'à signer les tests locaux Deno.
+- `.env.example` contient uniquement des variables vides ; `.gitignore` ignore `.env`, fichiers de clés privées et configurations locales.
+- Limite de l'audit : ce scan de fichiers actuels ne constitue pas un audit forensique complet de chaque ancien commit. Vérifier GitHub Secret Scanning / Push Protection et révoquer tout vrai secret qui aurait été commité dans le passé avant de considérer l'historique comme assaini.
