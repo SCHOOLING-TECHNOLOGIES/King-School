@@ -96,7 +96,7 @@ function PageOnglet() {
   if (["finances", "encaisser", "soldes", "historique", "frais"].includes(id)) return <FinancesPanel compte={compte} onglet={id} />;
   if (id === "inscriptions") return <InscriptionsPanel compte={compte} />;
   if (id === "convocations") return <ConvocationsPanel compte={compte} />;
-  if (id === "abonnement" && role === "dir") return <AbonnementPanel />;
+  if (id === "abonnement" && (role === "dir" || role === "admin")) return <AbonnementPanel />;
   if (["horaire", "horaires"].includes(id)) return <HorairesPanel compte={compte} />;
   if ((id === "eleves" || id === "classes") && compte.etablissement) {
     return <ScolaritePanel compte={compte} onglet={id} />;
