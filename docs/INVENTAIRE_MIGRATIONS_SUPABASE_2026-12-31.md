@@ -32,7 +32,11 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231094956 | revoke_non_dml_table_privileges |
 | 20261231095418 | add_fk_indexes_after_inventory |
 | 20261231100906 | saas_school_plans_3_6_12 |
-| 20261231101312 | quota_rpc_school_admin_roles |\n| 20261231104539 | opt_gateway_checkout_intents_and_webhooks |\n| 20261231104919 | opt_checkout_single_pending_refunds_and_replay |\n| 20261231104933 | fix_opt_gateway_checkout_safety |\n| 20261231105418 | opt_refund_manual_review_no_auto_cancel |
+| 20261231101312 | quota_rpc_school_admin_roles |
+| 20261231104539 | opt_gateway_checkout_intents_and_webhooks |
+| 20261231104919 | opt_checkout_single_pending_refunds_and_replay |
+| 20261231104933 | fix_opt_gateway_checkout_safety |
+| 20261231105418 | opt_refund_manual_review_no_auto_cancel |
 
 ## Production — 14 versions enregistrées
 
@@ -60,7 +64,11 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231094956 | revoke_non_dml_table_privileges | Appliquée au Lab et proposée pour Production ; non appliquée en Production |
 | 20261231095418 | add_fk_indexes_after_inventory | 43 index créés au Lab ; 40 index candidats pour Production, non appliqués |
 | 20261231100906 | saas_school_plans_3_6_12 | 9 plans catalogues créés au Lab ; candidat Production, non appliqué |
-| 20261231101312 | quota_rpc_school_admin_roles | RPC école uniquement et rôles Préfet/DA au Lab ; candidat Production, non appliqué |\n| 20261231104539 | opt_gateway_checkout_intents_and_webhooks | Table d'intents/RPC school-only au Lab ; candidat Production, non appliqué |\n| 20261231104919 | opt_checkout_single_pending_refunds_and_replay | Expiration 60 min et index un intent ouvert par école ; fichier source reconstruit à partir des effets vérifiés du journal Lab |\n| 20261231104933 | fix_opt_gateway_checkout_safety | Regex URL, expiration, verrou par école et garde-fous de checkout ; candidat Production, non appliqué |\n| 20261231105418 | opt_refund_manual_review_no_auto_cancel | Refund = transaction refunded et revue manuelle, sans annulation automatique des données/abonnement ; source restaurée depuis la définition live Lab |
+| 20261231101312 | quota_rpc_school_admin_roles | RPC école uniquement et rôles Préfet/DA au Lab ; candidat Production, non appliqué |
+| 20261231104539 | opt_gateway_checkout_intents_and_webhooks | Table d'intents/RPC school-only au Lab ; candidat Production, non appliqué |
+| 20261231104919 | opt_checkout_single_pending_refunds_and_replay | Expiration 60 min et index un intent ouvert par école ; fichier source reconstruit à partir des effets vérifiés du journal Lab |
+| 20261231104933 | fix_opt_gateway_checkout_safety | Regex URL, expiration, verrou par école et garde-fous de checkout ; candidat Production, non appliqué |
+| 20261231105418 | opt_refund_manual_review_no_auto_cancel | Refund = transaction refunded et revue manuelle, sans annulation automatique des données/abonnement ; source restaurée depuis la définition live Lab |
 
 ## Écarts et garde-fous
 
