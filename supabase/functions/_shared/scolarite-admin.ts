@@ -80,10 +80,10 @@ export function autoriserMutationScolarite(role: string, action: string): boolea
   ].includes(action)) {
     return ["dir", "direction", "admin"].includes(role);
   }
-  if (action === "list-convocations") return ["dir", "direction", "disc", "parent"].includes(role);
+  if (action === "list-convocations") return ["dir", "direction", "disc", "admin", "parent"].includes(role);
   if (action === "create-convocation" || action === "close-convocation") return ["dir", "disc"].includes(role);
   if (action === "consult-convocation") return role === "parent";
-  if (action === "list-schedules") return ["dir", "direction", "disc", "prof", "surv"].includes(role);
+  if (action === "list-schedules") return ["dir", "direction", "disc", "prof", "surv", "admin", "caisse"].includes(role);
   if (action === "set-schedule" || action === "delete-schedule") return role === "dir";
   return false;
 }
