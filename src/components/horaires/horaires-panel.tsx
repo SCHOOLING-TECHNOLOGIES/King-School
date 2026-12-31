@@ -10,7 +10,7 @@ import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { listerClasses, listerMatieres } from "@/lib/scolarite-queries";
 import { definirHoraire, listerHoraires, supprimerHoraire } from "@/lib/horaires.functions";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 type Horaire = { id: string; classeId: string; matiereId: string; matiere: string; professeur: string | null; jour: number; periode: number; heureDebut: string | null; heureFin: string | null };
