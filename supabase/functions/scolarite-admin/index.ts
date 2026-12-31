@@ -1,0 +1,728 @@
+import { originePermise, originesAutorisees } from "../_shared/inscriptions.ts";
+import {
+  autoriserMutationScolarite,
+  estUuidScolarite,
+  normaliserIdentiteScolarite,
+  validerCreationClasseScolarite,
+  validerCreationEleveScolarite,
+  validerCreationMatiereScolarite,
+  validerModificationEleve,
+  validerUuidEtBool,
+} from "../_shared/scolarite-admin.ts";
+
+type Row = Record<string, unknown>;
+type Actor = { userId: string; role: string; schoolId: string; name: string };
+
+class ErreurMetier extends Error {}
+
+function reply(body: unknown, status = 200, origin?: string | null): Response {
+  const headers: Record<string, string> = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    vary: "Origin",
+  };
+  if (origin && originePermise(origin, originesAutorisees(Deno.env.get("KS_ALLOWED_ORIGINS")))) {
+    headers["access-control-allow-origin"] = origin;
+    headers["access-control-allow-headers"] = "authorization, apikey, content-type, x-client-info";
+    headers["access-control-allow-methods"] = "POST, OPTIONS";
+  }
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function defaultKey(name: string): string | null {
+  const raw = Deno.env.get(name);
+  if (!raw) return null;
+  try {
+    const value = (JSON.parse(raw) as Record<string, unknown>).default;
+    return typeof value === "string" && value.trim() ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function configuration(): {
+  base: string;
+  publishable: string;
+  serviceHeaders: Record<string, string>;
+} | null {
+  const base = Deno.env.get("SUPABASE_URL")?.replace(/\/+$/, "");
+  const publishable = defaultKey("SUPABASE_PUBLISHABLE_KEYS") ??
+    Deno.env.get("SUPABASE_ANON_KEY") ?? null;
+  const secret = defaultKey("SUPABASE_SECRET_KEYS");
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const service = secret ?? legacy ?? null;
+  if (!base || !publishable || !service) return null;
+  const serviceHeaders: Record<string, string> = { apikey: service };
+  if (!secret && legacy) serviceHeaders.authorization = `Bearer ${legacy}`;
+  return { base, publishable, serviceHeaders };
+}
+
+function api(base: string, path: string): URL {
+  return new URL(`${base}/rest/v1/${path.replace(/^\/+/, "")}`);
+}
+
+async function readRows<T>(
+  base: string,
+  headers: Record<string, string>,
+  table: string,
+  parameters: Record<string, string>,
+): Promise<T[]> {
+  const url = api(base, table);
+  for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error(`database_read_failed:${table}:${response.status}`);
+  return await response.json() as T[];
+}
+
+async function readAll<T>(
+  base: string,
+  headers: Record<string, string>,
+  table: string,
+  parameters: Record<string, string>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < 100_000; offset += pageSize) {
+    const url = api(base, table);
+    for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
+    const response = await fetch(url, {
+      headers: { ...headers, range: `${offset}-${offset + pageSize - 1}`, "range-unit": "items" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error(`database_read_failed:${table}:${response.status}`);
+    const page = await response.json() as T[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error(`result_set_too_large:${table}`);
+}
+
+async function writeRows<T>(
+  base: string,
+  headers: Record<string, string>,
+  table: string,
+  method: "POST" | "PATCH" | "DELETE",
+  parameters: Record<string, string>,
+  body?: unknown,
+  prefer = "return=representation",
+): Promise<T[]> {
+  const url = api(base, table);
+  for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
+  const response = await fetch(url, {
+    method,
+    headers: {
+      ...headers,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      prefer,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    const error = await response.text().catch(() => "");
+    const detail = error.slice(0, 500);
+    throw new Error(`database_write_failed:${table}:${response.status}:${detail}`);
+  }
+  if (response.status === 204) return [];
+  const raw = await response.text();
+  return raw ? JSON.parse(raw) as T[] : [];
+}
+
+async function rpc<T>(
+  base: string,
+  headers: Record<string, string>,
+  name: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  const response = await fetch(api(base, `rpc/${name}`), {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error(`database_rpc_failed:${name}:${response.status}`);
+  return await response.json() as T;
+}
+
+function inFilter(ids: string[]): string {
+  if (!ids.length || !ids.every(estUuidScolarite)) throw new Error("invalid_in_filter");
+  return `in.(${ids.join(",")})`;
+}
+
+async function authUser(base: string, publishable: string, token: string): Promise<string> {
+  const response = await fetch(`${base}/auth/v1/user`, {
+    headers: { apikey: publishable, authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new ErreurMetier("Votre session a expiré. Reconnectez-vous.");
+  const user = await response.json() as { id?: unknown };
+  if (!estUuidScolarite(user.id)) throw new ErreurMetier("Votre session n'est pas valide.");
+  return user.id;
+}
+
+async function verifierActeur(
+  base: string,
+  publishable: string,
+  headers: Record<string, string>,
+  token: string,
+  action: string,
+): Promise<Actor> {
+  const userId = await authUser(base, publishable, token);
+  const [profiles, roles] = await Promise.all([
+    readRows<{ nom: string; actif: boolean }>(base, headers, "profiles", {
+      select: "nom,actif",
+      id: `eq.${userId}`,
+      limit: "1",
+    }),
+    readRows<{ role: string; etablissement_id: string | null }>(base, headers, "user_roles", {
+      select: "role,etablissement_id",
+      user_id: `eq.${userId}`,
+      limit: "1",
+    }),
+  ]);
+  const profile = profiles[0];
+  const role = roles[0];
+  if (!profile || profile.actif !== true || !role || !estUuidScolarite(role.etablissement_id)) {
+    throw new ErreurMetier("Votre compte n'est pas configuré ou n'est plus actif.");
+  }
+  if (!autoriserMutationScolarite(role.role, action)) {
+    throw new ErreurMetier("Action non autorisée pour votre profil.");
+  }
+  const schools = await readRows<{ actif: boolean }>(base, headers, "etablissements", {
+    select: "actif",
+    id: `eq.${role.etablissement_id}`,
+    limit: "1",
+  });
+  if (schools[0]?.actif !== true) throw new ErreurMetier("Votre établissement n'est plus actif.");
+  return { userId, role: role.role, schoolId: role.etablissement_id, name: profile.nom };
+}
+
+async function journaliser(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  action: string,
+  cible: string,
+  apres: Row,
+  avant?: Row,
+): Promise<void> {
+  const row: Row = {
+    etablissement_id: actor.schoolId,
+    auteur_id: actor.userId,
+    auteur_nom: actor.name,
+    action,
+    cible,
+    apres,
+  };
+  if (avant) row.avant = avant;
+  await writeRows(base, headers, "journal", "POST", {}, row, "return=minimal");
+}
+
+async function supprimerPhoto(
+  base: string,
+  headers: Record<string, string>,
+  schoolId: string,
+  path: string | null,
+): Promise<void> {
+  if (!path) return;
+  const parts = path.split("/");
+  if (parts.length !== 3 || parts[0] !== schoolId || parts[1] !== "photos" ||
+      !/^[0-9a-f-]{36}\.jpg$/i.test(parts[2] ?? "")) {
+    console.error("SCOLARITE_STORAGE_CLEANUP_REJECTED");
+    return;
+  }
+  const url = new URL(`${base}/storage/v1/object/dossiers-eleves/${parts.map(encodeURIComponent).join("/")}`);
+  const response = await fetch(url, { method: "DELETE", headers, signal: AbortSignal.timeout(10000) });
+  if (!response.ok && response.status !== 404) console.error("SCOLARITE_STORAGE_CLEANUP_FAILED", response.status);
+}
+
+async function enregistrerPhoto(
+  base: string,
+  headers: Record<string, string>,
+  schoolId: string,
+  encoded: string | null,
+): Promise<string | null> {
+  if (!encoded) return null;
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+  } catch {
+    throw new ErreurMetier("La photo est illisible. Choisissez une autre image.");
+  }
+  if (bytes.length > 400_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    throw new ErreurMetier("La photo doit être un JPEG de moins de 400 Ko.");
+  }
+  const path = `${schoolId}/photos/${crypto.randomUUID()}.jpg`;
+  const url = new URL(`${base}/storage/v1/object/dossiers-eleves/${path.split("/").map(encodeURIComponent).join("/")}`);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { ...headers, "content-type": "image/jpeg", "x-upsert": "false" },
+    body: bytes,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error(`storage_upload_failed:${response.status}`);
+  return path;
+}
+
+async function creerClasse(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  input: unknown,
+): Promise<Row> {
+  const validation = validerCreationClasseScolarite(input);
+  if (!validation.ok) throw new ErreurMetier(validation.erreur);
+  const school = await readRows<{ annee_scolaire: string }>(base, headers, "etablissements", {
+    select: "annee_scolaire",
+    id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  if (!school[0]?.annee_scolaire) throw new ErreurMetier("L'année scolaire de l'école est introuvable.");
+  const rows = await writeRows<{ id: string }>(base, headers, "classes", "POST", {}, {
+    etablissement_id: actor.schoolId,
+    annee_scolaire: school[0].annee_scolaire,
+    niveau: validation.value.niveau,
+    section: validation.value.section,
+    frais_usd: validation.value.fraisUsd,
+  });
+  const result = rows[0];
+  if (!result?.id) throw new Error("class_insert_missing_id");
+  await journaliser(base, headers, actor, "Classe créée",
+    `${validation.value.niveau} ${validation.value.section}`, {
+      id: result.id,
+      niveau: validation.value.niveau,
+      section: validation.value.section,
+      fraisUsd: validation.value.fraisUsd,
+    });
+  return { id: result.id };
+}
+
+async function archiverClasse(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  input: unknown,
+): Promise<Row> {
+  if (!validerUuidEtBool(input, "classeId", "archivee")) throw new ErreurMetier("Données de classe invalides.");
+  const value = input as { classeId: string; archivee: boolean };
+  const classes = await readRows<{ id: string; niveau: string; section: string; archivee: boolean }>(
+    base, headers, "classes", {
+      select: "id,niveau,section,archivee",
+      id: `eq.${value.classeId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      limit: "1",
+    },
+  );
+  const current = classes[0];
+  if (!current) throw new ErreurMetier("Cette classe n'existe pas dans votre école.");
+  if (value.archivee) {
+    const students = await readRows<{ id: string }>(base, headers, "students", {
+      select: "id",
+      etablissement_id: `eq.${actor.schoolId}`,
+      classe_id: `eq.${value.classeId}`,
+      archive: "eq.false",
+      limit: "1",
+    });
+    if (students.length) throw new ErreurMetier("Transférez les élèves actifs avant d'archiver cette classe.");
+  }
+  const updated = await writeRows<{ id: string }>(base, headers, "classes", "PATCH", {
+    id: `eq.${value.classeId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    select: "id",
+  }, { archivee: value.archivee });
+  if (!updated.length) throw new ErreurMetier("La classe a changé entre-temps. Actualisez la page.");
+  await journaliser(base, headers, actor,
+    value.archivee ? "Classe archivée" : "Classe réactivée",
+    `${current.niveau} ${current.section}`,
+    { archivee: value.archivee },
+    { archivee: current.archivee },
+  );
+  return {};
+}
+
+async function creerEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  input: unknown,
+): Promise<Row> {
+  const validation = validerCreationEleveScolarite(input);
+  if (!validation.ok) throw new ErreurMetier(validation.erreur);
+  const value = validation.value;
+  const classes = await readRows<{ id: string; archivee: boolean }>(base, headers, "classes", {
+    select: "id,archivee",
+    id: `eq.${value.classeId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  if (classes[0]?.archivee !== false) throw new ErreurMetier("Choisissez une classe active de votre école.");
+
+  if (value.dateNaissance) {
+    const candidates = await readAll<{
+      matricule: string; nom: string; postnom: string; prenom: string;
+      date_naissance: string | null;
+    }>(base, headers, "students", {
+      select: "matricule,nom,postnom,prenom,date_naissance",
+      etablissement_id: `eq.${actor.schoolId}`,
+      date_naissance: `eq.${value.dateNaissance}`,
+    });
+    const identity = normaliserIdentiteScolarite(value);
+    const duplicate = candidates.find((candidate) =>
+      candidate.date_naissance === value.dateNaissance &&
+      normaliserIdentiteScolarite({
+        nom: candidate.nom,
+        postnom: candidate.postnom,
+        prenom: candidate.prenom,
+      }) === identity
+    );
+    if (duplicate) {
+      throw new ErreurMetier(
+        `Doublon probable : le dossier ${duplicate.matricule} existe déjà dans cette école. Ouvrez la fiche existante ou vérifiez l'identité avant de poursuivre.`,
+      );
+    }
+  }
+
+  if (value.parents.length) {
+    const parentRoles = await readAll<{ user_id: string }>(base, headers, "roles_attribues", {
+      select: "user_id",
+      etablissement_id: `eq.${actor.schoolId}`,
+      role: "eq.parent",
+      user_id: inFilter(value.parents),
+    });
+    const ids = new Set(parentRoles.map((row) => row.user_id));
+    if (ids.size !== value.parents.length) {
+      throw new ErreurMetier("Un des comptes parent sélectionnés n'appartient pas à votre école.");
+    }
+    const profiles = await readAll<{ id: string; actif: boolean }>(base, headers, "profiles", {
+      select: "id,actif",
+      id: inFilter(value.parents),
+      actif: "eq.true",
+    });
+    if (profiles.length !== value.parents.length) {
+      throw new ErreurMetier("Un des comptes parent n'est plus actif.");
+    }
+  }
+
+  const matricule = await rpc<string>(base, headers, "prochain_matricule", {
+    _etablissement_id: actor.schoolId,
+  });
+  if (typeof matricule !== "string" || !/^KS-\d{2}-\d{4}$/.test(matricule)) {
+    throw new Error("matricule_rpc_invalid_response");
+  }
+  const photo = await enregistrerPhoto(base, headers, actor.schoolId, value.photo);
+  let studentId: string | null = null;
+  try {
+    const inserted = await writeRows<{ id: string }>(base, headers, "students", "POST", {}, {
+      etablissement_id: actor.schoolId,
+      classe_id: value.classeId,
+      matricule,
+      nom: value.nom,
+      postnom: value.postnom,
+      prenom: value.prenom,
+      date_naissance: value.dateNaissance,
+      sexe: value.sexe,
+      adresse: value.adresse,
+      details: value.details,
+      photo_url: photo,
+    });
+    studentId = inserted[0]?.id ?? null;
+    if (!studentId) throw new Error("student_insert_missing_id");
+
+    if (value.parents.length) {
+      await writeRows(base, headers, "student_parents", "POST", {}, value.parents.map((parentId) => ({
+        etablissement_id: actor.schoolId,
+        student_id: studentId,
+        parent_user_id: parentId,
+        lien: "Parent",
+      }), "return=minimal");
+    }
+
+    await journaliser(base, headers, actor, "Élève inscrit",
+      `${value.nom} ${value.prenom} · ${matricule}`,
+      { id: studentId, matricule, classeId: value.classeId, parents: value.parents.length },
+    );
+  } catch (error) {
+    if (studentId) {
+      await writeRows(base, headers, "student_parents", "DELETE", {
+        student_id: `eq.${studentId}`,
+        etablissement_id: `eq.${actor.schoolId}`,
+      }).catch(() => []);
+      await writeRows(base, headers, "students", "DELETE", {
+        id: `eq.${studentId}`,
+        etablissement_id: `eq.${actor.schoolId}`,
+      }).catch(() => []);
+    }
+    await supprimerPhoto(base, headers, actor.schoolId, photo);
+    throw error;
+  }
+  return { id: studentId, matricule, rangee: false };
+}
+
+async function creerMatiere(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  input: unknown,
+): Promise<Row> {
+  const validation = validerCreationMatiereScolarite(input);
+  if (!validation.ok) throw new ErreurMetier(validation.erreur);
+  const value = validation.value;
+  const classes = await readRows<{ id: string; archivee: boolean }>(base, headers, "classes", {
+    select: "id,archivee",
+    id: `eq.${value.classeId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  if (!classes[0] || classes[0].archivee) throw new ErreurMetier("Cette classe est introuvable ou archivée.");
+  if (value.professeurId) {
+    const roles = await readRows<{ user_id: string }>(base, headers, "roles_attribues", {
+      select: "user_id",
+      user_id: `eq.${value.professeurId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      role: "eq.prof",
+      limit: "1",
+    });
+    const profiles = await readRows<{ id: string; actif: boolean }>(base, headers, "profiles", {
+      select: "id,actif",
+      id: `eq.${value.professeurId}`,
+      limit: "1",
+    });
+    if (!roles.length || profiles[0]?.actif !== true) {
+      throw new ErreurMetier("Choisissez un compte Professeur actif de votre école.");
+    }
+  }
+  const inserted = await writeRows<{ id: string }>(base, headers, "matieres", "POST", {}, {
+    etablissement_id: actor.schoolId,
+    classe_id: value.classeId,
+    nom: value.nom,
+    coefficient: value.coefficient,
+    professeur_id: value.professeurId,
+    domaine: value.domaine,
+  });
+  const result = inserted[0];
+  if (!result?.id) throw new Error("subject_insert_missing_id");
+  await journaliser(base, headers, actor, "Matière ajoutée", value.nom, {
+    id: result.id,
+    classeId: value.classeId,
+    coefficient: value.coefficient,
+    professeurId: value.professeurId,
+  });
+  return { id: result.id };
+}
+
+async function archiverEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  input: unknown,
+): Promise<Row> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ErreurMetier("Données d'élève invalides.");
+  const value = input as Row;
+  if (!estUuidScolarite(value.eleveId) || typeof value.archive !== "boolean") throw new ErreurMetier("Données d'élève invalides.");
+  const rows = await readRows<{ id: string; nom: string; prenom: string; archive: boolean }>(base, headers, "students", {
+    select: "id,nom,prenom,archive",
+    id: `eq.${value.eleveId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  const current = rows[0];
+  if (!current) throw new ErreurMetier("Cet élève n'existe pas dans votre école.");
+  const updated = await writeRows<{ id: string }>(base, headers, "students", "PATCH", {
+    id: `eq.${value.eleveId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    select: "id",
+  }, { archive: value.archive });
+  if (!updated.length) throw new ErreurMetier("La fiche élève a changé entre-temps. Actualisez la page.");
+  await journaliser(base, headers, actor,
+    value.archive ? "Élève archivé" : "Élève réactivé",
+    `${current.nom} ${current.prenom}`,
+    { archive: value.archive },
+    { archive: current.archive },
+  );
+  return {};
+}
+
+async function modifierEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  input: unknown,
+): Promise<Row> {
+  const validation = validerModificationEleve(input);
+  if (!validation.ok) throw new ErreurMetier(validation.erreur);
+  const value = validation.value;
+  const rows = await readRows<{
+    nom: string; postnom: string; prenom: string; date_naissance: string | null; sexe: "F" | "M" | null; adresse: string;
+  }>(base, headers, "students", {
+    select: "nom,postnom,prenom,date_naissance,sexe,adresse",
+    id: `eq.${value.eleveId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    limit: "1",
+  });
+  const previous = rows[0];
+  if (!previous) throw new ErreurMetier("Cet élève n'existe pas dans votre école.");
+  const values = {
+    nom: value.nom, postnom: value.postnom, prenom: value.prenom,
+    date_naissance: value.dateNaissance, sexe: value.sexe, adresse: value.adresse,
+  };
+  const updated = await writeRows<{ id: string }>(base, headers, "students", "PATCH", {
+    id: `eq.${value.eleveId}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    select: "id",
+  }, values);
+  if (!updated.length) throw new ErreurMetier("La fiche élève a changé entre-temps. Actualisez la page.");
+  await journaliser(base, headers, actor, "Fiche élève modifiée",
+    `${value.nom} ${value.prenom}`, values, previous);
+  return { rangee: false };
+}
+
+async function changerClasseEleve(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  input: unknown,
+): Promise<Row> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ErreurMetier("Données de changement de classe invalides.");
+  const value = input as Row;
+  if (!estUuidScolarite(value.eleveId) || !estUuidScolarite(value.nouvelleClasseId) ||
+      typeof value.motif !== "string" || value.motif.trim().length > 240) {
+    throw new ErreurMetier("Données de changement de classe invalides.");
+  }
+  const [students, classes] = await Promise.all([
+    readRows<{ id: string; nom: string; prenom: string; classe_id: string | null; archive: boolean }>(base, headers, "students", {
+      select: "id,nom,prenom,classe_id,archive",
+      id: `eq.${value.eleveId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      limit: "1",
+    }),
+    readRows<{ id: string; archivee: boolean }>(base, headers, "classes", {
+      select: "id,archivee",
+      id: `eq.${value.nouvelleClasseId}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      limit: "1",
+    }),
+  ]);
+  const student = students[0];
+  const nextClass = classes[0];
+  if (!student) throw new ErreurMetier("Cet élève n'existe pas dans votre école.");
+  if (!nextClass || nextClass.archivee) throw new ErreurMetier("Choisissez une classe active de votre école.");
+  if (student.archive) throw new ErreurMetier("Réactivez d'abord l'élève avant de changer sa classe.");
+  if (student.classe_id === nextClass.id) throw new ErreurMetier("L'élève est déjà dans cette classe.");
+  const previousClassId = student.classe_id;
+  const updated = await writeRows<{ id: string }>(base, headers, "students", "PATCH", {
+    id: `eq.${student.id}`,
+    etablissement_id: `eq.${actor.schoolId}`,
+    archive: "eq.false",
+    select: "id",
+  }, { classe_id: nextClass.id });
+  if (!updated.length) throw new ErreurMetier("La fiche élève a changé entre-temps. Actualisez la page.");
+  try {
+    await writeRows(base, headers, "student_changements", "POST", {}, {
+      etablissement_id: actor.schoolId,
+      student_id: student.id,
+      ancienne_classe_id: previousClassId,
+      nouvelle_classe_id: nextClass.id,
+      auteur_id: actor.userId,
+      motif: value.motif.trim(),
+    }, "return=minimal");
+  } catch (error) {
+    await writeRows(base, headers, "students", "PATCH", {
+      id: `eq.${student.id}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      classe_id: `eq.${nextClass.id}`,
+    }, { classe_id: previousClassId }, "return=minimal").catch(() => []);
+    throw error;
+  }
+  await journaliser(base, headers, actor, "Changement de classe",
+    `${student.nom} ${student.prenom}`,
+    { classeId: nextClass.id, motif: value.motif.trim() },
+    { classeId: previousClassId },
+  );
+  return { rangee: false };
+}
+
+Deno.serve(async (request: Request) => {
+  const origin = request.headers.get("origin");
+  const allowed = originesAutorisees(Deno.env.get("KS_ALLOWED_ORIGINS"));
+  if (request.method === "OPTIONS") {
+    if (!originePermise(origin, allowed)) return new Response(null, { status: 403 });
+    const headers: Record<string, string> = {
+      "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+      "access-control-allow-methods": "POST, OPTIONS",
+      vary: "Origin",
+    };
+    if (origin) headers["access-control-allow-origin"] = origin;
+    return new Response(null, { status: 204, headers });
+  }
+  if (request.method !== "POST") return reply({ ok: false, erreur: "method_not_allowed" }, 405, origin);
+  if (!originePermise(origin, allowed)) return reply({ ok: false, erreur: "origin_not_allowed" }, 403);
+  const authorization = request.headers.get("authorization");
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return reply({ ok: false, erreur: "unauthorized" }, 401, origin);
+  const config = configuration();
+  if (!config) return reply({ ok: false, erreur: "server_configuration_error" }, 500, origin);
+
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 800_000) {
+      return reply({ ok: false, erreur: "request_too_large" }, 413, origin);
+    }
+    let payload: unknown;
+    try { payload = JSON.parse(raw); } catch {
+      return reply({ ok: false, erreur: "invalid_request" }, 400, origin);
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return reply({ ok: false, erreur: "invalid_request" }, 400, origin);
+    }
+    const body = payload as Row;
+    const action = typeof body.action === "string" ? body.action : "";
+    const actions = [
+      "create-class",
+      "archive-class",
+      "create-student",
+      "create-subject",
+      "archive-student",
+      "edit-student",
+      "change-class",
+    ];
+    if (!actions.includes(action)) return reply({ ok: false, erreur: "unknown_action" }, 400, origin);
+
+    const actor = await verifierActeur(
+      config.base, config.publishable, config.serviceHeaders, token, action,
+    );
+    const data = body.data && typeof body.data === "object" && !Array.isArray(body.data)
+      ? body.data
+      : {};
+    let result: Row;
+    switch (action) {
+      case "create-class":
+        result = await creerClasse(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "archive-class":
+        result = await archiverClasse(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "create-student":
+        result = await creerEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "create-subject":
+        result = await creerMatiere(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "archive-student":
+        result = await archiverEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "edit-student":
+        result = await modifierEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      case "change-class":
+        result = await changerClasseEleve(config.base, config.serviceHeaders, actor, data);
+        break;
+      default:
+        return reply({ ok: false, erreur: "unknown_action" }, 400, origin);
+    }
+    return reply({ ok: true, ...result }, 200, origin);
+  } catch (error) {
+    if (error instanceof ErreurMetier) return reply({ ok: false, erreur: error.message }, 200, origin);
+    console.error("SCOLARITE_ADMIN_ERROR", error instanceof Error ? error.message : "unknown");
+    return reply({ ok: false, erreur: "Une erreur est survenue. Réessayez." }, 200, origin);
+  }
+});
