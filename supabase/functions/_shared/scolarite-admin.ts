@@ -257,12 +257,14 @@ export function validerModificationEleve(input: unknown): ValidationScolarite<{
       typeof value.prenom !== "string" || value.prenom.trim().length < 2 || value.prenom.trim().length > 80) {
     return { ok: false, erreur: "Saisissez un nom et un prénom de 2 à 80 caractères." };
   }
+  if (value.postnom !== undefined && typeof value.postnom !== "string") return { ok: false, erreur: "Le postnom est invalide." };
   const postnom = typeof value.postnom === "string" ? value.postnom.trim() : "";
   if (postnom.length > 80) return { ok: false, erreur: "Le postnom est trop long." };
-  const dateNaissance = value.dateNaissance === null || value.dateNaissance === "" ? null : value.dateNaissance;
+  const dateNaissance = value.dateNaissance;
   if (dateNaissance !== null && (typeof dateNaissance !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateNaissance))) return { ok: false, erreur: "La date de naissance est invalide." };
-  const sexe = value.sexe === "" || value.sexe === undefined || value.sexe === null ? null : value.sexe;
+  const sexe = value.sexe;
   if (sexe !== null && sexe !== "F" && sexe !== "M") return { ok: false, erreur: "Le sexe est invalide." };
+  if (value.adresse !== undefined && typeof value.adresse !== "string") return { ok: false, erreur: "L'adresse est invalide." };
   const adresse = typeof value.adresse === "string" ? value.adresse.trim() : "";
   if (adresse.length > 240) return { ok: false, erreur: "L'adresse est trop longue." };
   return { ok: true, value: { eleveId: value.eleveId, nom: value.nom.trim(), postnom, prenom: value.prenom.trim(), dateNaissance: dateNaissance as string | null, sexe: sexe as "F" | "M" | null, adresse } };
