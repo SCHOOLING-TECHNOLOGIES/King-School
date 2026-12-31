@@ -1,6 +1,6 @@
--- Hardening follow-up for the Lab-applied OPT Gateway checkout schema.
+-- Reconstructed source for Lab ledger version 20261231104933.
 -- Correct official URL validation, expire stale intents, prevent parallel school checkout,
--- and revoke a subscription after a verified full refund event.
+-- and enforce strict server-side checkout state validation.
 
 create or replace function public.ks3_attach_opt_checkout_session(
   p_intent_id uuid,
