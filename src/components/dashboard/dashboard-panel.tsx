@@ -8,7 +8,6 @@ import { listerConvocations } from "@/lib/convocations.functions";
 import { listerFinances } from "@/lib/finances.functions";
 import { listerIncidents, listerJustificatifs } from "@/lib/vie-scolaire.functions";
 import { listerClasses, listerEleves } from "@/lib/scolarite.functions";
-import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const usd = (n: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD" }).format(n);
@@ -26,8 +25,9 @@ function Indicateur({ titre, valeur, icone: Icone, onglet, detail }: {
 
 export function DashboardPanel({ compte }: { compte: Contexte }) {
   const role = compte.role;
-  const mode = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
-  const statistiquesActives = mode.data?.mode === "abonne";
+  // The authenticated workspace context already contains the validated role and school.
+  // This is a presentation choice, not an entitlement or subscription decision.
+  const statistiquesActives = compte.role !== "parent" && Boolean(compte.etablissement?.id);
   const eleves = useQuery({ queryKey: ["dashboard", "eleves"], queryFn: () => listerEleves(), enabled: statistiquesActives && (role === "dir" || role === "direction") });
   const classes = useQuery({ queryKey: ["dashboard", "classes"], queryFn: () => listerClasses(), enabled: statistiquesActives && (role === "dir" || role === "direction") });
   const incidents = useQuery({ queryKey: ["dashboard", "incidents"], queryFn: () => listerIncidents(), enabled: statistiquesActives && (role === "dir" || role === "direction") });
@@ -42,8 +42,7 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
   const convocationsNouvelles = (convocations.data ?? []).filter((c: any) => c.statut === "nouvelle");
   const soldes = finances.data?.eleves ?? [];
   const totalRestant = Number(soldes.reduce((t: number, e: any) => t + (e.archive ? 0 : Number(e.soldeUsd)), 0).toFixed(2));
-  if (mode.isPending) return <p className="text-sm text-muted-foreground">Vérification de l’accès…</p>;
-  if (mode.data?.mode !== "abonne") return <div className="flex flex-col gap-3">
+  if (!statistiquesActives) return <div className="flex flex-col gap-3">
     <div><h1 className="text-xl">Accueil</h1><p className="text-xs text-muted-foreground">Vue d’ensemble de {compte.etablissement?.nom ?? "votre école"}.</p></div>
     <Carte className="flex flex-col gap-2"><b className="text-sm">Mode gratuit</b><p className="text-sm text-muted-foreground">Les statistiques d’ensemble et les indicateurs en temps réel sont masqués dans ce mode.</p></Carte>
     <div className="grid grid-cols-2 gap-2 tab:grid-cols-4 tab:gap-3">
