@@ -28,10 +28,6 @@ jobs:
         run: node --check scripts/check-vie-scolaire-edge.mjs
       - name: Vérifier l'absence d'import de l'ancien module Vie scolaire
         run: node scripts/check-no-legacy-vie-scolaire-imports.mjs
-      - name: Vérifier la syntaxe du smoke Vie scolaire
-        run: node --check scripts/check-vie-scolaire-edge.mjs
-      - name: Vérifier l'absence d'import de l'ancien module Vie scolaire
-        run: node scripts/check-no-legacy-vie-scolaire-imports.mjs
       - name: Vérifier l'absence d'import de l'ancien module Kin Assistant
         run: node scripts/check-no-legacy-assistant-imports.mjs
       - name: Vérifier l'absence d'import de l'ancien module Scolarité
