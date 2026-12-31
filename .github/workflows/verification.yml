@@ -22,6 +22,8 @@ jobs:
         run: node --check scripts/e2e-http-inscriptions.mjs
       - name: Vérifier la syntaxe du smoke Scolarité
         run: node --check scripts/check-scolarite-queries-edge.mjs
+      - name: Vérifier la syntaxe du smoke Kin Assistant
+        run: node --check scripts/check-assistant-edge.mjs
       - name: Vérifier l'absence d'import de l'ancien module Scolarité
         run: node scripts/check-no-legacy-scolarite-imports.mjs
       - name: Vérifier l'absence des anciens modules TanStack résultats/bulletins
@@ -54,6 +56,8 @@ jobs:
         run: deno check supabase/functions/scolarite-queries/index.ts
       - name: Vérifier la Edge Function scolarite-admin
         run: deno check supabase/functions/scolarite-admin/index.ts
+      - name: Vérifier la Edge Function assistant
+        run: deno check supabase/functions/assistant/index.ts
       - name: Vérifier le générateur PDF de fiche élève
         run: deno check supabase/functions/_shared/fiche-pdf.ts
       - name: Tester les règles du parcours public inscriptions
@@ -72,6 +76,8 @@ jobs:
         run: deno test supabase/functions/_shared/scolarite-admin.test.ts
       - name: Tester la génération PDF des fiches élèves
         run: deno test supabase/functions/_shared/fiche-pdf.test.ts
+      - name: Tester les règles de Kin Assistant
+        run: deno test supabase/functions/_shared/assistant.test.ts
       - name: Tester l'Edge Function inscriptions-public dans le Lab
         run: node scripts/check-inscriptions-public-edge.mjs
       - name: Tester l'authentification de l'Edge Function inscriptions-admin dans le Lab
