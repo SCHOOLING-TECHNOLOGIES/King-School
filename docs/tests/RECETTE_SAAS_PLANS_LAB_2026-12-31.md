@@ -78,7 +78,7 @@ Les plans sont un catalogue tarifaire de référence, pas des abonnements souscr
 
 - Edge Function `saas-catalog` : `ACTIVE`, version 3, `verify_jwt=true`, source déployée identique à `supabase/functions/saas-catalog/index.ts` sur GitHub (SHA bundle `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`).
 - Elle vérifie JWT, compte actif, établissement actif et rôle `dir/admin`, compte les élèves non archivés côté serveur, puis appelle le resolver SQL. Elle renvoie le catalogue sans lancer de checkout.
-- L'écran `AbonnementPanel` consomme l'Edge Function via le module `src/lib/saas-catalog.ts`. Correctif multi-espace ajouté : l'écran passe l'école active et le backend revalide l'autorisation. CI #157 queued au moment de rédaction ; relecture après CI encore requise.
+- L'écran `AbonnementPanel` consomme l'Edge Function via le module `src/lib/saas-catalog.ts`. Le scope est l'école active issue du contexte multi-espace ; le cache React Query est séparé par établissement et l'Edge Function revalide l'autorisation. CI #157, #160 et #163 SUCCESS.
 - L'écran affiche le prix net de base et la note OPT Gateway ; aucun barème marchand n'est inventé et aucun paiement n'est initié.
 
 
@@ -88,5 +88,5 @@ Les plans sont un catalogue tarifaire de référence, pas des abonnements souscr
 - Le module client `src/lib/saas-catalog.ts` est borné par `createClientOnlyFn`, importe dynamiquement le client Supabase du navigateur et n'importe aucun module serveur.
 - Le navigateur fournit uniquement un scope établissement demandé. L'Edge Function revalide le JWT Supabase, le compte actif, l'école active et l'appartenance du rôle `dir` ou `admin` à cette école.
 - L'effectif réel reste compté côté serveur ; zéro élève actif ne produit aucun plan.
-- CI #160 : SUCCESS — Deno des deux Edge Functions, tests unitaires, build et scan des assets navigateur.
+- CI #160 et #163 : SUCCESS — Deno des deux Edge Functions, 106 tests unitaires, build et scan des assets navigateur.
 - La recette HTTP Auth réelle de l'Edge Function n'est pas encore passée : le compte de test et le secret Lab doivent être configurés dans l'environnement GitHub `king-school-lab-e2e`. Aucun paiement/checkout n'a été lancé.
