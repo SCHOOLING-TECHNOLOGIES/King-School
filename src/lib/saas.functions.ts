@@ -9,11 +9,12 @@ import type { Plafond } from "./offres";
 export interface OffreSaas {
   id: string;
   code: string;
-  audience: "school" | "parent";
+  audience: "school";
   name: string;
   priceMinor: number;
   currency: string;
-  billingPeriodMonths: number;
+  billingPeriodMonths: 3 | 6 | 12;
+  minEleves: number;
   maxEleves: number | null;
 }
 
@@ -23,7 +24,7 @@ export interface AbonnementSaas {
   status: "trial" | "active" | "past_due" | "cancelled" | "expired";
   currentPeriodStart: string;
   currentPeriodEnd: string;
-  provider: "mock" | "flexmobile";
+  provider: "mock" | "flexmobile" | "opt_gateway";
 }
 
 export interface HistoriqueSaas {
@@ -41,11 +42,35 @@ export interface EspaceSaas {
   historique: HistoriqueSaas[];
   quotas: Plafond[];
   abonne: boolean;
+  effectifActif: number | null;
 }
 
 export type ModeAccesProduit = { mode: "gratuit" | "abonne" };
 
-/** V2: aucun plan SaaS. Les écoles pilotes gardent l'accès sans abonnement. */
+type CatalogueResponse = {
+  active_student_count: number;
+  plan?: {
+    plan_id: string;
+    plan_code: string;
+    plan_name: string;
+    price_minor: number;
+    currency: string;
+    billing_period_months: 3 | 6 | 12;
+    student_min: number;
+    student_max: number | null;
+  };
+};
+
+const espaceVide = (): EspaceSaas => ({
+  offres: [],
+  abonnement: null,
+  historique: [],
+  quotas: [],
+  abonne: false,
+  effectifActif: null,
+});
+
+/** Le mode d'accès aux fonctions scolaires n'est pas conditionné au paiement SaaS. */
 export const obtenirModeAccesProduit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ModeAccesProduit> => {
@@ -53,19 +78,81 @@ export const obtenirModeAccesProduit = createServerFn({ method: "GET" })
     return { mode: acteur.role === "parent" || !acteur.etablissementId ? "gratuit" : "abonne" };
   });
 
-/** Ancienne API conservée sans données commerciales; le moteur de contribution est distinct. */
+/** Lit les trois périodicités du catalogue en laissant Supabase compter l'effectif côté serveur. */
 export const obtenirEspaceSaas = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<EspaceSaas> => {
-    await chargerActeur(context.supabase, context.userId);
-    return { offres: [], abonnement: null, historique: [], quotas: [], abonne: false };
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (!acteur.etablissementId || !["dir", "admin"].includes(acteur.role)) return espaceVide();
+
+    const periodes = [3, 6, 12] as const;
+    const reponses = await Promise.all(periodes.map(async (billingPeriodMonths) => {
+      const { data, error } = await context.supabase.functions.invoke("saas-catalog", {
+        body: {
+          school_id: acteur.etablissementId,
+          billing_period_months: billingPeriodMonths,
+        },
+      });
+      if (error) {
+        console.error("[SaaS] Impossible de lire le catalogue Supabase.", error);
+        throw new ErreurMetier("Le catalogue des tarifs est momentanément indisponible.");
+      }
+
+      const resultat = data as CatalogueResponse | null;
+      if (!resultat?.plan || !Number.isSafeInteger(resultat.active_student_count)) {
+        throw new ErreurMetier("La réponse du catalogue Supabase est invalide.");
+      }
+
+      const plan = resultat.plan;
+      if (
+        !plan.plan_id ||
+        !plan.plan_code ||
+        ![3, 6, 12].includes(plan.billing_period_months) ||
+        !Number.isSafeInteger(plan.price_minor) ||
+        plan.price_minor < 0
+      ) {
+        throw new ErreurMetier("Le plan retourné par Supabase est invalide.");
+      }
+
+      return {
+        effectifActif: resultat.active_student_count,
+        offre: {
+          id: plan.plan_id,
+          code: plan.plan_code,
+          audience: "school" as const,
+          name: plan.plan_name,
+          priceMinor: plan.price_minor,
+          currency: plan.currency,
+          billingPeriodMonths: plan.billing_period_months,
+          minEleves: plan.student_min,
+          maxEleves: plan.student_max,
+        } satisfies OffreSaas,
+      };
+    }));
+
+    const effectifs = new Set(reponses.map((r) => r.effectifActif));
+    if (effectifs.size !== 1) {
+      throw new ErreurMetier("L'effectif a changé pendant le calcul. Actualisez les tarifs.");
+    }
+
+    return {
+      offres: reponses.map((r) => r.offre),
+      abonnement: null,
+      historique: [],
+      quotas: [],
+      abonne: false,
+      effectifActif: reponses[0]?.effectifActif ?? 0,
+    };
   });
 
-/** Bloque explicitement toute nouvelle simulation d'abonnement SaaS. */
+/** Le catalogue est consultable, mais le checkout reste fermé tant que OPT Gateway n'est pas prêt. */
 export const simulerSouscriptionSaas = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ planId: z.string().uuid() }).parse(d))
   .handler(({ context }) => executer(async () => {
-    await chargerActeur(context.supabase, context.userId);
-    throw new ErreurMetier("Les abonnements SaaS ont été supprimés. La contribution numérique sera un module distinct.");
+    const acteur = await chargerActeur(context.supabase, context.userId);
+    if (!acteur.etablissementId || !["dir", "admin"].includes(acteur.role)) {
+      throw new ErreurMetier("Seul le Préfet ou le Directeur administratif peut préparer l'abonnement de l'école.");
+    }
+    throw new ErreurMetier("Le paiement en ligne n'est pas encore ouvert. Aucune souscription ni aucun paiement n'a été créé.");
   }));
