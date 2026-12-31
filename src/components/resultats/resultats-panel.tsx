@@ -17,7 +17,6 @@ import { listerMatieres } from "@/lib/scolarite.functions";
 import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerBulletinsPubliesParent, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats.functions";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { enregistrerActionTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
-import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const TYPES: Record<string, string> = {
@@ -375,7 +374,8 @@ function ResultatsParentPanel() {
 
 function ResultatsEtablissementPanel({ compte }: { compte: Contexte }) {
   const queryClient = useQueryClient();
-  const modeAcces = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
+  const modeAcces: "gratuit" | "abonne" =
+    compte.role !== "parent" && Boolean(compte.etablissement?.id) ? "abonne" : "gratuit";
   const [classeId, setClasseId] = useState("");
   const [periodeId, setPeriodeId] = useState("");
   const [evaluationId, setEvaluationId] = useState("");
@@ -393,12 +393,12 @@ function ResultatsEtablissementPanel({ compte }: { compte: Contexte }) {
   const bulletin = useQuery({
     queryKey: ["resultats", "bulletin", classeId, periodeId],
     queryFn: () => calculerBulletinTrimestre({ data: { classeId, periodeId } }),
-    enabled: Boolean(classeId && periodeId && modeAcces.data?.mode === "abonne"),
+    enabled: Boolean(classeId && periodeId && modeAcces === "abonne"),
   });
   const annuel = useQuery({
     queryKey: ["resultats", "annuel", classeId],
     queryFn: () => calculerBilanAnnuel({ data: { classeId } }),
-    enabled: Boolean(classeId && modeAcces.data?.mode === "abonne"),
+    enabled: Boolean(classeId && modeAcces === "abonne"),
   });
   useEffect(() => {
     if (evaluations.data && !evaluations.data.some((e) => e.id === evaluationId)) setEvaluationId(evaluations.data[0]?.id ?? "");
@@ -419,7 +419,7 @@ function ResultatsEtablissementPanel({ compte }: { compte: Contexte }) {
   const toutesValidees = Boolean(evaluations.data?.length && evaluations.data.every((e) => e.statut === "validee"));
   const peutCreer = compte.role === "dir" || compte.role === "prof";
   const publierPossible = compte.role === "dir" && Boolean(periode && !periode.publiee && toutesValidees);
-  const voitPoints = modeAcces.data?.mode === "abonne" && (compte.role === "dir" || compte.role === "direction");
+  const voitPoints = modeAcces === "abonne" && (compte.role === "dir" || compte.role === "direction");
   const evaluationsQueryKey = useMemo(() => ["resultats", "evaluations", classeId, periodeId], [classeId, periodeId]);
 
   const onglets = voitPoints && (
@@ -446,7 +446,7 @@ function ResultatsEtablissementPanel({ compte }: { compte: Contexte }) {
         {peutCreer && <Button size="sm" disabled={!classeId || !periode?.dateDebut || !periode.dateFin || periode.publiee} onClick={() => setCreerOuvert(true)}><Plus /> Nouvelle</Button>}
       </div>
       {onglets}
-      {modeAcces.data?.mode === "gratuit" && <p className="rounded-[10px] bg-muted px-3 py-2 text-sm text-muted-foreground">Les moyennes, rangs et bilans sont masqués en mode gratuit. La saisie des notes reste disponible.</p>}
+      {modeAcces === "gratuit" && <p className="rounded-[10px] bg-muted px-3 py-2 text-sm text-muted-foreground">Les moyennes, rangs et bilans sont masqués en mode gratuit. La saisie des notes reste disponible.</p>}
       {compte.role === "dir" && periodes.data && <CalendrierTrimestres periodes={periodes.data} />}
       <div className="grid grid-cols-2 gap-2">
         <ChampListe label="Classe" value={classeId} onChange={(e) => { setClasseId(e.target.value); setEvaluationId(""); }}>
@@ -466,18 +466,18 @@ function ResultatsEtablissementPanel({ compte }: { compte: Contexte }) {
         <ChampListe label="Évaluation" value={evaluationId} onChange={(e) => setEvaluationId(e.target.value)}>
           {evaluations.data.map((e) => <option key={e.id} value={e.id}>{e.matiere} · {e.titre} · {e.statut === "validee" ? "Validée" : e.statut === "a_valider" ? "À valider" : e.statut === "a_corriger" ? "À corriger" : "Saisie"}</option>)}
         </ChampListe>
-        {evaluationId && <NotesEvaluation key={evaluationId} evaluationId={evaluationId} role={compte.role ?? ""} userId={compte.userId} modeAcces={modeAcces.data?.mode} onActualise={async () => { await queryClient.invalidateQueries({ queryKey: evaluationsQueryKey }); }} />}
+        {evaluationId && <NotesEvaluation key={evaluationId} evaluationId={evaluationId} role={compte.role ?? ""} userId={compte.userId} modeAcces={modeAcces} onActualise={async () => { await queryClient.invalidateQueries({ queryKey: evaluationsQueryKey }); }} />}
       </>}</div>
       <div className="contents tab:flex tab:min-w-0 tab:flex-col tab:gap-3 tab:empty:hidden">
-      {modeAcces.data?.mode === "abonne" && bulletin.data && <AfficherBulletin
+      {modeAcces === "abonne" && bulletin.data && <AfficherBulletin
         titre={`Bulletin du trimestre ${bulletin.data.trimestre}`}
         complet={bulletin.data.completClasse}
         rangsDisponibles={bulletin.data.rangsDisponibles}
         lignes={bulletin.data.lignes}
         messageVide="Aucun élève actif dans cette classe."
       />}
-      {modeAcces.data?.mode === "abonne" && compte.role === "parent" && annuel.data === null && <Carte><TitreSection className="mt-0">Bilan annuel</TitreSection><p className="text-sm text-muted-foreground">Le bilan annuel sera visible après publication des trois trimestres.</p></Carte>}
-      {modeAcces.data?.mode === "abonne" && annuel.data && <AfficherBulletin
+      {modeAcces === "abonne" && compte.role === "parent" && annuel.data === null && <Carte><TitreSection className="mt-0">Bilan annuel</TitreSection><p className="text-sm text-muted-foreground">Le bilan annuel sera visible après publication des trois trimestres.</p></Carte>}
+      {modeAcces === "abonne" && annuel.data && <AfficherBulletin
         titre={`Bilan annuel · ${annuel.data.anneeScolaire}`}
         complet={annuel.data.complet}
         rangsDisponibles={annuel.data.rangsDisponibles}
