@@ -96,7 +96,13 @@ function PageOnglet() {
   if (["finances", "encaisser", "soldes", "historique", "frais"].includes(id)) return <FinancesPanel compte={compte} onglet={id} />;
   if (id === "inscriptions") return <InscriptionsPanel compte={compte} />;
   if (id === "convocations") return <ConvocationsPanel compte={compte} />;
-  if (id === "abonnement" && role === "dir") return <AbonnementPanel />;
+  if (id === "abonnement" && (role === "dir" || role === "admin")) {
+    const schoolId = compte.etablissement?.id;
+    if (!schoolId) {
+      return <p role="alert" className="text-sm text-bad">Aucun établissement actif n’est sélectionné pour cet espace.</p>;
+    }
+    return <AbonnementPanel schoolId={schoolId} />;
+  }
   if (["horaire", "horaires"].includes(id)) return <HorairesPanel compte={compte} />;
   if ((id === "eleves" || id === "classes") && compte.etablissement) {
     return <ScolaritePanel compte={compte} onglet={id} />;
