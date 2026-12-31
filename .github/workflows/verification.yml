@@ -20,6 +20,12 @@ jobs:
         run: node scripts/check-supabase-migration-files.mjs
       - name: Vérifier la syntaxe du runner E2E HTTP
         run: node --check scripts/e2e-http-inscriptions.mjs
+      - name: Installer Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Vérifier la Edge Function quota-gate
+        run: deno check supabase/functions/quota-gate/index.ts
       - name: Lancer les tests
         run: bun run test
       - name: Vérifier la compilation
