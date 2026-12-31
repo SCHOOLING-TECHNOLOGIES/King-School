@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 
-import { normaliserStatistiquesMinistere } from "./ministere.ts";
+import { ministereStatsFlagsApproved, ministereStatsReleaseAllowed, normaliserStatistiquesMinistere } from "./ministere.ts";
 
 Deno.test("accepts the expected Lab response when all aggregate groups are suppressed", () => {
   const stats = normaliserStatistiquesMinistere({
@@ -89,4 +89,16 @@ Deno.test("rejects extra potentially identifying fields", () => {
   });
 
   assertEquals(stats, null);
+});
+
+
+Deno.test("requires both explicit Ministry feature and policy flags", () => {
+  assertEquals(ministereStatsFlagsApproved("true", "true"), true);
+  assertEquals(ministereStatsFlagsApproved("true", "false"), false);
+  assertEquals(ministereStatsFlagsApproved("false", "true"), false);
+  assertEquals(ministereStatsFlagsApproved(undefined, "true"), false);
+});
+
+Deno.test("keeps Ministry statistics unavailable even when environment flags are true", () => {
+  assertEquals(ministereStatsReleaseAllowed("true", "true"), false);
 });
