@@ -9,7 +9,7 @@ Projet : `rwlauafxswyuxwortzeo` (Free)
 | Fonction | État | Version | JWT Supabase | SHA du bundle |
 |---|---|---:|---|---|
 | `saas-checkout` | ACTIVE | 2 | requis | `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638` |
-| `saas-opt-webhook` | ACTIVE | 3 | non, HMAC requis | `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286` |
+| `saas-opt-webhook` | ACTIVE | 3 | non, HMAC requis | `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec` |
 
 Les deux sources d'entrée et le helper partagé `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
 
@@ -59,7 +59,7 @@ Le test ne contacte pas le serveur OPT Gateway et ne constitue pas un test de pa
 ## Tests Deno et CI
 
 - `supabase/functions/_shared/optgateway.test.ts` : montants USD exacts, signature HMAC, corps modifié, timestamp périmé, secret erroné, en-têtes dupliqués/malformés.
-- CI #183 (PR #6) et #184 (PR #8) : SUCCESS. Deno checkout/webhook, tests, build et scan des secrets navigateur.
+- CI #199 (PR #6) et #196 (PR #8) : SUCCESS. Deno checkout/webhook, tests, build et scan des secrets navigateur.
 - Le workflow E2E HTTP des inscriptions reste bloqué avant checkout par l'absence du secret GitHub `SUPABASE_SERVICE_ROLE_KEY` dans l'environnement `king-school-lab-e2e`.
 
 ## Configuration à effectuer dans Supabase Dashboard
@@ -87,3 +87,15 @@ Documentation officielle : https://docs.optgateway.com/ et https://docs.optgatew
 - Test SQL transactionnel passé : une tentative quarantinée bloque la suivante ; ROLLBACK effectué et zéro intent résiduel.
 - `saas-catalog` v4 expose `checkout_available=false` tant que le compte marchand/webhook test n'est pas configuré.
 - État final du Lab : 28 migrations enregistrées, 9 plans actifs, 0 abonnement, 0 intent, 0 transaction et 0 reçu OPT.
+
+
+## Versions finales relues après redéploiement
+
+| Fonction | Version | SHA bundle | Correspondance GitHub |
+|---|---:|---|---|
+| `saas-catalog` | v4 | `03a4e62bd9cc5a655a5a3c378444415544010a0fd0ec372789fff3a466815028` | oui |
+| `saas-checkout` | v2 | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` | oui |
+| `saas-opt-webhook` | v3 | `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec` | oui, y compris le helper HMAC |
+| `quota-gate` | v3 | `7531bd713777567aeebae26bf26c869fdcf232c5132735bf01631d9bf1b9659` | oui |
+
+Le run GitHub Actions #199 est SUCCESS sur la tête actuelle de PR #6 : Deno check, tests de signatures HMAC, tests unitaires applicatifs, build et contrôle des bundles sans secret serveur. PR #8 run #196 est également SUCCESS.
