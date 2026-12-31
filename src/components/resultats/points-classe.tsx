@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import {
   APPRECIATIONS, clesDe, colonnesDe, DECISIONS, DOMAINES, libelleCle, maximum, unitesDe, type Appreciations, type Cle, type Colonne, type Decision, type Manque,
 } from "@/lib/bulletin-rdc";
-import { classerEvaluation, enregistrerSuiviBulletin, genererBulletins, obtenirPoints, reglerBulletin, type PointsClasse as Donnees } from "@/lib/bulletins.functions";
+import { classerEvaluation, enregistrerSuiviBulletin, genererBulletins, obtenirPoints, reglerBulletin, type PointsClasse as Donnees } from "@/lib/bulletins-admin";
 import { PROVINCES } from "@/lib/dossier";
 import { telechargerPdf } from "@/lib/fichiers";
 import { cn } from "@/lib/utils";
