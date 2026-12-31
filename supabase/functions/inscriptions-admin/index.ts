@@ -327,12 +327,11 @@ async function elevesInscrits(
 
 function cheminPhotoValide(schoolId: string, path: string | null): boolean {
   if (!path) return true;
-  const pattern = new RegExp(
-    `^${schoolId}/photos/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\\\.jpg$`,
-    "i",
-  );
-  return pattern.test(path);
+  const segments = path.split("/");
+  if (segments.length !== 3 || segments[0] !== schoolId || segments[1] !== "photos") return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/i.test(segments[2] ?? "");
 }
+
 function urlObjet(base: string, path: string): URL {
   const safe = path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
   return new URL(`${base}/storage/v1/object/dossiers-eleves/${safe}`);
