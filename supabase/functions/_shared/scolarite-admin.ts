@@ -181,7 +181,7 @@ export function validerConvocationScolarite(input: unknown): ValidationScolarite
   if (typeof value.message !== "string" || value.message.trim().length < 3 || value.message.trim().length > 1200) {
     return { ok: false, erreur: "Le message doit contenir de 3 à 1 200 caractères." };
   }
-  if (typeof value.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value.date)) {
+  if (typeof value.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.date)) {
     return { ok: false, erreur: "Date de convocation invalide." };
   }
   const [year, month, day] = value.date.split("-").map(Number);
@@ -220,7 +220,7 @@ export function validerHoraireScolarite(input: unknown): ValidationScolarite<Hor
   const start = value.heureDebut;
   const end = value.heureFin;
   const validTime = (time: unknown): time is string =>
-    typeof time === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(time);
+    typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   if (!((start === null && end === null) || (validTime(start) && validTime(end)))) {
     return { ok: false, erreur: "Renseignez les deux heures ou laissez-les vides." };
   }
