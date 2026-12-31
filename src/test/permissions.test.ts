@@ -88,8 +88,11 @@ describe("Onglets par rôle", () => {
     expect(ONGLETS.minedu_admin.map((x) => x.id)).toEqual(["statistiques"]);
   });
 
-  it("le Parent accède à ses services scolaires, sans abonnement ni contribution numérique", () => {
-    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "resultats", "presences", "justifier"]);
+  it("le Parent accède à ses services scolaires et à sa boîte de convocations", () => {
+    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "resultats", "presences", "convocations", "justifier"]);
+    expect(ongletAutorise("parent", "convocations")).toBe(true);
+    expect(ongletAutorise("parent", "horaires")).toBe(false);
+    expect(ongletAutorise("parent", "abonnement")).toBe(false);
     for (const id of ["frais", "encaisser", "abonnement", "contribution"]) {
       expect(ongletAutorise("parent", id)).toBe(false);
     }
