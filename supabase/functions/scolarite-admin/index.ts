@@ -283,7 +283,7 @@ function cheminDocumentScolariteValide(schoolId: string, path: string): boolean 
     !path.includes("..") &&
     !path.includes("\\\\") &&
     /^[A-Za-z0-9_./-]+$/.test(path) &&
-    path.endsWith("/fiche-inscription.pdf");
+    (path.endsWith("/fiche-inscription.pdf") || path.endsWith("/bulletin.pdf"));
 }
 
 function nomDossierScolarite(value: string): string {
@@ -624,7 +624,7 @@ async function enregistrerDossierEleve(
   const photoProvided = Object.prototype.hasOwnProperty.call(data, "photo");
   if (photoProvided && data.photo !== null &&
       (typeof data.photo !== "string" || data.photo.length > 533_336 ||
-       !/^\\/9j\\/[A-Za-z0-9+/]+={0,2}$/.test(data.photo))) {
+       !data.photo.startsWith("/9j/"))) {
     throw new ErreurMetier("La photo doit être un JPEG de moins de 400 Ko.");
   }
   const students = await readRows<{
@@ -742,7 +742,9 @@ async function lireDocumentEleve(
   if (!document || (actor.role === "admin" && document.type === "bulletin")) {
     throw new ErreurMetier("Document introuvable.");
   }
-  if (!cheminDocumentScolariteValide(actor.schoolId, document.chemin)) {
+  if (!cheminDocumentScolariteValide(actor.schoolId, document.chemin) ||
+      (document.type === "fiche" && !document.chemin.endsWith("/fiche-inscription.pdf")) ||
+      (document.type === "bulletin" && !document.chemin.endsWith("/bulletin.pdf"))) {
     throw new ErreurMetier("Chemin de document invalide.");
   }
   const download = await fetch(urlObjetScolarite(base, document.chemin), {
