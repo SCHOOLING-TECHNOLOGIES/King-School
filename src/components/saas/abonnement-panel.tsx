@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Carte, TitreSection } from "@/components/ks/carte";
 import { Button } from "@/components/ui/button";
-import { creerCheckoutSaasEcole, obtenirCatalogueSaasEcole } from "@/lib/saas-catalog";
+import { creerCheckoutSaasEcole, estCheckoutBloque, obtenirCatalogueSaasEcole } from "@/lib/saas-catalog";
 import { cn } from "@/lib/utils";
 
 const argent = (minor: number, currency: string) =>
@@ -66,7 +66,7 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
     Date.parse(derniereTentative.expireLe) <= Date.now()
   );
   const revueManuelle = derniereTentative?.statut === "review_required";
-  const checkoutBloque = Boolean(data.checkoutBlocked || abonnementActif || tentativeEnCours || revueManuelle);
+  const checkoutBloque = estCheckoutBloque(data);
 
   const lancerCheckout = async () => {
     if (!data.checkoutAvailable || !offre || checkoutPending || checkoutBloque) return;
