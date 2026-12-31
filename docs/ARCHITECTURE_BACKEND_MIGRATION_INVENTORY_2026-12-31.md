@@ -274,7 +274,7 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 - `ministere-statistiques` v1 ajoutée au Security Lab Free et active avec JWT obligatoire. Source d'entrée et helper partagé identiques aux fichiers GitHub.
 - RPC `statistiques_ministere()` vérifiée : SECURITY DEFINER ; EXECUTE accordé uniquement à `service_role`, refusé à `anon` et `authenticated`.
 - Validation SQL du payload agrégé : structure requise, types, seuil global et seuils par ville/niveau conformes.
-- L'accès métier reste fermé : le code exige un compte actif `minedu_admin` présent à la fois dans `user_roles` et `roles_attribues`, ainsi que deux flags d'approbation strictement égaux à `true`. Aucun de ces flags n'a été configuré dans cette intervention.
+- Verrou source ajouté : `MINISTERE_STATS_RELEASE_APPROVED=false` bloque l'endpoint indépendamment des secrets Edge Functions existants. Même avec les deux flags d'environnement à `true`, l'accès est refusé tant qu'un commit revu ne lève pas ce verrou. La fonction exige ensuite les flags et le rôle actif `minedu_admin` dans `user_roles` et `roles_attribues`.
 - Production inchangée ; la fonction ne figure pas dans la Production et sa migration reste dans `supabase/migrations-lab/`.
 - Réserve : aucun appel HTTP authentifié avec un compte Ministère synthétique n'a été exécuté. La recette HTTP et l'approbation des règles de diffusion MINEDU restent ouvertes.
 
@@ -291,3 +291,10 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 - Aucun rôle `minedu_admin` n'est attribué dans le Lab ; aucun test HTTP authentifié avec un compte Ministère n'a été réalisé.
 - Production ne contient pas `public.roles_attribues` ; son pendant SQL est gardé dans `docs/propositions-schema/04_ministere_statistiques_anonymisees.sql` dans PR #8, pas dans les migrations actives. Aucune modification Production.
 - Le handler TanStack `ministere.functions.ts` a été supprimé ; l'écran utilise `src/lib/ministere-catalog.ts` via Edge Function. Inventaire restant : 83 appels `createServerFn` dans 11 modules.
+
+
+## Garde-fou fail-closed — 31/12/2026
+
+- Constante `MINISTERE_STATS_RELEASE_APPROVED=false` intégrée dans le helper partagé et utilisée par l'Edge Function.
+- Deno couvre les deux variables séparément et prouve que les valeurs `true/true` ne permettent toujours pas la diffusion avec le verrou source fermé.
+- Le connecteur ne donne pas de lecture des secrets Edge Functions ; le verrou de code élimine la dépendance à une hypothèse sur leur présence. La fonction ne doit être ouverte qu'après approbation officielle et changement revu.
