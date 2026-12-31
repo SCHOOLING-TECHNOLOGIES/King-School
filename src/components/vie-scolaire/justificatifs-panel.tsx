@@ -7,7 +7,7 @@ import { Carte } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 import { listerEleves } from "@/lib/scolarite-queries";
 import { creerJustificatif, listerJustificatifs, traiterJustificatif } from "@/lib/vie-scolaire-client";
 
