@@ -1,7 +1,7 @@
 import { Wallet } from "lucide-react";
 
 import { EtatVide } from "@/components/ks/etat-vide";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 
 /**
  * Les frais scolaires ordinaires et leur encaissement sont hors périmètre.
