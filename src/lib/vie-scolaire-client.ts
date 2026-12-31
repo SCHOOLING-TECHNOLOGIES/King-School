@@ -7,6 +7,70 @@ const responseSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), erreur: z.string().min(1) }).strict(),
 ]);
 
+export const sessionAppelSchema = z.object({
+  id: z.string().uuid(),
+  classeId: z.string().uuid(),
+  date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  periode: z.string(),
+  nombreSaisis: z.number().int().nonnegative(),
+  presents: z.number().int().nonnegative(),
+  retards: z.number().int().nonnegative(),
+  justifies: z.number().int().nonnegative(),
+  absents: z.number().int().nonnegative(),
+}).strict();
+
+export const presenceLigneSchema = z.object({
+  eleveId: z.string().uuid(),
+  nom: z.string(),
+  matricule: z.string(),
+  statut: z.enum(["P", "R", "J", "A"]).nullable(),
+  heureRetard: z.string().nullable(),
+  motif: z.string(),
+}).strict();
+
+export const presenceParentSchema = z.object({
+  eleveId: z.string().uuid(),
+  nom: z.string(),
+  matricule: z.string(),
+  lignes: z.array(z.object({
+    date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+    periode: z.string(),
+    statut: z.enum(["P", "R", "J", "A"]),
+  }).strict()),
+}).strict();
+
+export const incidentSchema = z.object({
+  id: z.string().uuid(),
+  student_id: z.string().uuid(),
+  date_incident: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  type: z.enum(["retard_repetitif", "absence_non_justifiee", "perturbation", "comportement", "autre"]),
+  motif: z.string(),
+  statut: z.enum(["a_valider", "valide", "rejete"]),
+  auteur_id: z.string().uuid().nullable(),
+  valide_par: z.string().uuid().nullable(),
+}).strict();
+
+export const sanctionSchema = z.object({
+  id: z.string().uuid(),
+  incident_id: z.string().uuid(),
+  student_id: z.string().uuid(),
+  type: z.enum(["observation", "avertissement", "retenue", "exclusion"]),
+  date_sanction: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  motif: z.string(),
+  created_at: z.string().datetime(),
+}).strict();
+
+export const justificatifSchema = z.object({
+  id: z.string().uuid(),
+  student_id: z.string().uuid(),
+  parent_user_id: z.string().uuid(),
+  date_absence: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  texte: z.string(),
+  statut: z.enum(["a_traiter", "valide", "rejete"]),
+  reponse: z.string(),
+  created_at: z.string().datetime(),
+}).strict();
+
 type Input<T> = { data: T };
 async function invoke<T>(action: string, data: unknown): Promise<T> {
   const { data: raw, error } = await supabase.functions.invoke<unknown>("vie-scolaire", {
