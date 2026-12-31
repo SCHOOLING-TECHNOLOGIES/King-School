@@ -1,6 +1,8 @@
 import { originePermise, originesAutorisees } from "../_shared/inscriptions.ts";
 import {
   LIBELLES,
+  ROLES,
+  ROLES_GERES_PAR_PREFET,
   estRoleCompte,
   identifiantTelephoneCompte,
   masquerTelephoneCompte,
@@ -442,14 +444,15 @@ async function currentContext(
     select: "id,nom,actif", id: `in.(${tenantIds.join(",")})`,
   }) : [];
   const names = new Map(tenantSchools.filter((x) => x.actif).map((x) => [x.id, x.nom]));
-  const spaces = assigned.flatMap((row) => {
+  type EspaceCompte = { role: Role; etablissementId: string | null; etablissementNom: string | null };
+  const spaces: EspaceCompte[] = assigned.flatMap((row): EspaceCompte[] => {
     if (!estRoleCompte(row.role)) return [];
     if (row.etablissement_id === null) return [{ role: row.role, etablissementId: null, etablissementNom: null }];
     if (!isUuid(row.etablissement_id) || !names.has(row.etablissement_id)) return [];
     return [{ role: row.role, etablissementId: row.etablissement_id, etablissementNom: names.get(row.etablissement_id) ?? null }];
   }).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) ||
     (a.etablissementNom ?? "").localeCompare(b.etablissementNom ?? "", "fr"));
-  const fallback = spaces.length ? spaces : [{
+  const fallback: EspaceCompte[] = spaces.length ? spaces : [{
     role: current.role,
     etablissementId: current.etablissement_id,
     etablissementNom: school?.nom ?? null,
