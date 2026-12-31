@@ -11,7 +11,7 @@ import { Imprimable } from "@/components/ks/impression";
 import { Alerte, PagePublique } from "@/components/ks/page-publique";
 import { Button } from "@/components/ui/button";
 import { normaliserCode, normaliserMatricule } from "@/lib/inscription";
-import { consulterResultats, type ResultatsEleve } from "@/lib/resultats.functions";
+import { consulterResultats, type ResultatsEleve } from "@/lib/resultats-public";
 
 const TITRE = "Résultats — KIN SCHOOL";
 const DESCRIPTION = "Consultez les résultats publiés par l'école avec le matricule et le code personnel de l'élève.";
