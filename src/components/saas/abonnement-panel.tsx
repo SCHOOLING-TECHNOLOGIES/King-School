@@ -242,8 +242,9 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
         ) : null}
         {!data.checkoutAvailable ? (
           <p className="text-sm text-muted-foreground">
-            Paiement test indisponible : la clé sandbox, les méthodes actives, le webhook signé
-            et le mode de frais payés par le client ne sont pas encore configurés.
+            Paiement test indisponible : la clé sandbox, les méthodes actives, le webhook signé,
+            le domaine de retour HTTPS et son autorisation CORS, ainsi que les frais payés par le client
+            doivent être configurés dans le compte marchand et les secrets Supabase.
           </p>
         ) : null}
         {checkoutError ? <p role="alert" className="text-sm text-bad">{checkoutError}</p> : null}
