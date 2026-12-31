@@ -1,4 +1,4 @@
-import { normaliserStatistiquesMinistere } from "../_shared/ministere.ts";
+import { ministereStatsReleaseAllowed, normaliserStatistiquesMinistere } from "../_shared/ministere.ts";
 
 const jsonHeaders = {
   "content-type": "application/json; charset=utf-8",
@@ -145,8 +145,10 @@ Deno.serve(async (request: Request) => {
       return reply({ error: "minedu_admin_role_required" }, 403, origin);
     }
 
-    if (Deno.env.get("KS_MINISTRY_STATS_ENABLED") !== "true" ||
-        Deno.env.get("KS_MINISTRY_STATS_POLICY_APPROVED") !== "true") {
+    if (!ministereStatsReleaseAllowed(
+      Deno.env.get("KS_MINISTRY_STATS_ENABLED"),
+      Deno.env.get("KS_MINISTRY_STATS_POLICY_APPROVED"),
+    )) {
       return reply({ error: "ministry_statistics_not_activated" }, 503, origin);
     }
 
