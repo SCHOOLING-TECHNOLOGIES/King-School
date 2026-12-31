@@ -36,3 +36,8 @@ Nous conservons ces index existants car ils commencent par `etablissement_id`, u
 Un fichier séparé est proposé dans PR #8 : `supabase/migrations/20261231095418_add_fk_indexes_after_inventory.sql`. Il comprend uniquement les **40** index correspondant aux tables déjà présentes en Production ; les trois index des tables Lab-only `demandes_inscription` et `roles_attribues` sont exclus.
 
 La migration Production est versionnée mais **non appliquée**. Elle attend la revue PR, la validation Preview Supabase et le Go/No-Go explicite.
+
+
+## Actualisation Advisor ultérieure — 31/12/2026
+
+La dernière lecture Advisor du Security Lab affiche **58 index inutilisés** (contre 60 au contrôle précédent), toujours informationnels et sans charge représentative. Les cinq clés étrangères non indexées restent exactement les composites en ordre inversé documentés plus haut ; aucune duplication additionnelle n'a été créée.
