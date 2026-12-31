@@ -15,7 +15,7 @@ import { listerClasses, listerMatieres } from "@/lib/scolarite-queries";
 import { calculerBilanAnnuel, calculerBulletinTrimestre, creerEvaluation, definirDatesPeriode, listerBulletinsPubliesParent, listerEvaluations, listerNotesEvaluation, listerPeriodes, publierTrimestre, soumettreEvaluation, traiterEvaluation, enregistrerNotes, type PeriodeListe } from "@/lib/resultats-admin";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { enregistrerActionTemporaire, supprimerActionTemporaire } from "@/lib/mode-temporaire";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 
 const TYPES: Record<string, string> = {
   interrogation: "Interrogation",
