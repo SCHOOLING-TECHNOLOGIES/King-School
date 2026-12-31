@@ -6,7 +6,7 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { listerConvocations } from "@/lib/convocations.functions";
 import { listerFinances } from "@/lib/finances.functions";
-import { listerIncidents, listerJustificatifs } from "@/lib/vie-scolaire.functions";
+import { listerIncidents, listerJustificatifs } from "@/lib/vie-scolaire-client";
 import { listerClasses, listerEleves } from "@/lib/scolarite-queries";
 import type { Contexte } from "@/lib/comptes.functions";
 
