@@ -74,6 +74,12 @@ export function autoriserMutationScolarite(role: string, action: string): boolea
   if (["create-student", "archive-student", "edit-student", "change-class"].includes(action)) {
     return ["dir", "direction", "admin"].includes(role);
   }
+  if ([
+    "read-dossier", "produce-fiche", "save-dossier",
+    "list-class-documents", "generate-fiches", "read-document",
+  ].includes(action)) {
+    return ["dir", "direction", "admin"].includes(role);
+  }
   return false;
 }
 
