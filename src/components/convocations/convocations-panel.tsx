@@ -9,7 +9,7 @@ import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
 import { cloturerConvocation, consulterConvocation, creerConvocation, listerConvocations } from "@/lib/convocations.functions";
-import { listerEleves } from "@/lib/scolarite.functions";
+import { listerEleves } from "@/lib/scolarite-queries";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const ETIQUETTES: Record<string, string> = { nouvelle: "Nouvelle", consultee: "Consultée", cloturee: "Clôturée" };
