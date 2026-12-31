@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { supabase } from "@/integrations/supabase/client";
 
-const ficheSchema = z.object({
+export const ficheAdminSchema = z.object({
   ecole: z.string(),
   anneeScolaire: z.string(),
   statut: z.enum(["en_attente", "acceptee", "refusee", "inscrit"]),
@@ -22,7 +22,7 @@ const ficheSchema = z.object({
 const demandeSchema = z.object({
   id: z.string().uuid(),
   niveau: z.string(),
-  fiche: ficheSchema,
+  fiche: ficheAdminSchema,
 }).strict();
 
 const classeSchema = z.object({
@@ -34,7 +34,7 @@ const classeSchema = z.object({
   nombreEleves: z.number().int().nonnegative(),
 }).strict();
 
-const listeSchema = z.object({
+export const listeInscriptionsSchema = z.object({
   ok: z.literal(true),
   inscriptionsOuvertes: z.boolean(),
   resultatsEnLigne: z.boolean(),
@@ -43,30 +43,30 @@ const listeSchema = z.object({
   demandes: z.array(demandeSchema),
 }).strict();
 
-const ficheDetailSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), fiche: ficheSchema, photo: z.string().nullable(), pdf: z.string().nullable() }).strict(),
+export const ficheDetailSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), fiche: ficheAdminSchema, photo: z.string().nullable(), pdf: z.string().nullable() }).strict(),
   z.object({ ok: z.literal(false), erreur: z.string().min(1) }).strict(),
 ]);
 
-const resultatSimpleSchema = z.discriminatedUnion("ok", [
+export const resultatSimpleSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true) }).passthrough(),
   z.object({ ok: z.literal(false), erreur: z.string().min(1) }).strict(),
 ]);
 
-const acceptSchema = z.discriminatedUnion("ok", [
+export const acceptSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), matricule: z.string(), rangee: z.boolean() }).strict(),
   z.object({ ok: z.literal(false), erreur: z.string().min(1) }).strict(),
 ]);
 
-const codeSchema = z.discriminatedUnion("ok", [
+export const codeSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), code: z.string().regex(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/) }).strict(),
   z.object({ ok: z.literal(false), erreur: z.string().min(1) }).strict(),
 ]);
 
 export type DemandeListe = z.infer<typeof demandeSchema>;
 export type ClasseInscription = z.infer<typeof classeSchema>;
-export type FicheInscriptionAdmin = z.infer<typeof ficheSchema>;
-export type ListeInscriptions = z.infer<typeof listeSchema>;
+export type FicheInscriptionAdmin = z.infer<typeof ficheAdminSchema>;
+export type ListeInscriptions = z.infer<typeof listeInscriptionsSchema>;
 
 async function appeler<T>(
   action: string,
@@ -82,7 +82,7 @@ async function appeler<T>(
 }
 
 export async function listerDemandes(): Promise<ListeInscriptions> {
-  return await appeler("list", {}, listeSchema);
+  return await appeler("list", {}, listeInscriptionsSchema);
 }
 
 export async function lireDemande(input: { data: { demandeId: string } }) {
