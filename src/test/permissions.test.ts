@@ -75,17 +75,22 @@ describe("Rôles cumulés", () => {
 });
 
 describe("Onglets par rôle", () => {
-  it("le Directeur administratif n'a ni notes, ni discipline, ni caisse", () => {
-    expect(ONGLETS.admin.map((x) => x.id)).toEqual(["eleves", "inscriptions", "classes", "contribution", "assistant"]);
+  it("le Directeur administratif voit le catalogue SaaS, sans notes, discipline ni caisse", () => {
+    expect(ONGLETS.admin.map((x) => x.id)).toEqual(["eleves", "inscriptions", "classes", "abonnement", "assistant"]);
+    expect(ongletAutorise("admin", "abonnement")).toBe(true);
+  });
+
+  it("le Préfet voit le catalogue SaaS de son établissement", () => {
+    expect(ongletAutorise("dir", "abonnement")).toBe(true);
   });
 
   it("le Ministère ne voit que les statistiques", () => {
     expect(ONGLETS.minedu_admin.map((x) => x.id)).toEqual(["statistiques"]);
   });
 
-  it("le Parent n'a pas accès aux frais scolaires et dispose du statut de contribution", () => {
-    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "resultats", "presences", "justifier", "contribution"]);
-    for (const id of ["frais", "encaisser", "abonnement"]) {
+  it("le Parent accède à ses services scolaires, sans abonnement ni contribution numérique", () => {
+    expect(ONGLETS.parent.map((x) => x.id)).toEqual(["accueil", "resultats", "presences", "justifier"]);
+    for (const id of ["frais", "encaisser", "abonnement", "contribution"]) {
       expect(ongletAutorise("parent", id)).toBe(false);
     }
   });
