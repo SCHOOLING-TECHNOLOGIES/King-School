@@ -87,3 +87,19 @@ Le périmètre reste Lab uniquement. Aucun changement sur Supabase Production, a
 - Limites restantes : la fonction Edge renvoie encore `pdf: null` pour les vues publiques et Direction ; la fiche HTML imprimable reste disponible, mais la génération/rangement PDF côté serveur via `pdf-lib` et Storage n'est pas encore migrée. Le runner E2E navigateur complet est toujours bloqué avant lancement par les secrets manquants de l'environnement GitHub `king-school-lab-e2e`.
 
 Le périmètre reste le Security Lab uniquement. Aucun changement Supabase Production, aucun déploiement Vercel, aucune fusion de PR.
+
+## Consultation publique des résultats migrée vers Supabase Edge — 31 décembre 2026
+
+- Le client `src/lib/resultats-public.ts` invoque désormais `resultats-public` ; la route `src/routes/resultat.tsx` n'importe plus le handler public TanStack.
+- Edge Function `resultats-public` ACTIVE v1 dans le Security Lab, `verify_jwt=false` (consultation publique avec matricule + code personnel). La vérification du code haché, du matricule, de l'élève non archivé, de l'école active et du réglage `resultats_en_ligne` reste obligatoire côté Edge.
+- Le calcul est porté dans `supabase/functions/_shared/resultats-public.ts` : moyennes pondérées, complétude de la classe, rangs seulement si toutes les notes requises sont présentes et toutes les évaluations validées, bilan annuel sur trois trimestres publiés.
+- Le serveur calcule la classe entière pour déterminer le rang, mais renvoie uniquement la ligne de l'élève identifié. Les identifiants et résultats des camarades ne sont jamais exposés.
+- La limitation `compter_tentative` est conservée (30 tentatives / 15 minutes par visiteur, empreinte IP).
+- Le code déployé et le helper actif ont été comparés aux sources GitHub : correspondance exacte confirmée.
+- Smoke HTTP `scripts/check-resultats-public-edge.mjs` : preflight local et domaine Vercel, refus GET, POST public avec saisie invalide traité comme refus métier, origine étrangère refusée.
+- CI #355 : SUCCESS — 22 fichiers / 132 tests, Deno, smoke des trois endpoints (inscriptions public, Direction, résultats), build et scan de 29 assets navigateur sans marqueur server-only.
+- CI #363 : SUCCESS après ajout de `[functions.resultats-public] verify_jwt=false` à `supabase/config.toml` et ajout du préflight du domaine `king-school-frontend.vercel.app` au smoke. Aucun déploiement Production.
+
+## Limite actuelle du module résultats
+
+Le panneau établissement `src/components/resultats/resultats-panel.tsx` utilise encore `useServerFn` et les handlers authentifiés de `src/lib/resultats.functions.ts` : calendrier, évaluations, saisie/validation des notes, publication des trimestres et consultation Parent. La seule consultation publique est migrée. Le module résultats n'est donc pas déclaré terminé et la cible Vercel frontend-only reste ouverte.
