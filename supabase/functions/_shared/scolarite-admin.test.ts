@@ -8,6 +8,8 @@ import {
   validerCreationEleveScolarite,
   validerCreationMatiereScolarite,
   validerDetailsScolarite,
+  validerConvocationScolarite,
+  validerHoraireScolarite,
   validerModificationEleve,
   validerUuidEtBool,
 } from "./scolarite-admin.ts";
@@ -98,4 +100,46 @@ Deno.test("les identités sont comparées après normalisation et sans confondre
   assertEquals(normaliserIdentiteScolarite({ nom: "M'Bala", postnom: "  ", prenom: "Élie" }), "m bala elie");
   assertEquals(normaliserTelephoneScolarite("081 234 5678"), "+243812345678");
   assertEquals(normaliserTelephoneScolarite("bad"), null);
+});
+
+Deno.test("les permissions Convocations et Horaires sont séparées par rôle", () => {
+  for (const role of ["dir", "direction", "disc", "parent"]) {
+    assertEquals(autoriserMutationScolarite(role, "list-convocations"), true);
+  }
+  for (const role of ["admin", "prof", "surv", "caisse"]) {
+    assertEquals(autoriserMutationScolarite(role, "list-convocations"), false);
+  }
+  for (const role of ["dir", "disc"]) {
+    assertEquals(autoriserMutationScolarite(role, "create-convocation"), true);
+    assertEquals(autoriserMutationScolarite(role, "close-convocation"), true);
+  }
+  assertEquals(autoriserMutationScolarite("parent", "consult-convocation"), true);
+  for (const role of ["dir", "direction", "disc", "prof", "surv"]) {
+    assertEquals(autoriserMutationScolarite(role, "list-schedules"), true);
+  }
+  assertEquals(autoriserMutationScolarite("parent", "list-schedules"), false);
+  assertEquals(autoriserMutationScolarite("dir", "set-schedule"), true);
+  assertEquals(autoriserMutationScolarite("direction", "set-schedule"), false);
+});
+
+Deno.test("les convocations valident UUID, texte et date réelle", () => {
+  assertEquals(validerConvocationScolarite({
+    eleveId: id, motif: "Absences répétées", message: "Veuillez rencontrer la Direction.", date: "2027-01-05",
+  }).ok, true);
+  assertEquals(validerConvocationScolarite({
+    eleveId: id, motif: "x", message: "Message suffisant", date: "2027-01-05",
+  }).ok, false);
+  assertEquals(validerConvocationScolarite({
+    eleveId: id, motif: "Motif valable", message: "Message suffisant", date: "2027-02-30",
+  }).ok, false);
+});
+
+Deno.test("les horaires valident jours, périodes et plages cohérentes", () => {
+  const valid = { classeId: id, matiereId: id, jour: 1, periode: 2, heureDebut: "08:00", heureFin: "08:50" };
+  assertEquals(validerHoraireScolarite(valid).ok, true);
+  assertEquals(validerHoraireScolarite({ ...valid, jour: 8 }).ok, false);
+  assertEquals(validerHoraireScolarite({ ...valid, periode: 25 }).ok, false);
+  assertEquals(validerHoraireScolarite({ ...valid, heureDebut: "09:00", heureFin: "08:50" }).ok, false);
+  assertEquals(validerHoraireScolarite({ ...valid, heureDebut: null, heureFin: "08:50" }).ok, false);
+  assertEquals(validerHoraireScolarite({ ...valid, heureDebut: null, heureFin: null }).ok, true);
 });
