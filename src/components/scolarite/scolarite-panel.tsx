@@ -19,7 +19,7 @@ import { comptesQueryOptions } from "@/lib/comptes-queries";
 import { DOMAINES } from "@/lib/bulletin-rdc";
 import { type Contexte } from "@/lib/comptes.functions";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
-import { creerCodeResultats } from "@/lib/inscriptions.functions";
+import { creerCodeResultats } from "@/lib/inscriptions-admin";
 import { detailsSchema, type Details } from "@/lib/dossier";
 import { telechargerCsv } from "@/lib/export-csv";
 import { enregistrerActionTemporaire } from "@/lib/mode-temporaire";
