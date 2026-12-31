@@ -1,3 +1,5 @@
+import { parseOptAmountMinor } from "../_shared/optgateway.ts";
+
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const ALLOWED_METHODS = new Set(["illicocash", "mobile_money", "card", "pepele"]);
 
@@ -153,6 +155,7 @@ Deno.serve(async (request: Request) => {
         methods,
         return_url: returnUrl,
         ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
+        expires_in_minutes: 60,
         metadata: {
           checkout_intent_id: intent.intent_id,
           school_id: schoolId,
@@ -179,10 +182,8 @@ Deno.serve(async (request: Request) => {
       return reply({ error: "invalid_gateway_response" }, 502, origin);
     }
 
-    const providerAmountMinor = typeof session?.amount === "string"
-      ? Number.parseInt(session.amount.replace(".", ""), 10)
-      : NaN;
-    if (!Number.isSafeInteger(providerAmountMinor) || providerAmountMinor !== intent.amount_minor) {
+    const providerAmountMinor = parseOptAmountMinor(session?.amount);
+    if (providerAmountMinor === null || providerAmountMinor !== intent.amount_minor) {
       return reply({ error: "gateway_amount_mismatch" }, 502, origin);
     }
 
