@@ -114,12 +114,12 @@ async function actor(
 ): Promise<Actor> {
   const userId = await authUser(base, publishable, token);
   const [profiles, roles] = await Promise.all([
-    readRows<Array<{ id: string; actif: boolean }>>(base, serviceHeaders, "profiles", {
+    readRows<{ id: string; actif: boolean }>(base, serviceHeaders, "profiles", {
       select: "id,actif",
       id: `eq.${userId}`,
       limit: "1",
     }),
-    readRows<Array<{ role: string; etablissement_id: string | null }>>(base, serviceHeaders, "user_roles", {
+    readRows<{ role: string; etablissement_id: string | null }>(base, serviceHeaders, "user_roles", {
       select: "role,etablissement_id",
       user_id: `eq.${userId}`,
       limit: "1",
@@ -131,7 +131,7 @@ async function actor(
   const role = roles[0].role;
   const schoolId = isUuid(roles[0].etablissement_id) ? roles[0].etablissement_id : null;
   if (schoolId) {
-    const schools = await readRows<Array<{ actif: boolean }>>(base, serviceHeaders, "etablissements", {
+    const schools = await readRows<{ actif: boolean }>(base, serviceHeaders, "etablissements", {
       select: "actif",
       id: `eq.${schoolId}`,
       limit: "1",
@@ -369,7 +369,7 @@ async function matieres(
   classId: string,
 ): Promise<unknown[]> {
   if (!isUuid(classId)) throw new ErreurMetier("Choisissez une classe valide.");
-  const classRows = await readRows<Array<{ id: string }>>(base, headers, "classes", {
+  const classRows = await readRows<{ id: string }>(base, headers, "classes", {
     select: "id",
     id: `eq.${classId}`,
     etablissement_id: `eq.${schoolId}`,
@@ -378,7 +378,7 @@ async function matieres(
   if (!classRows.length) return [];
 
   if (actor.role === "prof") {
-    const assigned = await readRows<Array<{ id: string }>>(base, headers, "matieres", {
+    const assigned = await readRows<{ id: string }>(base, headers, "matieres", {
       select: "id",
       classe_id: `eq.${classId}`,
       etablissement_id: `eq.${schoolId}`,
@@ -394,7 +394,7 @@ async function matieres(
     });
     const studentIds = [...new Set(links.map((item) => item.student_id))];
     if (!studentIds.length) return [];
-    const children = await readRows<Array<{ id: string }>>(base, headers, "students", {
+    const children = await readRows<{ id: string }>(base, headers, "students", {
       select: "id",
       etablissement_id: `eq.${schoolId}`,
       classe_id: `eq.${classId}`,
