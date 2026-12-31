@@ -5,7 +5,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { ErreurMetier, chargerActeur, executer } from "./comptes.server";
 import type { Plafond } from "./offres";
-import { supabase } from "@/integrations/supabase/client";
 
 export interface OffreSaas {
   id: string;
@@ -81,92 +80,13 @@ export const obtenirModeAccesProduit = createServerFn({ method: "GET" })
   });
 
 /** Lit les trois périodicités du catalogue en laissant Supabase compter l'effectif côté serveur. */
-export async function obtenirEspaceSaas(): Promise<EspaceSaas> {
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    throw new ErreurMetier("Connectez-vous pour consulter le catalogue de votre établissement.");
-  }
-
-  const userId = sessionData.session.user.id;
-  const [{ data: roleRow, error: roleError }, { data: profile, error: profileError }] = await Promise.all([
-    supabase.from("user_roles").select("role, etablissement_id").eq("user_id", userId).maybeSingle(),
-    supabase.from("profiles").select("actif").eq("id", userId).maybeSingle(),
-  ]);
-  if (roleError || profileError) {
-    throw new ErreurMetier("Impossible de vérifier votre accès à l'établissement.");
-  }
-  if (!profile?.actif) {
-    throw new ErreurMetier("Votre compte est inactif.");
-  }
-  if (!roleRow?.etablissement_id || !["dir", "admin"].includes(roleRow.role)) {
+/** Compatibilité historique : la consultation du catalogue est désormais côté client via l'Edge Function. */
+export const obtenirEspaceSaas = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<EspaceSaas> => {
+    await chargerActeur(context.supabase, context.userId);
     return espaceVide();
-  }
-
-  const periodes = [3, 6, 12] as const;
-  const reponses = await Promise.all(periodes.map(async (billingPeriodMonths) => {
-    const { data, error } = await supabase.functions.invoke("saas-catalog", {
-      body: {
-        school_id: roleRow.etablissement_id,
-        billing_period_months: billingPeriodMonths,
-      },
-    });
-    if (error) {
-      console.error("[SaaS] Impossible de lire le catalogue Supabase.", error);
-      throw new ErreurMetier("Le catalogue des tarifs est momentanément indisponible.");
-    }
-
-    const resultat = data as CatalogueResponse | null;
-    if (!resultat || !Number.isSafeInteger(resultat.active_student_count) || resultat.active_student_count < 0) {
-      throw new ErreurMetier("La réponse du catalogue Supabase est invalide.");
-    }
-    if (resultat.pricing_available === false) {
-      return { effectifActif: resultat.active_student_count, offre: null };
-    }
-    if (!resultat.plan) {
-      throw new ErreurMetier("Le catalogue n'a retourné aucun plan tarifaire.");
-    }
-
-    const plan = resultat.plan;
-    if (
-      !plan.plan_id ||
-      !plan.plan_code ||
-      ![3, 6, 12].includes(plan.billing_period_months) ||
-      !Number.isSafeInteger(plan.price_minor) ||
-      plan.price_minor < 0
-    ) {
-      throw new ErreurMetier("Le plan retourné par Supabase est invalide.");
-    }
-
-    return {
-      effectifActif: resultat.active_student_count,
-      offre: {
-        id: plan.plan_id,
-        code: plan.plan_code,
-        audience: "school" as const,
-        name: plan.plan_name,
-        priceMinor: plan.price_minor,
-        currency: plan.currency,
-        billingPeriodMonths: plan.billing_period_months,
-        minEleves: plan.student_min,
-        maxEleves: plan.student_max,
-      } satisfies OffreSaas,
-    };
-  }));
-
-  const effectifs = new Set(reponses.map((r) => r.effectifActif));
-  if (effectifs.size !== 1) {
-    throw new ErreurMetier("L'effectif a changé pendant le calcul. Actualisez les tarifs.");
-  }
-
-  return {
-    offres: reponses.flatMap((r) => r.offre ? [r.offre] : []),
-    abonnement: null,
-    historique: [],
-    quotas: [],
-    abonne: false,
-    effectifActif: reponses[0]?.effectifActif ?? 0,
-  };
-}
+  });
 
 /** Le catalogue est consultable, mais le checkout reste fermé tant que OPT Gateway n'est pas prêt. */
 export const simulerSouscriptionSaas = createServerFn({ method: "POST" })
