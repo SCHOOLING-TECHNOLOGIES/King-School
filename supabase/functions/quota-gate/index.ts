@@ -1,3 +1,5 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
 const jsonHeaders = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
 function origins() {
@@ -82,9 +84,22 @@ Deno.serve(async (request: Request) => {
     const user = await userResponse.json();
     if (!validUuid(user?.id)) return reply({ error: "unauthorized" }, 401, origin);
 
-    const length = Number(request.headers.get("content-length") ?? "0");
-    if (length > 4096) return reply({ error: "request_too_large" }, 413, origin);
-    const body = await request.json();
+    const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
+    profileUrl.searchParams.set("select", "actif");
+    profileUrl.searchParams.set("id", `eq.${user.id}`);
+    profileUrl.searchParams.set("limit", "1");
+    const profileResponse = await fetch(profileUrl, { headers: serviceHeaders });
+    if (!profileResponse.ok) return reply({ error: "account_check_failed" }, 503, origin);
+    const profiles = await profileResponse.json();
+    if (!profiles.length || profiles[0].actif !== true) {
+      return reply({ error: "account_inactive" }, 403, origin);
+    }
+
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 4096) {
+      return reply({ error: "request_too_large" }, 413, origin);
+    }
+    const body = JSON.parse(rawBody);
     const audience = body?.audience;
     const quotaCode = body?.quota_code;
     const units = body?.units ?? 1;
@@ -112,6 +127,18 @@ Deno.serve(async (request: Request) => {
         row.role === "dir" && row.etablissement_id === schoolId)) {
         return reply({ error: "prefet_role_required" }, 403, origin);
       }
+
+      const schoolUrl = new URL(`${supabaseUrl}/rest/v1/etablissements`);
+      schoolUrl.searchParams.set("select", "actif");
+      schoolUrl.searchParams.set("id", `eq.${schoolId}`);
+      schoolUrl.searchParams.set("limit", "1");
+      const schoolResponse = await fetch(schoolUrl, { headers: serviceHeaders });
+      if (!schoolResponse.ok) return reply({ error: "school_check_failed" }, 503, origin);
+      const schools = await schoolResponse.json();
+      if (!schools.length || schools[0].actif !== true) {
+        return reply({ error: "school_inactive" }, 403, origin);
+      }
+
       const subUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscriptions`);
       subUrl.searchParams.set("select", "school_subscriber_user_id");
       subUrl.searchParams.set("school_id", `eq.${schoolId}`);
