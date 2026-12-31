@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.inscriptions-admin]
 verify_jwt = true
+
+[functions.resultats-public]
+verify_jwt = false
