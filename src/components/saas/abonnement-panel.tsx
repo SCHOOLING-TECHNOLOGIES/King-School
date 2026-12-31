@@ -98,7 +98,11 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
                 key={months}
                 type="button"
                 aria-pressed={months === periode}
-                onClick={() => setPeriode(months)}
+                onClick={() => {
+                  setPeriode(months);
+                  setRequestId(null);
+                  setCheckoutError(null);
+                }}
                 className={cn(
                   "min-h-9 rounded-[8px] px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
                   months === periode ? "bg-card shadow-card" : "text-muted-foreground",
