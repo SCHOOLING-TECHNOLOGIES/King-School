@@ -86,7 +86,7 @@ Documentation officielle : https://docs.optgateway.com/ et https://docs.optgatew
 - Tant que l'intent reste `review_required`, la RPC de création bloque un deuxième checkout de la même école.
 - Test SQL transactionnel passé : une tentative quarantinée bloque la suivante ; ROLLBACK effectué et zéro intent résiduel.
 - `saas-catalog` v4 expose `checkout_available=false` tant que le compte marchand/webhook test n'est pas configuré.
-- État final du Lab : 28 migrations enregistrées, 9 plans actifs, 0 abonnement, 0 intent, 0 transaction et 0 reçu OPT.
+- État final du Lab : 30 migrations enregistrées, 9 plans actifs, 0 abonnement, 0 intent, 0 transaction et 0 reçu OPT.
 
 
 ## Versions finales relues après redéploiement
@@ -106,3 +106,35 @@ Le run GitHub Actions #199 est SUCCESS sur la tête actuelle de PR #6 : Deno che
 - Production possède une ancienne `quota-gate` v1 active (JWT obligatoire), qui accepte encore Parent et ne reconnaît que le rôle Préfet `dir`. Les six définitions quota Production sont school-only mais le code RPC accepte toujours les deux audiences.
 - PR #8 versionne les prérequis rôles/espaces (20261230061228 et 20261230061409), les cinq migrations OPT, le catalogue/quota, et les quatre fonctions Edge avec helper/tests. Aucun changement n'a été appliqué en Production.
 - Le domaine Production reste en attente : Preview Supabase liée à `main` = `MIGRATIONS_FAILED`; rôle enum `admin`/table `roles_attribues` absents. Les quatre fonctions candidates ne doivent pas être déployées avant les migrations et tests Preview.
+
+
+## Mise à jour finale — sécurité RLS et recette multi-écoles (31 décembre 2026)
+
+### Migration RLS de consultation bancaire
+
+- Migration `20261231110956_opt_school_billing_read_scope` appliquée au Security Lab.
+- L'ancienne policy Parent/Préfet des abonnements est remplacée : seul le payeur école `school_subscriber_user_id` actif ayant `dir` (Préfet) ou `admin` (DA) dans ce même établissement actif peut lire sa souscription.
+- La policy des transactions est alignée sur le même contrat ; la branche Parent est supprimée.
+- La policy de lecture des plans actifs autorise Préfet et DA actifs. Le Parent n'a plus de politique de lecture des plans.
+- RLS reste activée. Aucun droit SELECT n'est accordé à `anon`; aucun INSERT/UPDATE/DELETE direct n'est accordé à `authenticated`.
+
+### Index des FK du checkout
+
+- Migration `20261231111151_add_checkout_intent_fk_indexes` appliquée au Lab.
+- Index ajoutés sur les FK `ks3_checkout_intents(payer_user_id)`, `(plan_id)` et `(subscription_id)`.
+- Advisor : 8 → 5 FK non indexées. Les 5 restantes sont déjà couvertes par des index composites à colonnes inversées ; pas de doublons supplémentaires.
+- 60 index non utilisés remontent au Advisor dans ce Lab peu chargé ; conserver jusqu'à un test de charge représentatif.
+
+### Recette SQL checkout complète, transactionnelle
+
+Test effectué dans une transaction puis annulé :
+1. École A : création de l'intention Essentielle trimestre (3 000 cents), répétition de même request ID réutilise la même intention.
+2. Session OPT synthétique officielle : premier attachement accepté, répétition d'attachement reconnue comme réutilisation.
+3. Événement `checkout.session.completed` : souscription et transaction temporaires créées.
+4. Rejeu du même identifiant d'événement et du même hash : reconnu comme doublon, aucune seconde souscription.
+5. Événement `payment.refunded` : transaction passée `refunded`, intent `review_required`, souscription laissée active pour revue humaine.
+6. École B : montant webhook divergent de 100 cents mis en `review_required`, aucune souscription créée.
+7. `ROLLBACK`, puis relecture indépendante : intents 0, abonnements 0, transactions OPT 0, reçus webhook OPT 0.
+
+Cette recette appelle les RPC SQL de confiance ; elle ne simule pas une signature HTTP valide jusqu'au serveur Edge et ne contacte pas OPT Gateway. Les tests HMAC sont validés séparément par Deno ; le test hosted-checkout/webhook réel attend les secrets marchand et le webhook enregistré dans le compte.
+
