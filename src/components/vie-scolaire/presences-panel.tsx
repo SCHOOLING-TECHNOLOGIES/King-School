@@ -12,7 +12,7 @@ import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTempo
 import { listerEleves, listerClasses } from "@/lib/scolarite-queries";
 import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
 import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerPresencesPublieesParent, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire-client";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 
 const STATUTS = [
   { id: "P", label: "Présent" },
