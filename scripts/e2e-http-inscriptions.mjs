@@ -120,6 +120,7 @@ async function createPublicRequest(page, firstName, dob) {
     mimeType: "image/jpeg",
     buffer: Buffer.from(jpeg, "base64"),
   });
+  await page.getByAltText("Photo de l'élève").waitFor({ state: "visible", timeout: 15000 });
 
   await page.getByRole("button", { name: "Envoyer la demande" }).click();
   await page.waitForFunction(() => document.body.innerText.includes("Demande envoyée à"), undefined, { timeout: 30000 });
@@ -256,16 +257,16 @@ async function main() {
   const network = [];
   const trackNetwork = (request) => {
     if (request.url().startsWith(BASE_URL)) {
-      network.push({ method: request.method(), url: request.url(), body: request.postData() || "" });
+      network.push({ method: request.method(), url: request.url() });
     }
   };
   publicPage.on("request", trackNetwork);
 
   const refused = await createPublicRequest(publicPage, "Refus", "2012-05-12");
-  pass("HTTP public — dépôt d'une demande avec photo", refused.code);
+  pass("HTTP public — dépôt d'une demande avec photo");
   await publicPage.getByRole("button", { name: "Inscrire un autre enfant" }).click();
   const accepted = await createPublicRequest(publicPage, "Acceptee", "2013-06-13");
-  pass("HTTP public — second dépôt idempotent/dossier séparé", accepted.code);
+  pass("HTTP public — second dépôt séparé");
 
   await publicPage.getByRole("button", { name: "Suivre mon dossier" }).click();
   await publicPage.getByLabel("Numéro de dossier").fill(refused.code);
@@ -293,7 +294,7 @@ async function main() {
   const staffNetwork = [];
   staffAPage.on("request", (request) => {
     if (request.url().startsWith(BASE_URL)) {
-      staffNetwork.push({ method: request.method(), url: request.url(), postData: request.postData() || "" });
+      staffNetwork.push({ method: request.method(), url: request.url() });
     }
   });
   await login(staffAPage, userA);
@@ -321,7 +322,6 @@ async function main() {
   assert.ok(!bodyB.includes(RUN_PREFIX), "L'école B voit une demande de l'école A");
 
   const replayHeaders = { ...crossTenantRequest.headers };
-  delete replayHeaders.cookie;
   delete replayHeaders.host;
   delete replayHeaders["content-length"];
   replayHeaders.authorization = "Bearer " + bSignIn.data.session.access_token;
