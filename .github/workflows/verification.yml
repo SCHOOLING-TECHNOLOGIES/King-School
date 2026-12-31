@@ -32,8 +32,12 @@ jobs:
         run: deno check supabase/functions/saas-checkout/index.ts
       - name: Vérifier la Edge Function saas-opt-webhook
         run: deno check supabase/functions/saas-opt-webhook/index.ts
+      - name: Vérifier la Edge Function ministere-statistiques
+        run: deno check supabase/functions/ministere-statistiques/index.ts
       - name: Tester les helpers OPT Gateway
         run: deno test supabase/functions/_shared/optgateway.test.ts
+      - name: Tester les règles d'anonymisation Ministère
+        run: deno test supabase/functions/_shared/ministere.test.ts
       - name: Lancer les tests
         run: bun run test
       - name: Vérifier la compilation
