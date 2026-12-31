@@ -198,7 +198,7 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 
 ## Suppression de l'ancien mode SaaS et du faux provider — 31/12/2026
 
-- `src/lib/saas.functions.ts` supprimé : son catalogue vide et son simulateur qui rejetait le paiement étaient obsolètes et non utilisés par les écrans.
-- Le tableau de bord n'appelle plus `obtenirModeAccesProduit` via `createServerFn` ; il utilise le contexte authentifié de l'espace actif pour la présentation uniquement. Les chargements réels des données restent protégés par leurs handlers et RLS.
+- `src/lib/saas.functions.ts` supprimé : catalogue vide et simulateur de paiement obsolète. L'ancienne fonction `obtenirModeAccesProduit` a été remplacée dans DashboardPanel, AssistantPanel, ScolaritePanel, ResultatsPanel, PresencesPanel et BandeauReseau par le contexte authentifié du rôle et de l'établissement actif. Cela reste un indicateur de présentation/hors ligne, pas un contrôle de souscription payante.
+- Le tableau de bord, l'assistant, la scolarité, les résultats, les présences et le bandeau réseau n'appellent plus `obtenirModeAccesProduit` via `createServerFn` ni un ancien cache React Query. Ils utilisent le contexte authentifié de l'espace actif pour la présentation/hors ligne uniquement. Les chargements et écritures de données restent protégés par les handlers et RLS.
 - `src/lib/paiements-provider.server.ts`, le mock FlexPay et son test ont été retirés ; l'ancienne variante `abonnement_parent` n'est plus proposée dans le code.
 - Inventaire de migration backend réduit de 87 à 84 appels `createServerFn` et de 13 à 12 modules.
