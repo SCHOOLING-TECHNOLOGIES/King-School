@@ -230,7 +230,7 @@ export function AppShell({ compte, role, children }: { compte: Contexte; role: R
           {compte.roles.length > 1 && ` (${compte.roles.length} rôles)`}
         </p>
       </header>
-      <BandeauReseau key={role} userId={compte.userId} role={role} />
+      <BandeauReseau key={role} userId={compte.userId} role={role} etablissementId={compte.etablissement?.id ?? null} />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-card px-3 pt-3 pb-6 md:col-start-2 md:row-start-3 md:bg-background md:px-6 md:pt-6 md:pb-10 lg:px-8">
         <div className="mx-auto flex w-full max-w-[72rem] flex-none flex-col gap-3 md:gap-4">
           {compte.baseAJour === false && (

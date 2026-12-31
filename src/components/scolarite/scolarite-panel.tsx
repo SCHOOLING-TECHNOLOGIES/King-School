@@ -23,7 +23,6 @@ import { creerCodeResultats } from "@/lib/inscriptions.functions";
 import { detailsSchema, type Details } from "@/lib/dossier";
 import { telechargerCsv } from "@/lib/export-csv";
 import { enregistrerActionTemporaire } from "@/lib/mode-temporaire";
-import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import {
   creerClasse,
   creerEleve,
@@ -108,7 +107,7 @@ function NouvelEleve({
   onFermer: () => void;
   classes: ClasseListe[];
   userId: string;
-  modeAcces: "gratuit" | "abonne" | undefined;
+  modeAcces: "gratuit" | "abonne";
   role: Contexte["role"];
 }) {
   const queryClient = useQueryClient();
@@ -448,10 +447,10 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
   const [classeDossier, setClasseDossier] = useState<ClasseListe | null>(null);
   const [eleveSelectionne, setEleveSelectionne] = useState<EleveListe | null>(null);
   const [recherche, setRecherche] = useState("");
-  const [modeAcces, setModeAcces] = useState<"gratuit" | "abonne" | undefined>(undefined);
   const espaceTemporaire = useEspaceTemporaire(compte.userId);
-  const modeQuery = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
-  useEffect(() => { setModeAcces(modeQuery.data?.mode); }, [modeQuery.data?.mode]);
+  // Same presentation rule as the former server function, using validated workspace context.
+  const modeAcces: "gratuit" | "abonne" =
+    compte.role !== "parent" && compte.etablissement?.id ? "abonne" : "gratuit";
   const [filtreClasse, setFiltreClasse] = useState("toutes");
   const [inclureArchives, setInclureArchives] = useState(false);
   const archiverClasse = useServerFn(definirArchiveClasse);

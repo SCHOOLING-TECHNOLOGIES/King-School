@@ -39,3 +39,4 @@ from totals t left join public.discipline_bands b
   and t.points_deducted between b.points_min and b.points_max;
 
 commit;
+

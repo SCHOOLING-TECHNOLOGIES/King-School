@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, product/saas-pilot-2026-12-29]
 permissions:
   contents: read
 jobs:
@@ -16,10 +16,38 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Installer les dépendances
         run: bun install --frozen-lockfile
+      - name: Vérifier les identifiants des migrations Supabase
+        run: node scripts/check-supabase-migration-files.mjs
+      - name: Vérifier la syntaxe du runner E2E HTTP
+        run: node --check scripts/e2e-http-inscriptions.mjs
+      - name: Installer Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Vérifier la Edge Function quota-gate
+        run: deno check supabase/functions/quota-gate/index.ts
+      - name: Vérifier la Edge Function saas-catalog
+        run: deno check supabase/functions/saas-catalog/index.ts
+      - name: Vérifier la Edge Function saas-checkout
+        run: deno check supabase/functions/saas-checkout/index.ts
+      - name: Vérifier la Edge Function saas-opt-webhook
+        run: deno check supabase/functions/saas-opt-webhook/index.ts
+      - name: Vérifier la Edge Function ministere-statistiques
+        run: deno check supabase/functions/ministere-statistiques/index.ts
+      - name: Tester les helpers OPT Gateway
+        run: deno test supabase/functions/_shared/optgateway.test.ts
+      - name: Tester les règles d'anonymisation Ministère
+        run: deno test supabase/functions/_shared/ministere.test.ts
       - name: Lancer les tests
         run: bun run test
       - name: Vérifier la compilation
         run: bun run build
         env:
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: KING_SCHOOL_SERVER_ONLY_SENTINEL_NEVER_USE_AS_A_REAL_KEY
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      - name: Vérifier l'absence du secret serveur dans les assets navigateur
+        run: node scripts/check-client-bundle-secrets.mjs
+        env:
+          KS_SERVICE_ROLE_SENTINEL: KING_SCHOOL_SERVER_ONLY_SENTINEL_NEVER_USE_AS_A_REAL_KEY
