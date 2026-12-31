@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Carte, TitreSection } from "@/components/ks/carte";
 import { Button } from "@/components/ui/button";
-import { obtenirCatalogueSaasEcole } from "@/lib/saas-catalog.client";
+import { obtenirCatalogueSaasEcole } from "@/lib/saas-catalog";
 import { cn } from "@/lib/utils";
 
 const argent = (minor: number, currency: string) =>
@@ -19,12 +20,14 @@ const libellePeriode = (months: number) => {
 
 export function AbonnementPanel() {
   const [periode, setPeriode] = useState<3 | 6 | 12>(3);
+  const hydrated = useHydrated();
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["espace-saas"],
     queryFn: () => obtenirCatalogueSaasEcole(),
+    enabled: hydrated,
   });
 
-  if (isPending) {
+  if (!hydrated || isPending) {
     return <p className="text-sm text-muted-foreground">Calcul de la formule de l’établissement…</p>;
   }
 
