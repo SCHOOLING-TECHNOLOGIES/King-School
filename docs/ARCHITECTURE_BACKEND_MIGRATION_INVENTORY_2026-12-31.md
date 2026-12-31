@@ -12,11 +12,11 @@
 | Élément | État du 31 décembre 2026 |
 |---|---|
 | GitHub | PR #6 et PR #8 ouvertes, toutes deux en brouillon, aucune fusion |
-| Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 23 migrations enregistrées |
+| Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 28 migrations enregistrées |
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
-| Edge Functions Lab | `quota-gate` v3 et `saas-catalog` v3, toutes deux `ACTIVE`, `verify_jwt=true` |
-| Edge Functions Production | Aucune de ces deux fonctions n'a été déployée en Production |
+| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v2 ; toutes `ACTIVE` |
+| Edge Functions Production | Aucune des quatre fonctions n'a été déployée en Production |
 | Vercel | `king-school-frontend`, framework `tanstack-start-lovable`, builds de type `LAMBDAS`, pas encore front-only |
 
 Le Lab a cinq tables qui ne sont pas dans la Production : `roles_attribues`, `documents_eleves`, `demandes_inscription`, `acces_resultats` et `tentatives_publiques`. Elles restent Lab-only sans revue dédiée et approbation explicite.
@@ -78,7 +78,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 
 ### 3. `saas-checkout`
 
-- Source : `supabase/functions/saas-checkout/index.ts`; active dans le Security Lab, version 1, `verify_jwt=true`, bundle SHA `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638`.
+- Source : `supabase/functions/saas-checkout/index.ts`; active dans le Security Lab, version 2, `verify_jwt=true`, bundle SHA `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7`.
 - Source relue depuis Supabase : identique au fichier GitHub. Le helper `_shared/optgateway.ts` de la version déployée correspond aussi au fichier GitHub.
 - Vérifie le JWT utilisateur et demande à la RPC `ks3_create_checkout_intent` de recalculer l'effectif, le plan et le prix côté serveur. Aucun prix client n'est accepté.
 - Appelle uniquement la page checkout hébergée `https://pay.optgateway.com/v1/checkout/sessions`, contrôle l'URL de retour officielle, l'ID de session, la référence, la devise et le montant.
@@ -87,7 +87,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 
 ### 4. `saas-opt-webhook`
 
-- Source : `supabase/functions/saas-opt-webhook/index.ts`; active dans le Security Lab, version 1, `verify_jwt=false`, bundle SHA `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286`.
+- Source : `supabase/functions/saas-opt-webhook/index.ts`; active dans le Security Lab, version 2, `verify_jwt=false`, bundle SHA `81aab6e3f36534fb4baff17b387550b5b262d0e4b167d63e37691abe67f8ae22`.
 - Source et helper partagés relus dans Supabase : identiques aux fichiers GitHub.
 - Valide le corps brut avec HMAC-SHA256, l'en-tête `OPTGateway-Signature`, un timestamp à ±300 secondes, la référence, le montant, la devise et l'ID de session pour `checkout.session.completed`.
 - Déduplique par identifiant d'événement et hash du corps ; une erreur réseau vers Supabase répond `503` afin que le prestataire puisse retenter. Un événement mal signé ou mal formé reçoit `400`.
@@ -113,7 +113,7 @@ Migration `20261231100906_saas_school_plans_3_6_12` appliquée au Lab :
 - Périodes 3/6/12 et économies annuelles testées : 20 USD de moins que quatre trimestres et 10 USD de moins que deux semestres pour chacune des formules.
 - Le resolver `ks3_resolve_school_plan(integer,smallint)` n'est exécutable que par `service_role`.
 - Zéro souscription, zéro mapping plan/quota, zéro définition de quota, zéro usage, zéro transaction et zéro reçu webhook créés.
-- Le checkout OPT Gateway et le webhook signé sont désormais codés et déployés dans le Lab (v1 chacun), mais restent fermés faute de secrets marchand/configuration. La recette SQL de la machine à états a réussi en transaction avec rollback ; aucune requête externe de paiement n'a été envoyée.
+- Le checkout OPT Gateway et le webhook signé sont codés et déployés dans le Lab (v2 chacun). Le checkout exige une clé `sk_test_`, un secret `whsec_`, le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true`, des méthodes actives, une URL HTTPS et les frais client. Le webhook public exige une signature HMAC-SHA256 avant de lire le corps JSON. Aucune clé marchand n'a été ajoutée par cette intervention ; aucune requête externe de paiement n'a été envoyée.
 
 Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliquée au Lab. Rapport : `docs/tests/RECETTE_QUOTA_RPC_LAB_2026-12-31.md`.
 
@@ -177,7 +177,22 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 - Migration `20261231104933_fix_opt_gateway_checkout_safety` : durée d'intention 60 minutes, expiration, verrou par école, blocage d'un double checkout et contrôle d'un abonnement courant.
 - Migration `20261231105418_opt_refund_manual_review_no_auto_cancel` : remboursement vérifié = transaction `refunded`, intent `review_required`, pas d'annulation automatique de l'abonnement ou des données scolaires.
 - Test transactionnel SQL : intent créé, session attachée, succès → abonnement créé, événement dupliqué ignoré, remboursement → transaction refunded + revue manuelle ; après ROLLBACK : zéro intent, zéro abonnement, zéro transaction et zéro reçu OPT résiduel.
-- Deno tests : parsing exact des montants USD, signature HMAC valide, corps modifié rejeté, signature périmée, mauvais secret, doublons et valeurs malformées.
-- CI #183 et #184 SUCCESS sur PR #6 et PR #8 après les ajouts OPT.
-- Limite restante : aucune clé test `sk_test_`, aucun secret webhook `whsec_`, aucune URL de retour de domaine final, aucune confirmation marchande des frais dans son espace. Les Edge Functions sont actives mais fail-closed ; aucun paiement réel/test externe n'a eu lieu.
+- Deno tests : parsing exact des montants USD, signature HMAC valide, corps modifié rejeté, signature périmée, mauvais secret, doublons et valeurs malformées. Les workflows de vérification #188, #189, #190, #191, #192, #193 et #195 sont SUCCESS sur leurs commits respectifs ; #196 reste en cours sur PR #8.
+- Checkout UI : bouton visible mais désactivé tant que `checkout_available` n'est pas vrai. Un changement de période réinitialise la clé d'idempotence ; les reprises d'une même demande réutilisent la même clé.
+- Les réponses OPT incertaines sont mises en revue manuelle via `ks3_mark_checkout_intent_review` afin d'éviter de créer une deuxième session automatiquement.
+- Limite restante : aucun secret marchand n'a été fourni ou configuré par cette intervention ; le compte marchand doit confirmer les méthodes, la page webhook enregistrée, le barème et le mode de frais client. Les fonctions sont actives mais fail-closed ; aucun paiement réel ou externe n'a eu lieu.
 - Rapport : `docs/tests/RECETTE_OPT_GATEWAY_LAB_2026-12-31.md`.
+
+
+## État final des fonctions de paiement — 31 décembre 2026
+
+| Fonction | Version | JWT Supabase | Contrôles |
+|---|---:|---|---|
+| `saas-catalog` | v4 | requis | Profil/école/rôle ; effectif DB ; `checkout_available` calculé côté Edge |
+| `saas-checkout` | v2 | requis | Clé `sk_test_`, secret webhook, flag marchand, méthodes, retour HTTPS et frais payés par le client ; quarantaine des réponses incertaines |
+| `saas-opt-webhook` | v2 | non | Signature HMAC-SHA256 sur le corps brut, timestamp 300 s, événements idempotents |
+| `quota-gate` | v3 | requis | Établissement actif, Préfet/DA, audience école, Parent refusé |
+
+Le webhook est délibérément `verify_jwt=false` parce que le fournisseur de paiement ne possède pas de session Supabase. La fonction ne fait confiance qu'à une signature HMAC valide et à une référence, un montant, une devise et un événement traités côté serveur.
+
+Le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true` ne doit être activé qu'après avoir enregistré et testé l'URL webhook officielle dans le compte marchand. Les secrets doivent être conservés dans Supabase Edge Function Secrets, jamais dans GitHub source, Vercel, variables `VITE_*` ou chat.
