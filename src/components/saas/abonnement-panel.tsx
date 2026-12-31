@@ -12,6 +12,13 @@ const argent = (minor: number, currency: string) =>
 
 const nombre = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
 
+const dateLisible = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(date);
+};
+
 const libellePeriode = (months: number) => {
   if (months === 3) return "Trimestre";
   if (months === 6) return "Semestre";
@@ -45,9 +52,18 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
 
   const effectif = data.effectifActif ?? 0;
   const offre = data.offres.find((item) => item.billingPeriodMonths === periode);
+  const abonnementActif = data.abonnementActif;
+  const derniereTentative = data.derniereTentative;
+  const tentativeEnCours = Boolean(
+    derniereTentative &&
+    ["created", "checkout_created"].includes(derniereTentative.statut) &&
+    (!derniereTentative.expireLe || Date.parse(derniereTentative.expireLe) > Date.now())
+  );
+  const revueManuelle = derniereTentative?.statut === "review_required";
+  const checkoutBloque = Boolean(abonnementActif || tentativeEnCours || revueManuelle);
 
   const lancerCheckout = async () => {
-    if (!data.checkoutAvailable || !offre || checkoutPending) return;
+    if (!data.checkoutAvailable || !offre || checkoutPending || checkoutBloque) return;
     const idempotencyKey = requestId ?? crypto.randomUUID();
     setRequestId(idempotencyKey);
     setCheckoutPending(true);
@@ -79,6 +95,54 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
           Les élèves archivés ne sont pas comptés. L’effectif n’est pas fourni par le navigateur.
         </p>
       </Carte>
+
+      {abonnementActif ? (
+        <Carte>
+          <TitreSection className="mt-0">
+            {abonnementActif.statut === "trial" ? "Période d’essai en cours" :
+              abonnementActif.statut === "past_due" ? "Abonnement à régulariser" : "Abonnement actif"}
+          </TitreSection>
+          <p className="text-sm font-semibold">{abonnementActif.nomFormule}</p>
+          <p className="text-sm text-muted-foreground">
+            Période : {libellePeriode(abonnementActif.periodeMois)}.
+            {dateLisible(abonnementActif.finPeriode)
+              ? ` Fin prévue le ${dateLisible(abonnementActif.finPeriode)}.`
+              : ""}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Aucun nouveau checkout ne sera proposé tant que cet abonnement est en cours.
+          </p>
+        </Carte>
+      ) : tentativeEnCours ? (
+        <Carte>
+          <TitreSection className="mt-0">Paiement en cours de confirmation</TitreSection>
+          <p className="text-sm text-muted-foreground">
+            Une demande OPT Gateway est déjà ouverte pour cet établissement.
+            Ne lancez pas un second paiement. Le statut sera actualisé après réception du webhook signé.
+          </p>
+          {derniereTentative?.expireLe && dateLisible(derniereTentative.expireLe) ? (
+            <p className="text-sm text-muted-foreground">
+              Expiration prévue le {dateLisible(derniereTentative.expireLe)}.
+            </p>
+          ) : null}
+        </Carte>
+      ) : revueManuelle ? (
+        <Carte>
+          <TitreSection className="mt-0">Vérification manuelle nécessaire</TitreSection>
+          <p className="text-sm text-muted-foreground">
+            Le résultat de la dernière tentative de paiement est incertain ou nécessite un contrôle.
+            Ne relancez pas un paiement avant la résolution de cette demande par l’équipe.
+          </p>
+        </Carte>
+      ) : derniereTentative && ["failed", "expired", "cancelled"].includes(derniereTentative.statut) ? (
+        <Carte>
+          <TitreSection className="mt-0">Dernière tentative terminée</TitreSection>
+          <p className="text-sm text-muted-foreground">
+            La dernière demande de paiement est terminée sans activation d’abonnement.
+            Une nouvelle demande pourra être créée après vérification du statut.
+          </p>
+        </Carte>
+      ) : null}
 
       {effectif === 0 ? (
         <Carte>
@@ -153,11 +217,16 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
         </p>
         <Button
           type="button"
-          disabled={!data.checkoutAvailable || !offre || checkoutPending}
+          disabled={!data.checkoutAvailable || !offre || checkoutPending || checkoutBloque}
           onClick={() => void lancerCheckout()}
         >
           {checkoutPending ? "Préparation du paiement…" : "Continuer vers OPT Gateway"}
         </Button>
+        {checkoutBloque ? (
+          <p className="text-sm text-muted-foreground">
+            Le checkout est temporairement bloqué tant qu’un abonnement ou une demande en cours/revue manuelle existe.
+          </p>
+        ) : null}
         {!data.checkoutAvailable ? (
           <p className="text-sm text-muted-foreground">
             Paiement test indisponible : la clé sandbox, les méthodes actives, le webhook signé
