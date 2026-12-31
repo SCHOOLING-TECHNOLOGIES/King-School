@@ -19,7 +19,7 @@ import { creerSessionAppel, enregistrerPresences, listerSessionsAppel } from "@/
 const saisies = (n: number) => `${n} saisie${n > 1 ? "s" : ""}`;
 
 /** État du réseau et saisies à envoyer. L'envoi se fait ici, quel que soit l'écran ouvert. */
-export function BandeauReseau({ userId, role }: { userId: string; role: Role }) {
+export function BandeauReseau({ userId, role, etablissementId }: { userId: string; role: Role; etablissementId: string | null }) {
   const queryClient = useQueryClient();
   const enLigne = useEnLigne();
   const espace = useEspaceTemporaire(userId);
@@ -82,7 +82,7 @@ export function BandeauReseau({ userId, role }: { userId: string; role: Role }) 
   }, [expirees]);
 
   if (enLigne && !attente.length) return null;
-  const abonne = queryClient.getQueryData<{ mode: string }>(["mode-acces-produit"])?.mode === "abonne";
+  const abonne = role !== "parent" && Boolean(etablissementId);
   const limite = espace?.mode === "gratuit" ? new Date(espace.expireLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <div
