@@ -8,13 +8,6 @@ on:
       - "scripts/e2e-http-inscriptions.mjs"
       - "src/**"
       - "supabase/migrations-lab/**"
-  pull_request:
-    branches:
-      - product/saas-pilot-2026-12-29
-    paths:
-      - "scripts/e2e-http-inscriptions.mjs"
-      - "src/**"
-      - "supabase/migrations-lab/**"
   workflow_dispatch:
 
 permissions:
