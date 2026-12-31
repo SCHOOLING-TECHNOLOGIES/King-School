@@ -171,13 +171,13 @@ async function verifyClass(
   base: string, headers: Record<string, string>, who: Actor, classId: string,
 ): Promise<void> {
   if (!uuidVieValide(classId)) throw new ErreurMetier("Choisissez une classe valide.");
-  const rows = await readRows<Array<{ id: string; archivee: boolean }>>(base, headers, "classes", {
+  const rows = await readRows<{ id: string; archivee: boolean }>(base, headers, "classes", {
     select: "id,archivee", id: `eq.${classId}`, etablissement_id: `eq.${who.schoolId}`, limit: "1",
   });
   const classroom = rows[0];
   if (!classroom || classroom.archivee) throw new ErreurMetier("Choisissez une classe active de votre école.");
   if (who.role === "prof") {
-    const assignments = await readRows<Array<{ id: string }>>(base, headers, "matieres", {
+    const assignments = await readRows<{ id: string }>(base, headers, "matieres", {
       select: "id", classe_id: `eq.${classId}`, etablissement_id: `eq.${who.schoolId}`,
       professeur_id: `eq.${who.userId}`, limit: "1",
     });
@@ -292,7 +292,7 @@ async function savePresences(base: string, headers: Record<string, string>, who:
   }) : [];
   if (students.length !== ids.length) throw new ErreurMetier("Un élève ne fait pas partie de cette classe active.");
   if (!input.length) return { nombre: 0, efface: 0 };
-  const previous = await readRows<Array<{ student_id: string; statut: string; heure_retard: string | null; motif: string }>>(base, headers, "presences", {
+  const previous = await readRows<{ student_id: string; statut: string; heure_retard: string | null; motif: string }>(base, headers, "presences", {
     select: "student_id,statut,heure_retard,motif", etablissement_id: `eq.${who.schoolId}`,
     session_id: `eq.${session.id}`, student_id: inFilter(ids),
   });
