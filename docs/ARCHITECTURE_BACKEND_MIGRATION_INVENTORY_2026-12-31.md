@@ -15,10 +15,10 @@ Référence d'architecture : `docs/ARCHITECTURE_DEPLOIEMENT_FRONT_BACK_2026-12-3
 - Le code applicatif utilise toujours TanStack Start `createServerFn` pour les handlers serveur.
 - Le scan des 13 modules `*.functions.ts` a identifié **87 appels `createServerFn`**.
 - Sept modules `*.server.ts` portent des dépendances serveur partagées.
-- Supabase Security Lab (`rwlauafxswyuxwortzeo`) : projet actif, **1 Edge Function active** depuis le 31 décembre 2026 (`quota-gate`, version 1, `verify_jwt=true`). Les 87 handlers `createServerFn` TanStack restent à migrer par domaines ; `quota-gate` est une première fonction indépendante, pas la migration complète du backend.
+- Supabase Security Lab (`rwlauafxswyuxwortzeo`) : projet actif, **2 Edge Functions actives** (`quota-gate` v3 et `saas-catalog` v3, toutes deux `verify_jwt=true`). Les 87 appels `createServerFn` historiques restent à migrer par domaines ; ces deux fonctions constituent deux tranches ciblées, pas la migration complète du backend.
 - La liste des tables contient 35 tables dans le Lab et 30 en Production. Le Lab dispose de cinq tables supplémentaires : `roles_attribues`, `documents_eleves`, `demandes_inscription`, `acces_resultats` et `tentatives_publiques`. Elles ne sont pas à appliquer en Production sans revue dédiée et approbation explicite.
 - La branche Supabase liée `main` du projet Production demeure `MIGRATIONS_FAILED`.
-- Le projet Vercel `king-school-frontend` est `live: false`, framework `tanstack-start-lovable`. Les déploiements historiques contrôlés sont des previews (`target: null`), pas des déploiements Production. Le réglage de désactivation des previews a été soumis après le dernier déploiement observé ; aucun nouveau déploiement ne doit être créé avant la séparation du front.
+- Le projet Vercel `king-school-frontend` utilise encore le framework `tanstack-start-lovable` et produit des déploiements `LAMBDAS`. Le dernier déploiement contrôlé est un build Production lié au commit `961b33a6c9a20aa7a1c65d0de5ba80daa8b35c16` ; les previews sont désactivées et la commande Ignored Build Step `exit 0` a été configurée pour ignorer les prochains builds Git. Aucun autre build Vercel ne doit être lancé avant la séparation du front.
 - Dans Vercel, `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` sont ciblées Development seulement ; les variables publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` sont ciblées Preview seulement. Aucune clé `service_role` n'est configurée dans Vercel.
 - Le workflow HTTP Playwright est présent. Les runs #26, #28, #29 et #31 ont échoué avant checkout/serveur/tests, au garde-fou de présence du seul secret GitHub `SUPABASE_SERVICE_ROLE_KEY`. Aucun handler HTTP n'a été appelé par ces runs. Les workflows de vérification générale #106 (PR #8) et #107 (PR #6) sont SUCCESS sur les têtes correspondantes.
 
@@ -53,6 +53,19 @@ La RPC `public.ks3_consume_quota(text,uuid,uuid,text,integer)` existe dans le La
 
 La configuration CORS actuelle conserve uniquement les origines locales `http://localhost:3000` et `http://localhost:5173` par défaut. Avant toute connexion depuis un front-end déployé, il faudra définir `KS_ALLOWED_ORIGINS` avec l'origine exacte du front, après stabilisation de son domaine. Le déploiement Lab n'implique aucun déploiement Production.
 
+
+### `saas-catalog`
+
+- Source : `supabase/functions/saas-catalog/index.ts`.
+- Déployée au Security Lab : `ACTIVE`, version 3, `verify_jwt=true`, SHA `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`.
+- Vérifie le JWT auprès de Supabase Auth, le profil actif, l'établissement actif et un rôle `dir` (Préfet) ou `admin` (DA) dans le même établissement.
+- Compte côté serveur les élèves non archivés (`students.archive=false`) avec `count=exact`. Le navigateur n'envoie jamais son effectif pour choisir une tranche.
+- Pour 1 élève actif ou plus, appelle `ks3_resolve_school_plan` et retourne le tarif de la période 3/6/12. Pour zéro élève actif, retourne `pricing_available=false` et aucun plan : aucune formule Essentielle artificielle n'est attribuée.
+- Retourne `target_payment_provider=opt_gateway`, `checkout_started=false`, `payment_initiated=false`. Il s'agit d'un aperçu tarifaire seulement : aucun checkout, abonnement ou paiement n'est créé.
+- Le code client est isolé dans `src/lib/saas-catalog.ts` avec `createClientOnlyFn` et import dynamique du client Supabase. Le composant `AbonnementPanel` interroge directement l'Edge Function après hydratation ; il n'ajoute pas de nouveau `createServerFn` pour ce parcours.
+- Le menu « Abonnement » est disponible pour `dir` et `admin`. Le Parent n'a ni abonnement ni contribution numérique.
+- Limite de validation : le code est passé Deno/tests/build et la version déployée a été relue, mais aucun appel HTTP authentifié avec un compte de test n'est encore déclaré réussi. Les origines CORS par défaut restent localhost jusqu'à stabilisation du domaine front-only.
+
 ### `flexmobile-webhook`
 
 Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne traite aucun paiement ni webhook. Ne pas le présenter comme un webhook actif et ne pas le déployer comme intégration de paiement.
@@ -65,7 +78,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 4. **Scolarité, classes, élèves et espaces Parent** : migrer les opérations liées aux rôles et aux liens Parent-enfant ; vérifier révocation, bascule d'espace et isolation multi-écoles.
 5. **Évaluations, notes, bulletins et vie scolaire** : migrer en préservant les règles de publication et les scopes professeur/discipline/Parent.
 6. **Finances, horaires, convocations et Ministère** : migrer domaine par domaine avec contrats request/response versionnés.
-7. **Assistant et SaaS/quota** : `quota-gate` est la première Edge Function active dans le Lab ; connecter le front-end au contrat API puis exécuter un test authentifié avec rôles/quotas synthétiques avant d'envisager un déploiement Production. Vérifier d'abord la décision produit ; ne pas réactiver les paiements FlexMobile retirés.
+7. **Assistant et SaaS/quota** : `quota-gate` et `saas-catalog` sont deux fonctions actives dans le Lab. Le catalogue est déjà appelé directement depuis le navigateur ; tester le parcours avec un JWT de compte Préfet et un compte DA synthétiques, puis achever la matrice capacités/fair-use interne et le checkout OPT sandbox sans encaisser de paiement réel. Ne pas réactiver les paiements FlexMobile retirés.
 
 ## Critères de clôture par tranche
 
@@ -98,7 +111,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 ## Exécution E2E et CI après l’inventaire
 
 - CI de vérification #104–#136 : les runs terminés sur les commits correspondants sont SUCCESS, y compris #132, #133, #134, #135 et #136. Le contrôle Deno de quota-gate, les tests, le build et le scan des assets navigateur sont verts.
-- E2E HTTP #26, #28, #29, #31 et #54 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé.
+- E2E HTTP #54, #59, #60 et #61 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé. Le workflow est désormais filtré sur les fichiers réellement liés à l'inscription, à l'authentification et au Storage, pas sur tout `src/**`.
 - `quota-gate` est active dans le Security Lab en version 3, JWT requis. La version a été relue après déploiement ; le parcours métier HTTP n'a pas encore été exécuté.
 
 
@@ -124,3 +137,13 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 - Test SQL transactionnel : Préfet autorisé (used=1), DA autorisé sur le même établissement (used=2), Parent rejeté ; ROLLBACK vérifié, zéro donnée temporaire et zéro rôle résiduel.
 - Ces vérifications SQL n'équivalent pas à un test HTTP authentifié de la fonction Edge ; le secret GitHub Lab reste nécessaire.
 - Les fichiers Production équivalents sont candidats dans PR #8 et ne sont pas appliqués à Production.
+
+
+## Intégration du catalogue SaaS côté front — 31 décembre 2026
+
+- Client dédié : `src/lib/saas-catalog.ts`, créé avec `createClientOnlyFn` et import dynamique de `@/integrations/supabase/client`. Aucun module `*.server.ts`, aucune clé administrative et aucun nouveau handler Vercel ne sont appelés par ce parcours.
+- `AbonnementPanel` attend l'hydratation navigateur puis appelle `obtenirCatalogueSaasEcole()`. Il affiche l'effectif actif retourné par Supabase et la formule/période correspondante ; aucun bouton de simulation, aucune souscription ou paiement.
+- Le menu `abonnement` est accordé aux rôles `dir` (Préfet) et `admin` (DA). L'entrée « Contribution numérique » a été retirée du menu Préfet, DA et Parent.
+- Zéro élève actif : l'écran demande d'enregistrer au moins un élève actif ; aucun tarif minimum n'est inventé.
+- CI #155 SUCCESS : Deno des deux Edge Functions, 106 tests, build et scan des assets navigateur.
+- Aucun test HTTP authentifié de l'Edge Function par navigateur ; les secrets et identités de recette sont encore à configurer côté environnement GitHub.
