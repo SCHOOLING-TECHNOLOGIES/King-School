@@ -26,6 +26,8 @@ jobs:
           deno-version: v2.x
       - name: Vérifier la Edge Function quota-gate
         run: deno check supabase/functions/quota-gate/index.ts
+      - name: Vérifier la Edge Function saas-catalog
+        run: deno check supabase/functions/saas-catalog/index.ts
       - name: Lancer les tests
         run: bun run test
       - name: Vérifier la compilation
