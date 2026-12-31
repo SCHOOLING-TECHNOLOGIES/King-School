@@ -15,7 +15,7 @@
 | Supabase Security Lab | `rwlauafxswyuxwortzeo`, projet Free actif, 35 tables, 30 migrations enregistrées |
 | Supabase Production | `movysiygwvockkgxamof`, 30 tables, 14 migrations enregistrées |
 | Supabase Preview liée à `main` | `MIGRATIONS_FAILED` ; les logs de replay doivent être lus dans le Dashboard |
-| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4 et `saas-opt-webhook` v3 ; toutes `ACTIVE` |
+| Edge Functions Lab | `quota-gate` v3, `saas-catalog` v6, `saas-checkout` v4, `saas-opt-webhook` v3 et `ministere-statistiques` v1 ; toutes `ACTIVE`, JWT requis sauf webhook HMAC |
 | Edge Functions Production | Ancienne `quota-gate` v1 active, JWT requis ; accepte encore school/parent et role dir seulement. `saas-catalog`, checkout et webhook ne sont pas déployés. Le code v3 et les trois autres fonctions sont candidats dans PR #8 |
 | Vercel | `king-school-frontend`, framework `tanstack-start-lovable`, builds de type `LAMBDAS`, pas encore front-only |
 
@@ -250,7 +250,7 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 
 ## Mise à jour finale — statut payeur, retours navigateur et tests RLS (31/12/2026)
 
-- Edge Functions Lab relues après déploiement : `quota-gate` v3 (JWT), `saas-catalog` v6 (JWT), `saas-checkout` v4 (JWT), `saas-opt-webhook` v3 (HMAC, sans JWT Supabase).
+- Edge Functions Lab relues après déploiement : `quota-gate` v3 (JWT), `saas-catalog` v6 (JWT), `saas-checkout` v4 (JWT), `saas-opt-webhook` v3 (HMAC, sans JWT Supabase), `ministere-statistiques` v1 (JWT, flags d'approbation fermés par défaut).
 - SHA bundle `saas-catalog` v6 : `1b675c77f475519152e0c2d325485e7afe2b0eb04b590b6c8e02b1ad4ed4ea71`. SHA bundle `saas-checkout` v4 : `e878c6d175c5d5a5ffbeefd9e2ce1ad853f68de916f5d1baef3bfdb28b00d80c`. Sources servies et helper partagé OPT comparés exactement aux sources GitHub.
 - `saas-catalog` renvoie les détails d'abonnement/checkout uniquement si `school_subscriber_user_id` / `payer_user_id` correspond à l'utilisateur authentifié. Les autres opérateurs actifs de l'école reçoivent seulement un booléen `checkout_blocked`, sans référence fournisseur, URL checkout ou identifiant du payeur.
 - Tests RLS en transaction annulée : (1) Préfet payeur : 1 souscription + 1 transaction visibles ; (2) DA même école mais non payeur : 0/0 ; (3) Parent même école : 0/0 ; (4) payeur d'une autre école : 0/0. ROLLBACK a aussi annulé l'attribution DA temporaire.
@@ -268,3 +268,13 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 - Le shell transmet l'établissement actif au BandeauReseau ; la bannière ne dépend plus de la clé de cache React Query `mode-acces-produit`.
 - Le module mock `src/lib/paiements-provider.server.ts`, qui acceptait encore `abonnement_parent` et FlexPay simulation, ainsi que son test dédié, ont été supprimés. Aucun chemin de paiement Parent ou FlexPay ne reste dans le flux SaaS actif.
 - Inventaire actualisé : 84 appels `createServerFn` dans 12 modules ; six modules `*.server.ts` partagés. Les domaines restants sont listés dans ce document.
+
+
+## Dernière exécution — Edge Function statistiques Ministère (31/12/2026)
+
+- `ministere-statistiques` v1 ajoutée au Security Lab Free et active avec JWT obligatoire. Source d'entrée et helper partagé identiques aux fichiers GitHub.
+- RPC `statistiques_ministere()` vérifiée : SECURITY DEFINER ; EXECUTE accordé uniquement à `service_role`, refusé à `anon` et `authenticated`.
+- Validation SQL du payload agrégé : structure requise, types, seuil global et seuils par ville/niveau conformes.
+- L'accès métier reste fermé : le code exige un compte actif `minedu_admin` présent à la fois dans `user_roles` et `roles_attribues`, ainsi que deux flags d'approbation strictement égaux à `true`. Aucun de ces flags n'a été configuré dans cette intervention.
+- Production inchangée ; la fonction ne figure pas dans la Production et sa migration reste dans `supabase/migrations-lab/`.
+- Réserve : aucun appel HTTP authentifié avec un compte Ministère synthétique n'a été exécuté. La recette HTTP et l'approbation des règles de diffusion MINEDU restent ouvertes.
