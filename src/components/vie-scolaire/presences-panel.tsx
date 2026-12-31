@@ -136,7 +136,7 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
   }
 
   const mutationCreer = useMutation({
-    mutationFn: () => creer({ data: { classeId, date, periode } }),
+    mutationFn: () => creerSessionAppel({ data: { classeId, date, periode } }),
     onSuccess: async (r) => {
       if (!r.ok) { toast.error(r.erreur); return; }
       toast.success("Appel créé.");
@@ -176,7 +176,7 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
       }
       let idServeur = sessionId;
       if (sessionId.startsWith("local:")) {
-        const creee = await creer({ data: { classeId: sessionAffiche.session.classeId, date: sessionAffiche.session.date, periode: sessionAffiche.session.periode } });
+        const creee = await creerSessionAppel({ data: { classeId: sessionAffiche.session.classeId, date: sessionAffiche.session.date, periode: sessionAffiche.session.periode } });
         if (creee.ok) idServeur = creee.id;
         else {
           const existantes = await listerSessionsAppel({ data: { classeId: sessionAffiche.session.classeId } });
@@ -185,7 +185,7 @@ export function PresencesPanel({ compte }: { compte: Contexte }) {
           idServeur = existante.id;
         }
       }
-      const r = await enregistrer({ data: { sessionId: idServeur, presences } });
+      const r = await enregistrerPresences({ data: { sessionId: idServeur, presences } });
       return { mode: "serveur" as const, resultat: r, idServeur };
     },
     onSuccess: async (action) => {
