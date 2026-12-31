@@ -175,7 +175,7 @@ export const traiterIncident = ({ data }: Input<{
   incidentId: string; decision: "valide" | "rejete";
 }>) => invokeOperation<Record<string, never>>("treat-incident", data);
 
-export const ajouterSanction = ({ data }: Input<{
+export const ajouterSanction = async ({ data }: Input<{
   incidentId: string; type: "observation" | "avertissement" | "retenue" | "exclusion";
   date: string; motif?: string;
 }>) => invokeOperation<{ id: string }>("add-sanction", data);
@@ -186,7 +186,7 @@ export const listerSanctions = () =>
     date_sanction: string; motif: string; created_at: string;
   }[]>("list-sanctions", {});
 
-export const creerJustificatif = ({ data }: Input<{
+export const creerJustificatif = async ({ data }: Input<{
   eleveId: string; dateAbsence: string; texte: string;
 }>) => invokeOperation<{ id: string }>("create-justification", data);
 
