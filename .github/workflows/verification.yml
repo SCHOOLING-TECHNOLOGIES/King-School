@@ -44,6 +44,8 @@ jobs:
         run: deno test supabase/functions/_shared/inscriptions-admin.test.ts
       - name: Tester l'Edge Function inscriptions-public dans le Lab
         run: node scripts/check-inscriptions-public-edge.mjs
+      - name: Tester l'authentification de l'Edge Function inscriptions-admin dans le Lab
+        run: node scripts/check-inscriptions-admin-edge.mjs
       - name: Tester les helpers OPT Gateway
         run: deno test supabase/functions/_shared/optgateway.test.ts
       - name: Tester les règles d'anonymisation Ministère
