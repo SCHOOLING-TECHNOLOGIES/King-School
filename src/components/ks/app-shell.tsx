@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Check, Download, LogOut, Moon, Sun, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -11,7 +10,7 @@ import { useEnLigne } from "@/hooks/use-en-ligne";
 import { useInstallation } from "@/hooks/use-installation";
 import { garderCacheHorsLigne } from "@/lib/cache-hors-ligne";
 import { useTheme } from "@/hooks/use-theme";
-import { choisirRoleActif, type Contexte } from "@/lib/comptes.functions";
+import { choisirRoleActif, type Contexte } from "@/lib/comptes-client";
 import { LIBELLE_ROLE, ongletsDe, premierOnglet, type Role } from "@/lib/roles";
 import { formaterTelephone } from "@/lib/telephone";
 import { cn } from "@/lib/utils";
@@ -72,9 +71,8 @@ function PastilleReseau() {
 function ChoixRoleActif({ compte, onChange }: { compte: Contexte; onChange: () => void }) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const choisir = useServerFn(choisirRoleActif);
   const mutation = useMutation({
-    mutationFn: (espace: Contexte["espaces"][number]) => choisir({
+    mutationFn: (espace: Contexte["espaces"][number]) => choisirRoleActif({
       data: { role: espace.role, etablissementId: espace.etablissementId },
     }),
     onSuccess: async (r, espace) => {
