@@ -25,7 +25,7 @@ L'export complet des journaux de migrations se trouve dans `docs/INVENTAIRE_MIGR
 
 ## Inventaire des handlers TanStack restant à migrer
 
-Le scan de la branche `security/fixes-nonintegrations-2026-12-29` a identifié **87 appels `createServerFn` dans 13 modules** :
+Le scan de la branche `security/fixes-nonintegrations-2026-12-29` a identifié **84 appels `createServerFn` dans 12 modules** :
 
 | Module | Appels | Domaine principal |
 |---|---:|---|
@@ -39,12 +39,11 @@ Le scan de la branche `security/fixes-nonintegrations-2026-12-29` a identifié *
 | `inscriptions.functions.ts` | 9 | Demandes publiques et suivi |
 | `ministere.functions.ts` | 1 | Statistiques Ministère |
 | `resultats.functions.ts` | 13 | Périodes, évaluations et notes |
-| `saas.functions.ts` | 3 | Fonctions SaaS historiques |
 | `scolarite.functions.ts` | 11 | Élèves, classes et mouvements |
 | `vie-scolaire.functions.ts` | 14 | Appels, présences et incidents |
-| **Total** | **87** | |
+| **Total** | **84** | |
 
-Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, `dossiers.server.ts`, `doublons.server.ts`, `paiements-provider.server.ts`, `pdf.server.ts`, `plafonds.server.ts` et `public.server.ts`.
+Six modules serveur partagés restent dans GitHub : `comptes.server.ts`, `dossiers.server.ts`, `doublons.server.ts`, `pdf.server.ts`, `plafonds.server.ts` et `public.server.ts`. Le module de mock `paiements-provider.server.ts`, son test `paiements-provider.test.ts` et le module SaaS historique `saas.functions.ts` ont été supprimés lorsqu'il a été confirmé qu'ils n'étaient plus utilisés.
 
 ## Edge Functions actives dans le Security Lab
 
@@ -260,3 +259,12 @@ Tous ces changements restent des candidats. Le journal Production demeure à 14 
 - Tests unitaires ajoutés pour mapping des états, dates invalides, statuts inconnus et six scénarios de blocage checkout.
 - Le catalogue retourne `checkout_available=true` seulement si la clé sandbox, le secret webhook, les méthodes marchandes, le flag webhook configuré, le paiement des frais par le client et une origine retour HTTPS présente dans `KS_ALLOWED_ORIGINS` sont validés. URL d'annulation facultative mais même origine.
 - CI #245, #246, #247 : SUCCESS (Deno, HMAC, unit tests, build, scan secrets). Les commits de synchronisation PR #8 déclenchent leurs propres CI.
+
+
+## Nettoyage du SaaS historique — 31 décembre 2026
+
+- Le module `src/lib/saas.functions.ts` a été retiré après vérification des imports : l'ancien `obtenirEspaceSaas` renvoyait un catalogue vide, `simulerSouscriptionSaas` ne faisait que refuser la souscription et `obtenirModeAccesProduit` servait uniquement à déterminer la présentation de certaines fonctions hors ligne/statistiques.
+- Les consommateurs restants (DashboardPanel, AssistantPanel, ScolaritePanel, ResultatsPanel, PresencesPanel et BandeauReseau) utilisent maintenant le contexte d'espace authentifié (`compte.role` et `compte.etablissement.id`) ou le couple `role`/`etablissementId` transmis par le shell. La règle locale reproduit l'ancien mode de présentation sans vérifier un paiement. Les handlers métier qui chargent les élèves, classes, notes, finances, présences, incidents et convocations gardent leurs contrôles serveur/RLS ; aucun droit métier n'est accordé par ce simple choix UI.
+- Le shell transmet l'établissement actif au BandeauReseau ; la bannière ne dépend plus de la clé de cache React Query `mode-acces-produit`.
+- Le module mock `src/lib/paiements-provider.server.ts`, qui acceptait encore `abonnement_parent` et FlexPay simulation, ainsi que son test dédié, ont été supprimés. Aucun chemin de paiement Parent ou FlexPay ne reste dans le flux SaaS actif.
+- Inventaire actualisé : 84 appels `createServerFn` dans 12 modules ; six modules `*.server.ts` partagés. Les domaines restants sont listés dans ce document.
