@@ -83,7 +83,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 - Vérifie le JWT utilisateur et demande à la RPC `ks3_create_checkout_intent` de recalculer l'effectif, le plan et le prix côté serveur. Aucun prix client n'est accepté.
 - Appelle uniquement la page checkout hébergée `https://pay.optgateway.com/v1/checkout/sessions`, contrôle l'URL de retour officielle, l'ID de session, la référence, la devise et le montant.
 - Configuration fail-closed : refuse de démarrer sans clé `sk_test_`, secret `whsec_`, liste de moyens de paiement valide, URL HTTPS de retour et `OPTGATEWAY_FEES_PAID_BY=customer`. La clé live `sk_live_` est explicitement refusée par ce code.
-- La fonction est déployée, mais les secrets marchands ne sont pas configurés. Elle renvoie donc `503` et n'a effectué aucune requête de paiement.
+- La fonction est déployée en v2. Elle exige aussi `OPTGATEWAY_WEBHOOK_CONFIGURED=true` et utilise `ks3_mark_checkout_intent_review` pour mettre en quarantaine tout doute réseau/provider ; aucune clé marchand n'est configurée, donc aucun paiement n'a été demandé.
 
 ### 4. `saas-opt-webhook`
 
@@ -92,7 +92,7 @@ Sept modules serveur partagés restent aussi dans GitHub : `comptes.server.ts`, 
 - Valide le corps brut avec HMAC-SHA256, l'en-tête `OPTGateway-Signature`, un timestamp à ±300 secondes, la référence, le montant, la devise et l'ID de session pour `checkout.session.completed`.
 - Déduplique par identifiant d'événement et hash du corps ; une erreur réseau vers Supabase répond `503` afin que le prestataire puisse retenter. Un événement mal signé ou mal formé reçoit `400`.
 - Pour le succès de paiement, le webhook n'active l'abonnement qu'après contrôle serveur et après le checkout enregistré. Pour un remboursement, la transaction est marquée `refunded` et le dossier passe `review_required` ; l'abonnement et l'accès aux données scolaires ne sont pas annulés automatiquement. Une revue humaine est nécessaire.
-- Déployée mais sans secret `whsec_` configuré ; aucune requête externe ou réception de webhook réelle n'a été testée.
+- Déployée en v3 ; le commentaire source est aligné sur la règle de revue manuelle. Aucun secret `whsec_` n'est configuré ; aucune requête externe ou réception webhook réelle n'a été testée.
 
 ### Endpoint retiré
 
@@ -196,3 +196,13 @@ Migration quota `20261231101312_quota_rpc_school_admin_roles` également appliqu
 Le webhook est délibérément `verify_jwt=false` parce que le fournisseur de paiement ne possède pas de session Supabase. La fonction ne fait confiance qu'à une signature HMAC valide et à une référence, un montant, une devise et un événement traités côté serveur.
 
 Le flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true` ne doit être activé qu'après avoir enregistré et testé l'URL webhook officielle dans le compte marchand. Les secrets doivent être conservés dans Supabase Edge Function Secrets, jamais dans GitHub source, Vercel, variables `VITE_*` ou chat.
+
+
+## Dernier garde-fou de réponse incertaine — 31 décembre 2026
+
+- Migration Lab `20261231105631_opt_checkout_quarantine_uncertain_provider_response`.
+- RPC `ks3_mark_checkout_intent_review(uuid,text)` : service_role seulement, SEC DEF, codes de quarantaine autorisés.
+- `saas-checkout` v2 marque l'intent `review_required` sur réponse fournisseur incertaine, rejet, montant inattendu, URL/JSON invalide ou session impossible à enregistrer.
+- Une tentative école suivante est bloquée tant qu'une revue humaine n'a pas clos l'intent.
+- Test SQL : quarantaine appliquée, deuxième demande rejetée, rollback sans résidu.
+- Edge Functions réellement servies : `saas-catalog` v4, `saas-checkout` v2, `saas-opt-webhook` v3 ; sources exactes vérifiées dans GitHub.
