@@ -273,3 +273,4 @@ revoke execute on function public.discipline_seed_defaults() from public,anon,au
 revoke execute on function public.discipline_publish_decision(uuid) from public,anon;
 
 commit;
+

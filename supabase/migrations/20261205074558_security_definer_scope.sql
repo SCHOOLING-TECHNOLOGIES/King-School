@@ -1,5 +1,3 @@
--- KIN SCHOOL security hardening for SECURITY DEFINER helpers.
--- RLS policies call has_role() for the current user; reject cross-user RPC probes.
 CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role)
 RETURNS boolean
 LANGUAGE sql
