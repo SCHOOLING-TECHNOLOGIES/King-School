@@ -58,6 +58,30 @@ function getSupabaseKeys() {
   return { supabaseUrl, publishableKey, serviceHeaders };
 }
 
+function checkoutConfigurationReady(): boolean {
+  const key = Deno.env.get("OPTGATEWAY_KEY") ?? "";
+  const webhookSecret = Deno.env.get("OPTGATEWAY_WEBHOOK_SECRET") ?? "";
+  const returnUrl = Deno.env.get("KS_SAAS_RETURN_URL") ?? "";
+  const methodsRaw = Deno.env.get("OPTGATEWAY_METHODS") ?? "";
+  const feesPaidByCustomer = Deno.env.get("OPTGATEWAY_FEES_PAID_BY") === "customer";
+  const webhookConfigured = Deno.env.get("OPTGATEWAY_WEBHOOK_CONFIGURED") === "true";
+
+  let methods: unknown = null;
+  try { methods = JSON.parse(methodsRaw); } catch { return false; }
+  const allowed = new Set(["illicocash", "mobile_money", "card", "pepele"]);
+  const methodsValid = Array.isArray(methods) && methods.length > 0 &&
+    methods.every((value) => typeof value === "string" && allowed.has(value));
+  let returnUrlValid = false;
+  try { returnUrlValid = new URL(returnUrl).protocol === "https:"; } catch { /* invalid */ }
+
+  return key.startsWith("sk_test_") &&
+    webhookSecret.startsWith("whsec_") &&
+    methodsValid &&
+    returnUrlValid &&
+    feesPaidByCustomer &&
+    webhookConfigured;
+}
+
 async function readJson(response: Response): Promise<unknown | null> {
   try {
     return await response.json();
@@ -174,6 +198,7 @@ Deno.serve(async (request: Request) => {
         pricing_available: false,
         billing_period_months: billingPeriodMonths,
         target_payment_provider: "opt_gateway",
+        checkout_available: checkoutConfigurationReady(),
         checkout_started: false,
         payment_initiated: false,
         note: "Ajoutez au moins un élève actif pour déterminer la formule tarifaire de l'établissement.",
@@ -214,6 +239,7 @@ Deno.serve(async (request: Request) => {
       billing_period_months: billingPeriodMonths,
       plan: plans[0],
       target_payment_provider: "opt_gateway",
+      checkout_available: checkoutConfigurationReady(),
       checkout_started: false,
       payment_initiated: false,
       note: "Le tarif est calculé à partir des élèves actifs vérifiés côté serveur. Aucun checkout, aucune souscription et aucun paiement n'ont été lancés.",
