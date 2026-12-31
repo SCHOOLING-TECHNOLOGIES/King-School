@@ -106,7 +106,8 @@ Deno.test("les permissions Convocations et Horaires sont séparées par rôle", 
   for (const role of ["dir", "direction", "disc", "parent"]) {
     assertEquals(autoriserMutationScolarite(role, "list-convocations"), true);
   }
-  for (const role of ["admin", "prof", "surv", "caisse"]) {
+  assertEquals(autoriserMutationScolarite("admin", "list-convocations"), true);
+  for (const role of ["prof", "surv", "caisse"]) {
     assertEquals(autoriserMutationScolarite(role, "list-convocations"), false);
   }
   for (const role of ["dir", "disc"]) {
@@ -118,6 +119,8 @@ Deno.test("les permissions Convocations et Horaires sont séparées par rôle", 
     assertEquals(autoriserMutationScolarite(role, "list-schedules"), true);
   }
   assertEquals(autoriserMutationScolarite("parent", "list-schedules"), false);
+  assertEquals(autoriserMutationScolarite("admin", "list-schedules"), true);
+  assertEquals(autoriserMutationScolarite("caisse", "list-schedules"), true);
   assertEquals(autoriserMutationScolarite("dir", "set-schedule"), true);
   assertEquals(autoriserMutationScolarite("direction", "set-schedule"), false);
 });
