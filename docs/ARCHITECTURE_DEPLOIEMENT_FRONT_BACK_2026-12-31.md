@@ -23,7 +23,7 @@ Date de décision : 31 décembre 2026
 
 ### Supabase
 
-- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 23 migrations ; deux Edge Functions v3 actives, `quota-gate` et `saas-catalog`, toutes deux JWT obligatoires.
+- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 28 migrations ; quatre Edge Functions actives : `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v2. Le webhook est public avec vérification HMAC ; les trois autres exigent un JWT Supabase.
 - Production : `movysiygwvockkgxamof`, 30 tables, 14 migrations ; aucune de ces deux fonctions Edge n'y a été déployée.
 - La branche Supabase liée `main` reste `MIGRATIONS_FAILED`.
 - La table de migrations Production n'a pas reçu les migrations métier candidates PR #8.
@@ -58,9 +58,19 @@ Date de décision : 31 décembre 2026
 
 ## OPT Gateway — état exécuté dans le Lab au 31 décembre 2026
 
-- Deux fonctions actives en v1 : `saas-checkout` (JWT requis) et `saas-opt-webhook` (HMAC obligatoire, pas de JWT Supabase). Les sources déployées ont été comparées aux fichiers GitHub, sans divergence.
-- Le checkout refuse toute clé autre que `sk_test_` et reste fermé sans secret webhook, méthodes marchand, URL de retour HTTPS et configuration « frais payés par le client ».
-- Le webhook vérifie HMAC-SHA256 du corps brut et le timestamp de 5 minutes ; renvoie 503 sur panne Supabase afin de déclencher les tentatives du prestataire.
+- Deux fonctions de paiement actives en v2 : `saas-checkout` (JWT requis) et `saas-opt-webhook` (HMAC obligatoire, pas de JWT Supabase). Les sources déployées, y compris le helper HMAC partagé, ont été relues et correspondent aux fichiers GitHub.
+- Le checkout refuse toute clé autre que `sk_test_` et reste fermé sans secret webhook, flag `OPTGATEWAY_WEBHOOK_CONFIGURED=true`, méthodes marchand actives, URL de retour HTTPS et configuration « frais payés par le client ».
+- Le webhook vérifie HMAC-SHA256 du corps brut et le timestamp de 5 minutes avant tout parsing JSON ; déduplique l'identifiant événement et renvoie 503 sur panne Supabase afin de déclencher les nouvelles tentatives du prestataire.
 - Le test SQL de la machine d'états et du remboursement est passé en transaction puis annulé. Zéro transaction/abonnement/intent OPT résiduel.
-- Un remboursement ne bloque pas automatiquement les données scolaires : transaction `refunded`, intent `review_required`, examen humain.
+- Un remboursement ne bloque pas automatiquement les données scolaires : transaction `refunded`, intent `review_required`, examen humain ; l'abonnement reste actif tant qu'une décision manuelle n'est pas prise.
 - Aucune transaction OPT Gateway réelle ou sandbox n'a été envoyée. Il manque les secrets `sk_test_` et `whsec_`, la validation des frais dans le compte marchand et l'URL HTTPS définitive.
+
+
+## Fonctions Supabase exécutées — état 31 décembre
+
+- `quota-gate` v3 et `saas-catalog` v4 sont actives avec JWT obligatoire.
+- `saas-checkout` v2 est active avec JWT obligatoire et garde-fous sandbox/configuration complète.
+- `saas-opt-webhook` v2 est active sans JWT Supabase, avec validation HMAC-SHA256 sur le corps brut.
+- Les versions v2 du checkout/webhook et leurs helpers partagés ont été relus dans Supabase après déploiement ; les fichiers correspondent à GitHub.
+- Le bouton UI reste désactivé tant que le catalogue ne retourne pas `checkout_available=true`.
+- Aucun secret marchand n'a été ajouté par cette intervention, aucune requête externe et aucun paiement n'ont été déclenchés.
