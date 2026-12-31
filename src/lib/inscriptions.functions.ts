@@ -66,7 +66,19 @@ export const deposerDemande = createServerFn({ method: "POST" })
       ecole_provenance: ecoleProvenance, responsable_nom: responsableNom, responsable_lien: responsableLien,
       responsable_telephone: responsableTelephone, details, photo_chemin: photo,
     });
-    if (erreurAjout) await effacerFichiers(data.etablissementId, [photo]);
+    if (erreurAjout) {
+      try {
+        await effacerFichiers(data.etablissementId, [photo]);
+      } catch (erreurNettoyage) {
+        // Aucun dossier n'existe encore pour conserver ce chemin : laisser une trace exploitable pour une reprise.
+        console.error("NETTOYAGE_STORAGE_A_REPRENDRE", {
+          etablissementId: data.etablissementId,
+          chemin: photo,
+          erreur: erreurNettoyage instanceof Error ? erreurNettoyage.message : String(erreurNettoyage),
+        });
+        throw new ErreurMetier("La demande n'a pas été enregistrée et le nettoyage de sa photo doit être repris.");
+      }
+    }
     if (erreurAjout && erreurAjout.code !== "23505") throw erreurAjout;
     // La fiche rendue est celle qui est enregistrée, même après un second envoi.
     const { data: enregistree, error: erreurLecture } = await db.from("demandes_inscription").select(COLONNES).eq("empreinte", cle).eq("etablissement_id", data.etablissementId).maybeSingle();
@@ -211,18 +223,43 @@ export const refuserDemande = createServerFn({ method: "POST" })
   .handler(({ context, data }) => executer(async () => {
     const acteur = await chargerActeur(context.supabase, context.userId);
     const etablissementId = exigerInscription(acteur);
-    const { data: d, error } = await db.from("demandes_inscription")
-      .update({ statut: "refusee", motif_refus: data.motif, traite_par: acteur.userId, traite_le: new Date().toISOString() })
-      .eq("id", data.demandeId).eq("etablissement_id", etablissementId).eq("statut", "en_attente").select("nom, prenom, photo_chemin").maybeSingle();
+    const { data: demande, error } = await db.from("demandes_inscription")
+      .select("id, nom, prenom, photo_chemin, statut")
+      .eq("id", data.demandeId).eq("etablissement_id", etablissementId).maybeSingle();
     if (error) throw error;
-    if (!d) throw new ErreurMetier("Cette demande a déjà été traitée.");
-    // L'école ne garde pas la photo d'un enfant qu'elle n'inscrit pas.
+    if (!demande) throw new ErreurMetier("Demande introuvable.");
+
+    let d = demande;
+    let nouveauRefus = false;
+    if (demande.statut === "en_attente") {
+      const { data: refusee, error: erreurRefus } = await db.from("demandes_inscription")
+        .update({ statut: "refusee", motif_refus: data.motif, traite_par: acteur.userId, traite_le: new Date().toISOString() })
+        .eq("id", data.demandeId).eq("etablissement_id", etablissementId).eq("statut", "en_attente")
+        .select("id, nom, prenom, photo_chemin, statut").maybeSingle();
+      if (erreurRefus) throw erreurRefus;
+      if (!refusee) throw new ErreurMetier("Cette demande a déjà été traitée.");
+      d = refusee;
+      nouveauRefus = true;
+    } else if (demande.statut !== "refusee" || !demande.photo_chemin) {
+      throw new ErreurMetier("Cette demande a déjà été traitée.");
+    }
+
+    // Journaliser la décision avant le nettoyage : un échec Storage ne doit pas perdre l'audit.
+    if (nouveauRefus) {
+      await ecrireJournal({
+        etablissementId, acteur, action: "Inscription en ligne refusée",
+        cible: `${d.nom} ${d.prenom}`, apres: { demande: data.demandeId, motif: data.motif },
+      });
+    }
+
+    // Si une suppression précédente a échoué, la demande refusée garde son chemin et peut être relancée.
     if (d.photo_chemin) {
       await effacerFichiers(etablissementId, [d.photo_chemin]);
-      const { error: erreurPhoto } = await db.from("demandes_inscription").update({ photo_chemin: null }).eq("id", data.demandeId).eq("etablissement_id", etablissementId).eq("statut", "refusee");
+      const { error: erreurPhoto } = await db.from("demandes_inscription").update({ photo_chemin: null })
+        .eq("id", data.demandeId).eq("etablissement_id", etablissementId)
+        .eq("statut", "refusee").eq("photo_chemin", d.photo_chemin);
       if (erreurPhoto) throw erreurPhoto;
     }
-    await ecrireJournal({ etablissementId, acteur, action: "Inscription en ligne refusée", cible: `${d.nom} ${d.prenom}`, apres: { demande: data.demandeId, motif: data.motif } });
     return {};
   }));
 

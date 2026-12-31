@@ -6,6 +6,7 @@ import { TAILLE_PHOTO_MAX } from "./dossier";
 import type { Fiche } from "./inscription";
 import { fichePdf } from "./pdf.server";
 import { cheminStorageDansEtablissement } from "./chemin-storage";
+import { retirerObjetsStorage } from "./storage-nettoyage";
 
 const db = supabaseAdmin as unknown as SupabaseClient<any>;
 const fichiers = () => db.storage.from("dossiers-eleves");
@@ -44,14 +45,7 @@ export async function effacerFichiers(
   etablissementId: string,
   chemins: (string | null | undefined)[],
 ): Promise<void> {
-  const demandes = chemins.filter((c): c is string => Boolean(c));
-  const liste = demandes.filter((c) => cheminStorageDansEtablissement(etablissementId, c));
-  if (liste.length !== demandes.length) {
-    console.error("Suppression Storage refusée pour un ou plusieurs chemins hors établissement.");
-  }
-  if (!liste.length) return;
-  const { error } = await fichiers().remove(liste);
-  if (error) console.error("Fichier non effacé", error.message);
+  await retirerObjetsStorage(etablissementId, chemins, (liste) => fichiers().remove(liste));
 }
 
 export async function enregistrerPhoto(etablissementId: string, base64: string): Promise<string> {
@@ -90,11 +84,13 @@ export async function rangerDocument(o: {
   }, { onConflict: "student_id,classe_id,annee_scolaire,type" });
   if (erreurLigne) throw erreurLigne;
   const deplaces = (anciens ?? []).filter((a) => a.classe_id !== o.classe.id);
+  // Conserver les anciennes lignes tant que les objets Storage n'ont pas été supprimés.
+  // En cas d'échec, leurs chemins restent disponibles pour une reprise du nettoyage.
+  await effacerFichiers(o.etablissementId, (anciens ?? []).map((a) => a.chemin).filter((c) => c !== chemin));
   if (deplaces.length) {
     const { error: erreurEffacement } = await db.from("documents_eleves").delete().in("id", deplaces.map((a) => a.id));
     if (erreurEffacement) throw erreurEffacement;
   }
-  await effacerFichiers(o.etablissementId, (anciens ?? []).map((a) => a.chemin).filter((c) => c !== chemin));
 }
 
 /** Fiche complète d'un élève inscrit, avec sa photo. */
