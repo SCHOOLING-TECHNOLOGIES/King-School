@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { CloudUpload, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -14,7 +13,7 @@ import type { Role } from "@/lib/roles";
 import { creerEleve } from "@/lib/scolarite-admin";
 import { decrireSaisie, retirerSaisie, ROLES_SAISIE_HORS_LIGNE, saisiesEnAttente, synchroniserSaisies } from "@/lib/synchronisation";
 import { cn } from "@/lib/utils";
-import { creerSessionAppel, enregistrerPresences, listerSessionsAppel } from "@/lib/vie-scolaire.functions";
+import { creerSessionAppel, enregistrerPresences, listerSessionsAppel } from "@/lib/vie-scolaire-client";
 
 const saisies = (n: number) => `${n} saisie${n > 1 ? "s" : ""}`;
 
@@ -26,9 +25,9 @@ export function BandeauReseau({ userId, role, etablissementId }: { userId: strin
   const [ouvert, setOuvert] = useState(false);
   const enCours = useRef(false);
   const [expirees] = useState(() => compterSaisiesExpirees(userId));
-  const appel = useServerFn(creerSessionAppel);
-  const appels = useServerFn(listerSessionsAppel);
-  const presences = useServerFn(enregistrerPresences);
+  const appel = creerSessionAppel;
+  const appels = listerSessionsAppel;
+  const presences = enregistrerPresences;
 
   const attente = saisiesEnAttente(espace, role);
   const aEnvoyer = attente.filter((a) => !a.refus).length;
