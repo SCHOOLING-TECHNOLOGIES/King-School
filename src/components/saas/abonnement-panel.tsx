@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Carte, TitreSection } from "@/components/ks/carte";
 import { Button } from "@/components/ui/button";
-import { obtenirCatalogueSaasEcole } from "@/lib/saas-catalog";
+import { creerCheckoutSaasEcole, obtenirCatalogueSaasEcole } from "@/lib/saas-catalog";
 import { cn } from "@/lib/utils";
 
 const argent = (minor: number, currency: string) =>
@@ -20,6 +20,9 @@ const libellePeriode = (months: number) => {
 
 export function AbonnementPanel({ schoolId }: { schoolId: string }) {
   const [periode, setPeriode] = useState<3 | 6 | 12>(3);
+  const [checkoutPending, setCheckoutPending] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState<string | null>(null);
   const hydrated = useHydrated();
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["espace-saas", schoolId],
@@ -42,6 +45,21 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
 
   const effectif = data.effectifActif ?? 0;
   const offre = data.offres.find((item) => item.billingPeriodMonths === periode);
+
+  const lancerCheckout = async () => {
+    if (!data.checkoutAvailable || !offre || checkoutPending) return;
+    const idempotencyKey = requestId ?? crypto.randomUUID();
+    setRequestId(idempotencyKey);
+    setCheckoutPending(true);
+    setCheckoutError(null);
+    try {
+      const url = await creerCheckoutSaasEcole(schoolId, periode, idempotencyKey);
+      window.location.assign(url);
+    } catch (cause) {
+      setCheckoutError(cause instanceof Error ? cause.message : "Le paiement n’a pas pu être préparé.");
+      setCheckoutPending(false);
+    }
+  };
 
   return (
     <>
@@ -126,14 +144,27 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
       <Carte>
         <TitreSection className="mt-0">Paiement et accès</TitreSection>
         <p className="text-sm text-muted-foreground">
-          Le catalogue est consultable, mais le paiement en ligne n’est pas encore ouvert.
-          OPT Gateway est le prestataire cible ; les frais éventuels seront ajoutés au payeur
-          après confirmation du barème marchand officiel.
+          Le tarif affiché est le prix net de base. OPT Gateway ajoute les frais au payeur
+          selon la configuration du compte marchand ; aucun pourcentage n’est calculé par KING SCHOOL.
         </p>
+        <Button
+          type="button"
+          disabled={!data.checkoutAvailable || !offre || checkoutPending}
+          onClick={() => void lancerCheckout()}
+        >
+          {checkoutPending ? "Préparation du paiement…" : "Continuer vers OPT Gateway"}
+        </Button>
+        {!data.checkoutAvailable ? (
+          <p className="text-sm text-muted-foreground">
+            Paiement test indisponible : la clé sandbox, les méthodes actives, le webhook signé
+            et le mode de frais payés par l’établissement ne sont pas encore configurés.
+          </p>
+        ) : null}
+        {checkoutError ? <p role="alert" className="text-sm text-bad">{checkoutError}</p> : null}
         <p className="text-sm text-muted-foreground">
-          Cet écran ne crée aucune souscription et ne lance aucun checkout ni paiement.
-          Un retard de paiement ne bloque pas automatiquement les notes, les bulletins
-          ni les données scolaires existantes.
+          Seul un webhook OPT Gateway signé confirme le paiement. Le retour du navigateur ne valide
+          jamais une transaction. Un remboursement nécessite une revue manuelle ; il ne bloque pas
+          automatiquement les notes, les bulletins ni les données scolaires existantes.
         </p>
       </Carte>
     </>
