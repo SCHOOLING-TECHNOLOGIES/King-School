@@ -93,8 +93,8 @@ Deno.serve(async (request: Request) => {
   const isPaymentSuccess = event.type === "checkout.session.completed" || event.type === "payment.succeeded";
   const feeModeConfirmed = feesPaidBy === "customer" &&
       (eventFeesPaidBy === undefined || eventFeesPaidBy === "customer");
-  // Never downgrade a refund event to review_required: a verified refund
-  // must revoke the associated school entitlement even if fee-mode review is pending.
+  // A verified refund remains a refund event and is recorded for manual billing review.
+  // It does not automatically cancel the subscription or block access to school data.
   const effectiveEventType = isPaymentSuccess && !feeModeConfirmed
     ? "payment.review_required"
     : event.type;
