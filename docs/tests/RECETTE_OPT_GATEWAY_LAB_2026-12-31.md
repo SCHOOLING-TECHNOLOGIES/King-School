@@ -8,7 +8,7 @@ Projet : `rwlauafxswyuxwortzeo` (Free)
 
 | Fonction | État | Version | JWT Supabase | SHA du bundle |
 |---|---|---:|---|---|
-| `saas-checkout` | ACTIVE | 2 | requis | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` |
+| `saas-checkout` | ACTIVE | 4 | requis | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` |
 | `saas-opt-webhook` | ACTIVE | 3 | non, HMAC requis | `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec` |
 
 Les deux sources d'entrée et le helper partagé `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
@@ -93,8 +93,8 @@ Documentation officielle : https://docs.optgateway.com/ et https://docs.optgatew
 
 | Fonction | Version | SHA bundle | Correspondance GitHub |
 |---|---:|---|---|
-| `saas-catalog` | v4 | `03a4e62bd9cc5a655a5a3c378444415544010a0fd0ec372789fff3a466815028` | oui |
-| `saas-checkout` | v2 | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` | oui |
+| `saas-catalog` | v6 | `03a4e62bd9cc5a655a5a3c378444415544010a0fd0ec372789fff3a466815028` | oui |
+| `saas-checkout` | v4 | `fdca721f8a5ec96ae8b010e6fcb76338aa429d4abff512fd8ca66975efa1d7c7` | oui |
 | `saas-opt-webhook` | v3 | `247d6e0ecbae360ed848af5a12e65d1faf2a5ec86662c9fca1db0369b20fc0ec` | oui, y compris le helper HMAC |
 | `quota-gate` | v3 | `7531bd713777567aeebae26bf26c869fdcf232c5132735bf01631d9bf1b9659` | oui |
 
@@ -138,3 +138,15 @@ Test effectué dans une transaction puis annulé :
 
 Cette recette appelle les RPC SQL de confiance ; elle ne simule pas une signature HTTP valide jusqu'au serveur Edge et ne contacte pas OPT Gateway. Les tests HMAC sont validés séparément par Deno ; le test hosted-checkout/webhook réel attend les secrets marchand et le webhook enregistré dans le compte.
 
+
+
+## Mise à jour de la protection payeur et du checkout (31/12/2026)
+
+- Edge Function catalogue v6, checkout v4 actives au Lab ; SHA vérifiés et sources identiques à GitHub.
+- Le catalogue réserve les champs `current_subscription` et `last_checkout` à l'utilisateur payeur enregistré. Les autres opérateurs de l'école reçoivent un indicateur `checkout_blocked` sans donnée de paiement sensible.
+- RLS transactionnelle vérifiée : payeur Préfet de l'école = 1 souscription/1 transaction visibles ; DA non payeur même école = 0/0 ; Parent = 0/0 ; payeur autre école = 0/0. Test DA temporaire et lignes billing rollbackées.
+- `/paiement/retour` et `/paiement/annule` sont ajoutées comme pages authentifiées ; aucun paramètre d'URL ou retour navigateur ne confirme une transaction.
+- La protection checkout ajoute : origine retour HTTPS autorisée dans `KS_ALLOWED_ORIGINS`, URL d'annulation sur la même origine, quarantine pour une réponse HTTP 200 sans URL de session parseable, timeouts bornés.
+- La fonction `estCheckoutBloque` interdit les doubles demandes en cas d'abonnement actif, tentative non expirée, absence de date d'expiration ou revue manuelle ; les états terminaux sont traités séparément.
+- Tests unitaires du mapper et de six scénarios de blocage ; CI #245/#246/#247 SUCCESS.
+- Le test E2E HTTP externe et le paiement marchand sandbox restent non exécutés (secret GitHub Lab et paramètres de compte OPT absents).
