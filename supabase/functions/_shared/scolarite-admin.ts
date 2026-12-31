@@ -115,11 +115,13 @@ export interface DetailsEleveScolarite {
 }
 
 export function validerDetailsScolarite(input: unknown): ValidationScolarite<DetailsEleveScolarite> {
-  if (input !== undefined && input !== null &&
-      (typeof input !== "object" || Array.isArray(input))) {
+  if (input !== undefined && (input === null || typeof input !== "object" || Array.isArray(input))) {
     return { ok: false, erreur: "Vérifiez les renseignements du dossier." };
   }
   const source = (input ?? {}) as Record<string, unknown>;
+  if (Object.values(source).some((value) => typeof value !== "string")) {
+    return { ok: false, erreur: "Vérifiez les renseignements du dossier." };
+  }
   const details: DetailsEleveScolarite = {};
   for (const [key, rule] of Object.entries(DETAIL_RULES)) {
     const raw = source[key] ?? "";
@@ -180,15 +182,17 @@ export function validerCreationEleveScolarite(input: unknown): ValidationScolari
       return { ok: false, erreur: "Saisissez un nom et un prénom de 2 à 80 caractères." };
     }
   }
+  if (value.postnom !== undefined && typeof value.postnom !== "string") return { ok: false, erreur: "Le postnom est invalide." };
   const postnom = typeof value.postnom === "string" ? value.postnom.trim() : "";
   if (postnom.length > 80) return { ok: false, erreur: "Le postnom est trop long." };
   if (!estUuidScolarite(value.classeId)) return { ok: false, erreur: "Choisissez une classe valide." };
-  const dateNaissance = value.dateNaissance === null || value.dateNaissance === "" ? null : value.dateNaissance;
+  const dateNaissance = value.dateNaissance;
   if (dateNaissance !== null && (typeof dateNaissance !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateNaissance))) {
     return { ok: false, erreur: "La date de naissance est invalide." };
   }
-  const sexe = value.sexe === "" || value.sexe === undefined || value.sexe === null ? null : value.sexe;
+  const sexe = value.sexe;
   if (sexe !== null && sexe !== "F" && sexe !== "M") return { ok: false, erreur: "Le sexe est invalide." };
+  if (value.adresse !== undefined && typeof value.adresse !== "string") return { ok: false, erreur: "L'adresse est invalide." };
   const adresse = typeof value.adresse === "string" ? value.adresse.trim() : "";
   if (adresse.length > 240) return { ok: false, erreur: "L'adresse est trop longue." };
   const parents = value.parents === undefined ? [] : value.parents;
@@ -230,6 +234,7 @@ export function validerCreationMatiereScolarite(input: unknown): ValidationScola
   if (typeof value.coefficient !== "number" || !Number.isFinite(value.coefficient) || value.coefficient <= 0 || value.coefficient > 100) return { ok: false, erreur: "Le coefficient doit être supérieur à zéro et inférieur ou égal à 100." };
   const professeurId = value.professeurId === null || value.professeurId === "" || value.professeurId === undefined ? null : value.professeurId;
   if (professeurId !== null && !estUuidScolarite(professeurId)) return { ok: false, erreur: "Choisissez un professeur valide." };
+  if (value.domaine !== undefined && typeof value.domaine !== "string") return { ok: false, erreur: "Choisissez un domaine de bulletin valide." };
   const domaine = typeof value.domaine === "string" ? value.domaine : "";
   if (domaine && !(DOMAINES_SCOLAIRES as readonly string[]).includes(domaine)) return { ok: false, erreur: "Choisissez un domaine de bulletin valide." };
   return { ok: true, value: { classeId: value.classeId, nom: value.nom.trim(), coefficient: value.coefficient, professeurId: professeurId as string | null, domaine: domaine || "Autres branches" } };
