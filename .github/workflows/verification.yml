@@ -52,6 +52,8 @@ jobs:
         run: deno check supabase/functions/scolarite-queries/index.ts
       - name: Vérifier la Edge Function scolarite-admin
         run: deno check supabase/functions/scolarite-admin/index.ts
+      - name: Vérifier le générateur PDF de fiche élève
+        run: deno check supabase/functions/_shared/fiche-pdf.ts
       - name: Tester les règles du parcours public inscriptions
         run: deno test supabase/functions/_shared/inscriptions.test.ts
       - name: Tester les autorisations des opérations Direction inscriptions
@@ -66,6 +68,8 @@ jobs:
         run: deno test supabase/functions/_shared/scolarite.test.ts
       - name: Tester les autorisations et validations Scolarité Direction
         run: deno test supabase/functions/_shared/scolarite-admin.test.ts
+      - name: Tester la génération PDF des fiches élèves
+        run: deno test supabase/functions/_shared/fiche-pdf.test.ts
       - name: Tester l'Edge Function inscriptions-public dans le Lab
         run: node scripts/check-inscriptions-public-edge.mjs
       - name: Tester l'authentification de l'Edge Function inscriptions-admin dans le Lab
