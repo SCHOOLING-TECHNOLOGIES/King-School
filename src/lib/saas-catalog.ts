@@ -34,6 +34,24 @@ export interface CatalogueSaasEcole {
   derniereTentative: DerniereTentativeSaas | null;
 }
 
+export function estCheckoutBloque(
+  catalogue: Pick<CatalogueSaasEcole, "checkoutBlocked" | "abonnementActif" | "derniereTentative">,
+  nowMs = Date.now(),
+): boolean {
+  if (catalogue.checkoutBlocked || catalogue.abonnementActif) return true;
+
+  const tentative = catalogue.derniereTentative;
+  if (!tentative) return false;
+  if (tentative.statut === "review_required") return true;
+
+  if (tentative.statut === "created" || tentative.statut === "checkout_created") {
+    if (!tentative.expireLe) return true;
+    return Date.parse(tentative.expireLe) > nowMs;
+  }
+
+  return false;
+}
+
 export type CatalogueResponse = {
   active_student_count: number;
   checkout_available?: boolean;
