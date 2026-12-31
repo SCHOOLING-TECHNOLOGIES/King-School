@@ -344,6 +344,13 @@ async function createInternalAccount(
       role: input.role,
       etablissement_id: input.schoolId,
     }, "return=minimal");
+    // Toute identité doit avoir son rôle initial dans la matrice multi-espaces,
+    // y compris avant l'éventuel RPC d'ajout de rôles supplémentaires.
+    await writeRows(base, headers, "roles_attribues", "POST", {}, {
+      user_id: userId,
+      role: input.role,
+      etablissement_id: input.schoolId,
+    }, "return=minimal");
   } catch (error) {
     await adminAuth(base, headers, `/${userId}`, "DELETE").catch(() => null);
     if (error instanceof ErreurMetier) throw error;
