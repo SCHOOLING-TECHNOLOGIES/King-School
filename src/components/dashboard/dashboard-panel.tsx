@@ -37,7 +37,7 @@ export function DashboardPanel({ compte }: { compte: Contexte }) {
   const classesActives = (classes.data ?? []).filter((c) => !c.archivee);
   const incidentsEnAttente = (incidents.data ?? []).filter((i: any) => i.statut === "a_valider");
   const justificatifsEnAttente = (justificatifs.data ?? []).filter((j: any) => j.statut === "a_traiter");
-  const convocationsNouvelles: never[] = [];
+  const convocationsNouvelles: Array<{ id: string; student_id: string; date_convocation: string }> = [];
   const convocationsIndisponibles = true;
   const soldes = finances.data?.eleves ?? [];
   const totalRestant = Number(soldes.reduce((t: number, e: any) => t + (e.archive ? 0 : Number(e.soldeUsd)), 0).toFixed(2));
