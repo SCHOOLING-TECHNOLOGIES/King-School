@@ -76,9 +76,9 @@ Les plans sont un catalogue tarifaire de référence, pas des abonnements souscr
 
 ## Edge Function et écran — vérification du 31 décembre 2026
 
-- Edge Function `saas-catalog` : `ACTIVE`, version 3, `verify_jwt=true`, source déployée identique à `supabase/functions/saas-catalog/index.ts` sur GitHub (SHA bundle `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`).
+- Edge Function `saas-catalog` : `ACTIVE`, version 4, `verify_jwt=true`, source déployée identique à `supabase/functions/saas-catalog/index.ts` sur GitHub (SHA bundle `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`).
 - Elle vérifie JWT, compte actif, établissement actif et rôle `dir/admin`, compte les élèves non archivés côté serveur, puis appelle le resolver SQL. Elle renvoie le catalogue sans lancer de checkout.
-- L'écran `AbonnementPanel` consomme l'Edge Function via le module `src/lib/saas-catalog.ts`. Le scope est l'école active issue du contexte multi-espace ; le cache React Query est séparé par établissement et l'Edge Function revalide l'autorisation. CI #157, #160 et #163 SUCCESS.
+- L'écran `AbonnementPanel` consomme l'Edge Function via le module `src/lib/saas-catalog.ts`. Le scope est l'école active issue du contexte multi-espace ; le cache React Query est séparé par établissement et l'Edge Function revalide l'autorisation. CI #157, #160, #163, #183 et #195 SUCCESS ; le run actuel de documentation demeure à lire.
 - L'écran affiche le prix net de base et la note OPT Gateway ; aucun barème marchand n'est inventé et aucun paiement n'est initié.
 
 
@@ -173,3 +173,13 @@ Documentation officielle consultée : https://docs.optgateway.com/ et https://do
 - Le webhook est `verify_jwt=false` parce qu'OPT Gateway ne fournit pas de JWT Supabase ; HMAC-SHA256 et timestamp (300 secondes) sont contrôlés avant le parsing du corps brut.
 - Le remboursement marque la transaction `refunded` et l'intention `review_required`, mais ne désactive pas automatiquement la souscription ou l'accès scolaire.
 - Aucun secret marchand n'a été fourni ou configuré par cette intervention ; aucun checkout externe ou paiement sandbox/réel n'a été envoyé.
+
+
+## Durcissement complémentaire — version 2/4 — 31 décembre 2026
+
+- `saas-catalog` v4 inclut désormais un indicateur `checkout_available` calculé server-side à partir des secrets, de l'URL HTTPS, des méthodes et de la configuration « frais payés par le client ». Aucun paiement n'est initié par cette fonction.
+- `saas-checkout` v2 exige aussi que le webhook marchand soit déclaré configuré (`OPTGATEWAY_WEBHOOK_CONFIGURED=true`) avant de créer un intent.
+- Toute incertitude sur la réponse provider, la session ou son enregistrement déclenche la RPC `ks3_mark_checkout_intent_review` et place l'intent en quarantaine, afin d'éviter une seconde tentative automatique.
+- Migration Lab `20261231105631_opt_checkout_quarantine_uncertain_provider_response` appliquée ; Production non modifiée.
+- Test SQL transactionnel : intent marqué `review_required`, deuxième checkout refusé ; ROLLBACK et zéro résidu.
+- Versions actuellement servies : `saas-catalog` v4, `saas-checkout` v2, `saas-opt-webhook` v3. Sources GitHub exactes vérifiées.
