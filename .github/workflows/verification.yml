@@ -38,6 +38,8 @@ jobs:
         run: deno check supabase/functions/inscriptions-public/index.ts
       - name: Tester les règles du parcours public inscriptions
         run: deno test supabase/functions/_shared/inscriptions.test.ts
+      - name: Tester l'Edge Function inscriptions-public dans le Lab
+        run: node scripts/check-inscriptions-public-edge.mjs
       - name: Tester les helpers OPT Gateway
         run: deno test supabase/functions/_shared/optgateway.test.ts
       - name: Tester les règles d'anonymisation Ministère
