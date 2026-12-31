@@ -38,7 +38,7 @@ Les deux migrations préalables suivantes, déjà validées dans le Security Lab
 
 Elles sont nécessaires avant l'installation des fonctions de souscription et quota qui référencent `admin::app_role`. La migration enum est séparée de la migration qui utilise ces valeurs afin qu'elles soient validées entre deux transactions.
 
-Les autres migrations candidates, par ordre de version :
+Les onze autres migrations candidates, par ordre de version :
 - `20261231094956_revoke_non_dml_table_privileges`
 - `20261231095418_add_fk_indexes_after_inventory`
 - `20261231100906_saas_school_plans_3_6_12`
@@ -72,7 +72,7 @@ Le workflow de vérification Deno/test/build/scan est versionné dans cette bran
 ## Garde-fous
 
 - PR #8 reste en brouillon et non fusionnée.
-- Les 11 migrations candidates ne sont pas enregistrées dans le journal Production.
+- Les 13 migrations candidates ne sont pas enregistrées dans le journal Production.
 - Les trois nouvelles Edge Functions `saas-catalog`, `saas-checkout`, `saas-opt-webhook` ne sont pas déployées en Production ; l'ancienne `quota-gate` v1 reste inchangée.
 - Aucun secret OPT Gateway, aucune clé API privée et aucun paiement réel/test externe n'ont été utilisés par ce chantier.
 - Le plan Supabase Production reste inchangé ; aucune montée de gamme ou branche payante n'a été demandée.
