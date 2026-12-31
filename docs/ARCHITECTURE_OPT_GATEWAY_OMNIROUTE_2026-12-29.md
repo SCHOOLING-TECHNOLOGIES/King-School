@@ -171,3 +171,16 @@ Les taux OPT dépendent du moyen de paiement ; ne pas coder de surcharge moyenne
 - Pas d'appel réseau à OPT Gateway, pas de clé marchand, pas de paiement test ni réel.
 
 Rapport : `docs/tests/RECETTE_OPT_GATEWAY_LAB_2026-12-31.md`.
+
+
+## Addendum — état Production et PR #8 au 31 décembre 2026
+
+Production possède encore une ancienne `quota-gate` v1 active (JWT requis) avec audience Parent acceptée, rôle école limité à `dir` et variables historiques Supabase. Les nouvelles sources `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3 ne sont déployées qu'au Lab.
+
+Pour préparer la mise à niveau Production, PR #8 versionne :
+1. `20261230061228_add_admin_and_minedu_app_roles` ;
+2. `20261230061409_school_spaces_parent_prof_and_bulletin_domain` ;
+3. les migrations privilèges, index, plans 3/6/12, quota school-only et cinq étapes OPT ;
+4. les quatre sources Edge Functions et leurs tests.
+
+Constat Production : enum `app_role` sans `admin/minedu_admin`, table `roles_attribues` absente, colonne `matieres.domaine` absente, `user_roles` vide, six définitions de quota toutes audience school, zéro plan/souscription/usage. Aucune migration candidate ni fonction Edge candidate n'a été appliquée/déployée en Production. La Preview Supabase liée à `main` reste `MIGRATIONS_FAILED` ; elle doit être réparée avant merge ou déploiement.
