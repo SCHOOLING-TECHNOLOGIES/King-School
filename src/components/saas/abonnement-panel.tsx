@@ -59,6 +59,12 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
     ["created", "checkout_created"].includes(derniereTentative.statut) &&
     (!derniereTentative.expireLe || Date.parse(derniereTentative.expireLe) > Date.now())
   );
+  const tentativeExpiree = Boolean(
+    derniereTentative &&
+    ["created", "checkout_created"].includes(derniereTentative.statut) &&
+    derniereTentative.expireLe &&
+    Date.parse(derniereTentative.expireLe) <= Date.now()
+  );
   const revueManuelle = derniereTentative?.statut === "review_required";
   const checkoutBloque = Boolean(abonnementActif || tentativeEnCours || revueManuelle);
 
@@ -113,7 +119,9 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
             Aucun nouveau checkout ne sera proposé tant que cet abonnement est en cours.
           </p>
         </Carte>
-      ) : tentativeEnCours ? (
+      ) : null}
+
+      {tentativeEnCours ? (
         <Carte>
           <TitreSection className="mt-0">Paiement en cours de confirmation</TitreSection>
           <p className="text-sm text-muted-foreground">
@@ -126,7 +134,9 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
             </p>
           ) : null}
         </Carte>
-      ) : revueManuelle ? (
+      ) : null}
+
+      {revueManuelle ? (
         <Carte>
           <TitreSection className="mt-0">Vérification manuelle nécessaire</TitreSection>
           <p className="text-sm text-muted-foreground">
@@ -134,12 +144,15 @@ export function AbonnementPanel({ schoolId }: { schoolId: string }) {
             Ne relancez pas un paiement avant la résolution de cette demande par l’équipe.
           </p>
         </Carte>
-      ) : derniereTentative && ["failed", "expired", "cancelled"].includes(derniereTentative.statut) ? (
+      ) : null}
+
+      {tentativeExpiree || (derniereTentative &&
+        ["failed", "expired", "cancelled"].includes(derniereTentative.statut)) ? (
         <Carte>
           <TitreSection className="mt-0">Dernière tentative terminée</TitreSection>
           <p className="text-sm text-muted-foreground">
-            La dernière demande de paiement est terminée sans activation d’abonnement.
-            Une nouvelle demande pourra être créée après vérification du statut.
+            La dernière demande de paiement est terminée. Une nouvelle demande est possible,
+            après vérification qu’aucun débit n’est encore en cours chez OPT Gateway.
           </p>
         </Carte>
       ) : null}
