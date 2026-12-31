@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ParentAccueilPanel } from "@/components/dashboard/parent-accueil-panel";
-import { listerEleves } from "@/lib/scolarite.functions";
+import { listerEleves } from "@/lib/scolarite-queries";
 import type { Contexte } from "@/lib/comptes.functions";
 
 vi.mock("@tanstack/react-router", async () => {
@@ -14,7 +14,7 @@ vi.mock("@tanstack/react-router", async () => {
   };
 });
 
-vi.mock("@/lib/scolarite.functions", () => ({
+vi.mock("@/lib/scolarite-queries", () => ({
   listerEleves: vi.fn(),
 }));
 
