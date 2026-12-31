@@ -80,3 +80,13 @@ Les plans sont un catalogue tarifaire de référence, pas des abonnements souscr
 - Elle vérifie JWT, compte actif, établissement actif et rôle `dir/admin`, compte les élèves non archivés côté serveur, puis appelle le resolver SQL. Elle renvoie le catalogue sans lancer de checkout.
 - L'écran `AbonnementPanel` consomme l'Edge Function via le module `src/lib/saas-catalog.ts`. Correctif multi-espace ajouté : l'écran passe l'école active et le backend revalide l'autorisation. CI #157 queued au moment de rédaction ; relecture après CI encore requise.
 - L'écran affiche le prix net de base et la note OPT Gateway ; aucun barème marchand n'est inventé et aucun paiement n'est initié.
+
+
+## Intégration multi-espace et lecture du catalogue — vérification finale
+
+- Le composant `AbonnementPanel` reçoit l'ID de l'établissement actif depuis le contexte de compte `compte.etablissement.id`. Le cache React Query utilise `["espace-saas", schoolId]` pour éviter un mélange d'établissements.
+- Le module client `src/lib/saas-catalog.ts` est borné par `createClientOnlyFn`, importe dynamiquement le client Supabase du navigateur et n'importe aucun module serveur.
+- Le navigateur fournit uniquement un scope établissement demandé. L'Edge Function revalide le JWT Supabase, le compte actif, l'école active et l'appartenance du rôle `dir` ou `admin` à cette école.
+- L'effectif réel reste compté côté serveur ; zéro élève actif ne produit aucun plan.
+- CI #160 : SUCCESS — Deno des deux Edge Functions, tests unitaires, build et scan des assets navigateur.
+- La recette HTTP Auth réelle de l'Edge Function n'est pas encore passée : le compte de test et le secret Lab doivent être configurés dans l'environnement GitHub `king-school-lab-e2e`. Aucun paiement/checkout n'a été lancé.
