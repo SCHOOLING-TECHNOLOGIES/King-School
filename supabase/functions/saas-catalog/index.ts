@@ -167,8 +167,20 @@ Deno.serve(async (request: Request) => {
       return reply({ error: "student_count_unavailable" }, 503, origin);
     }
 
-    // A newly onboarded school with zero records starts in the minimum tier.
-    const pricingStudentCount = Math.max(activeStudentCount, 1);
+    if (activeStudentCount === 0) {
+      return reply({
+        school_id: schoolId,
+        active_student_count: 0,
+        pricing_available: false,
+        billing_period_months: billingPeriodMonths,
+        target_payment_provider: "opt_gateway",
+        checkout_started: false,
+        payment_initiated: false,
+        note: "Ajoutez au moins un élève actif pour déterminer la formule tarifaire de l'établissement.",
+      }, 200, origin);
+    }
+
+    const pricingStudentCount = activeStudentCount;
     const resolverResponse = await fetch(
       `${supabaseUrl}/rest/v1/rpc/ks3_resolve_school_plan`,
       {
@@ -204,9 +216,7 @@ Deno.serve(async (request: Request) => {
       target_payment_provider: "opt_gateway",
       checkout_started: false,
       payment_initiated: false,
-      note: activeStudentCount === 0
-        ? "Aucun élève actif : la formule minimale est affichée à titre de démarrage."
-        : "Le tarif est calculé à partir des élèves actifs vérifiés côté serveur. Aucun checkout, aucune souscription et aucun paiement n'ont été lancés.",
+      note: "Le tarif est calculé à partir des élèves actifs vérifiés côté serveur. Aucun checkout, aucune souscription et aucun paiement n'ont été lancés.",
     }, 200, origin);
   } catch {
     return reply({ error: "invalid_request" }, 400, origin);
