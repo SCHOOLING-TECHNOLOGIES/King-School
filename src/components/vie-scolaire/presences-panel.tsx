@@ -13,7 +13,6 @@ import { enregistrerActionTemporaire, lireEspaceTemporaire, supprimerActionTempo
 import { listerEleves, listerClasses } from "@/lib/scolarite.functions";
 import { marquerNonRenseignesPresents, normaliserStatutPresence } from "@/lib/presences-calcul";
 import { creerSessionAppel, enregistrerPresences, listerPresenceSession, listerPresencesPublieesParent, listerSessionsAppel, type PresenceLigne } from "@/lib/vie-scolaire.functions";
-import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
 const STATUTS = [
@@ -44,8 +43,8 @@ function nouvelIdLocal() {
 export function PresencesPanel({ compte }: { compte: Contexte }) {
   const parent = compte.role === "parent";
   const queryClient = useQueryClient();
-  const modeAcces = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
-  const mode = modeAcces.data?.mode;
+  const mode: "gratuit" | "abonne" =
+    !parent && Boolean(compte.etablissement?.id) ? "abonne" : "gratuit";
   const [classeId, setClasseId] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [date, setDate] = useState(dateLocale());
