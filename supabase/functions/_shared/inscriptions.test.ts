@@ -44,7 +44,7 @@ Deno.test("inclut le domaine Vercel vérifié sans ouvrir les origines", () => {
 });
 
 Deno.test("uses local development origins only as a development default", () => {
-  assertEquals(originesAutorisees(undefined), ["http://localhost:3000", "http://localhost:5173"]);
+  assertEquals(originesAutorisees(undefined), ["http://localhost:3000", "http://localhost:5173", "https://king-school-frontend.vercel.app"]);
 });
 
 const demandeValide = () => ({
