@@ -1,0 +1,136 @@
+name: E2E HTTP — Supabase Lab
+
+on:
+  push:
+    branches:
+      - security/fixes-nonintegrations-2026-12-29
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: king-school-security-lab-http-e2e
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Vérifier l'environnement Lab protégé
+    runs-on: ubuntu-latest
+    environment: king-school-lab-e2e
+    outputs:
+      configured: ${{ steps.guard.outputs.configured }}
+    steps:
+      - name: Vérifier la présence des trois secrets sans les afficher
+        id: guard
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          missing=()
+          [[ -n "$SUPABASE_URL" ]] || missing+=("SUPABASE_URL")
+          [[ -n "$SUPABASE_PUBLISHABLE_KEY" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY")
+          [[ -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || missing+=("SUPABASE_SERVICE_ROLE_KEY")
+
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::E2E HTTP non lancé : secrets manquants dans l'environnement king-school-lab-e2e : ${missing[*]}."
+            exit 0
+          fi
+
+          if [[ "$SUPABASE_URL" != "https://rwlauafxswyuxwortzeo.supabase.co" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::E2E HTTP non lancé : SUPABASE_URL ne pointe pas vers le projet Security Lab autorisé."
+            exit 0
+          fi
+
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+          echo "Environnement reconnu : King School Security Lab. Les valeurs secrètes restent masquées."
+
+  http-e2e:
+    name: Parcours navigateur et Storage réel
+    needs: preflight
+    if: needs.preflight.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: king-school-lab-e2e
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      KS_E2E_BASE_URL: http://127.0.0.1:4173
+      KS_E2E_RESULT_PATH: /tmp/king-school-e2e-result.json
+      PLAYWRIGHT_REQUIRE_BASE: /tmp/ks-playwright/package.json
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer les dépendances de l'application
+        run: bun install --frozen-lockfile
+
+      - name: Installer Playwright 1.66.1 et Chromium
+        run: |
+          npm install --prefix /tmp/ks-playwright --no-save --no-audit --no-fund playwright@1.66.1
+          /tmp/ks-playwright/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Démarrer l'application connectée uniquement au Lab
+        shell: bash
+        run: |
+          bun run dev --host 127.0.0.1 --port 4173 --strictPort > /tmp/king-school-vite.log 2>&1 &
+          echo $! > /tmp/king-school-vite.pid
+
+          ready=false
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:4173/inscription > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [[ "$ready" != "true" ]]; then
+            echo "Le serveur Vite ne répond pas. Journal local :"
+            cat /tmp/king-school-vite.log
+            exit 1
+          fi
+          echo "Application disponible sur 127.0.0.1:4173."
+
+      - name: Exécuter les parcours E2E HTTP
+        run: node scripts/e2e-http-inscriptions.mjs
+
+      - name: Résumé de recette
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "$KS_E2E_RESULT_PATH" ]]; then
+            node -e '
+              const r = require(process.env.KS_E2E_RESULT_PATH);
+              console.log("### Résultat E2E HTTP");
+              console.log("Identifiant : " + r.runPrefix);
+              for (const c of r.checks || []) console.log("- " + c.status.toUpperCase() + " — " + c.name);
+              if (r.cleanup) console.log("Nettoyage vérifié : " + Boolean(r.cleanup.verifiedNoRequestsRemain));
+            ' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Aucun rapport E2E généré." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publier le rapport sans données d'authentification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-school-http-e2e-report
+          path: /tmp/king-school-e2e-result.json
+          if-no-files-found: ignore
+          retention-days: 14
