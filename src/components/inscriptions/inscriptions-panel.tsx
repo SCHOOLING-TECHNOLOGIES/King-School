@@ -11,7 +11,7 @@ import { Imprimable } from "@/components/ks/impression";
 import { Alerte } from "@/components/ks/page-publique";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import type { Contexte } from "@/lib/comptes.functions";
+import type { Contexte } from "@/lib/comptes-client";
 import { accepterDemande, definirServicesPublics, lireDemande, listerDemandes, refuserDemande, type ClasseInscription, type DemandeListe } from "@/lib/inscriptions-admin";
 
 import { BoutonPdf, FicheInscription } from "./fiche-inscription";
