@@ -74,3 +74,12 @@ Date de décision : 31 décembre 2026
 - Les versions v2 du checkout/webhook et leurs helpers partagés ont été relus dans Supabase après déploiement ; les fichiers correspondent à GitHub.
 - Le bouton UI reste désactivé tant que le catalogue ne retourne pas `checkout_available=true`.
 - Aucun secret marchand n'a été ajouté par cette intervention, aucune requête externe et aucun paiement n'ont été déclenchés.
+
+
+## Quarantaine d'incertitude checkout — 31 décembre 2026
+
+- Migration Lab `20261231105631_opt_checkout_quarantine_uncertain_provider_response`.
+- RPC `ks3_mark_checkout_intent_review(uuid,text)` réservée à `service_role`.
+- La version 2 de `saas-checkout` met l'intent en revue manuelle si l'appel OPT est incertain (timeout/rupture, réponse invalide, montant divergent ou persistance de session impossible), puis empêche une deuxième tentative pour l'école.
+- SQL transactionnel validé : première intention mise en quarantaine, deuxième tentative bloquée, ROLLBACK et aucun intent résiduel.
+- Le checkout reste fail-closed tant que les secrets test et le webhook marchand ne sont pas configurés.
