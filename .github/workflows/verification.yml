@@ -43,7 +43,5 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: KING_SCHOOL_SERVER_ONLY_SENTINEL_NEVER_USE_AS_A_REAL_KEY
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
-      - name: Vérifier l'absence du secret serveur dans les assets navigateur
-        run: node scripts/check-client-bundle-secrets.mjs
-        env:
-          KS_SERVICE_ROLE_SENTINEL: KING_SCHOOL_SERVER_ONLY_SENTINEL_NEVER_USE_AS_A_REAL_KEY
+      # Le scanner du bundle navigateur est exécuté par PR #6,
+      # qui porte le front-end et scripts/check-client-bundle-secrets.mjs.
