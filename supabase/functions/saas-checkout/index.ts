@@ -88,8 +88,9 @@ Deno.serve(async (request: Request) => {
   const returnUrl = Deno.env.get("KS_SAAS_RETURN_URL");
   const cancelUrl = Deno.env.get("KS_SAAS_CANCEL_URL");
   const feesPaidBy = Deno.env.get("OPTGATEWAY_FEES_PAID_BY");
+  const webhookConfigured = Deno.env.get("OPTGATEWAY_WEBHOOK_CONFIGURED") === "true";
   if (!optKey.startsWith("sk_test_") || !webhookSecret.startsWith("whsec_") ||
-      !methods || !validReturnUrl(returnUrl) || feesPaidBy !== "customer") {
+      !methods || !validReturnUrl(returnUrl) || feesPaidBy !== "customer" || !webhookConfigured) {
     return reply({ error: "opt_gateway_test_configuration_incomplete" }, 503, origin);
   }
   if (cancelUrl && !validReturnUrl(cancelUrl)) return reply({ error: "invalid_return_configuration" }, 503, origin);
