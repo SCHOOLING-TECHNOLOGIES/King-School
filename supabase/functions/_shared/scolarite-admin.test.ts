@@ -39,6 +39,14 @@ Deno.test("les rôles et actions de mutation respectent les autorisations prévu
     assertEquals(autoriserMutationScolarite(role, "create-student"), false);
   }
   assertEquals(autoriserMutationScolarite("admin", "delete-database"), false);
+  for (const action of ["read-dossier", "produce-fiche", "save-dossier", "list-class-documents", "generate-fiches", "read-document"]) {
+    for (const role of ["dir", "direction", "admin"]) {
+      assertEquals(autoriserMutationScolarite(role, action), true);
+    }
+    for (const role of ["prof", "parent", "disc", "surv", "caisse"]) {
+      assertEquals(autoriserMutationScolarite(role, action), false);
+    }
+  }
 });
 
 Deno.test("la classe valide les niveaux, sections normalisées et montants", () => {
