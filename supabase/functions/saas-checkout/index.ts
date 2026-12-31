@@ -42,6 +42,7 @@ function supabaseConfig() {
 async function readJson(response: Response): Promise<any> {
   try { return await response.json(); } catch { return null; }
 }
+
 function amountDecimal(minor: number): string {
   return `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, "0")}`;
 }
@@ -95,6 +96,21 @@ Deno.serve(async (request: Request) => {
   }
   if (cancelUrl && !validReturnUrl(cancelUrl)) return reply({ error: "invalid_return_configuration" }, 503, origin);
 
+  let intentId: string | null = null;
+  const quarantineIntent = async (failureCode: string) => {
+    if (!intentId) return;
+    try {
+      await fetch(`${keys.url}/rest/v1/rpc/ks3_mark_checkout_intent_review`, {
+        method: "POST",
+        headers: keys.serviceHeaders,
+        body: JSON.stringify({ p_intent_id: intentId, p_failure_code: failureCode }),
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      // The partial unique index still prevents another checkout if quarantine RPC is unreachable.
+    }
+  };
+
   try {
     const raw = await request.text();
     if (new TextEncoder().encode(raw).byteLength > 4096) return reply({ error: "request_too_large" }, 413, origin);
@@ -127,6 +143,7 @@ Deno.serve(async (request: Request) => {
     if (!intentResponse.ok || !intent?.intent_id || !intent?.reference || !Number.isSafeInteger(intent?.amount_minor)) {
       return reply({ error: "checkout_intent_rejected" }, 403, origin);
     }
+    intentId = intent.intent_id as string;
     if (intent.status === "checkout_created" && typeof intent.checkout_url === "string") {
       return reply({
         checkout_url: intent.checkout_url,
@@ -168,6 +185,7 @@ Deno.serve(async (request: Request) => {
     });
     const session = await readJson(providerResponse);
     if (!providerResponse.ok) {
+      await quarantineIntent("provider_rejected");
       const providerCode = typeof session?.error?.code === "string" ? session.error.code.slice(0, 60) : "gateway_error";
       return reply({ error: "opt_gateway_checkout_failed", provider_code: providerCode }, 502, origin);
     }
@@ -180,11 +198,13 @@ Deno.serve(async (request: Request) => {
         session?.reference !== intent.reference ||
         session?.currency !== intent.currency ||
         session?.status !== "open") {
+      await quarantineIntent("invalid_gateway_response");
       return reply({ error: "invalid_gateway_response" }, 502, origin);
     }
 
     const providerAmountMinor = parseOptAmountMinor(session?.amount);
     if (providerAmountMinor === null || providerAmountMinor !== intent.amount_minor) {
+      await quarantineIntent("gateway_amount_mismatch");
       return reply({ error: "gateway_amount_mismatch" }, 502, origin);
     }
 
@@ -197,7 +217,10 @@ Deno.serve(async (request: Request) => {
         p_checkout_url: session.url,
       }),
     });
-    if (!attachResponse.ok) return reply({ error: "checkout_session_persist_failed" }, 503, origin);
+    if (!attachResponse.ok) {
+      await quarantineIntent("checkout_session_persist_failed");
+      return reply({ error: "checkout_session_persist_failed" }, 503, origin);
+    }
 
     return reply({
       checkout_url: session.url,
@@ -212,6 +235,7 @@ Deno.serve(async (request: Request) => {
       reused: false,
     }, 200, origin);
   } catch {
+    await quarantineIntent("provider_request_uncertain");
     return reply({ error: "checkout_unavailable" }, 503, origin);
   }
 });
