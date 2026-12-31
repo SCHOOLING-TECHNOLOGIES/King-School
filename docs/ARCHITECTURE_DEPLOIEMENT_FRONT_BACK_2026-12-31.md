@@ -18,8 +18,8 @@ Date de décision : 31 décembre 2026
 - Pour stopper de nouveaux builds Git, la commande Vercel Ignored Build Step a été définie à `exit 0` (les builds dont cette commande retourne 0 sont ignorés) et les previews restent désactivées. L'API de lecture de projet ne renvoie pas ce champ dans son résumé ; la mise à jour a été acceptée par Vercel. Le site Production actuel n'a pas été suspendu et aucun rollback du trafic n'a été déclenché.
 - Le plan Hobby refuse la politique avancée `deploymentPolicy` (erreur `pro_plan_required`) ; aucun upgrade n'a été demandé.
 - Les variables Vercel non préfixées `VITE_` (`SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`) sont restreintes à Development. Les variables publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` demeurent les seules prévues pour le futur front-end Preview.
-- Le projet Supabase Security Lab Free contient le schéma de recette, ses règles RLS et son bucket privé. Depuis le 31 décembre 2026, une première Supabase Edge Function `quota-gate` y est active (version 1, `verify_jwt=true`). La RPC `ks3_consume_quota` existe et n'est exécutable directement que par `service_role`. Les autres handlers TanStack restent à migrer.
-- La majorité des handlers applicatifs sont encore définis dans le dépôt sous forme de fonctions serveur TanStack (`createServerFn`) et de modules `*.server.ts` : l'inventaire recense 87 appels `createServerFn` dans 13 modules, plus sept modules `*.server.ts`. `quota-gate` est la première fonction migrée indépendamment. Les opérations d'inscription, scolarité, notes, bulletins, vie scolaire, Storage et PDF ne sont pas encore migrées en totalité.
+- Le projet Supabase Security Lab Free contient le schéma de recette, ses règles RLS et son bucket privé. Depuis le 31 décembre 2026, deux Supabase Edge Functions y sont actives en version 3 (`quota-gate` et `saas-catalog`), toutes deux avec `verify_jwt=true`. `saas-catalog` calcule la grille tarifaire depuis l'effectif actif ; `quota-gate` protège les consommations de quota internes pour l'école. La RPC `ks3_consume_quota` existe et n'est exécutable directement que par `service_role`. Les autres handlers TanStack restent à migrer.
+- La majorité des handlers applicatifs sont encore définis dans le dépôt sous forme de fonctions serveur TanStack (`createServerFn`) et de modules `*.server.ts` : l'inventaire recense 87 appels `createServerFn` dans 13 modules, plus sept modules `*.server.ts`. `quota-gate` et `saas-catalog` sont les premières fonctions migrées indépendamment. Les opérations d'inscription, scolarité, notes, bulletins, vie scolaire, Storage et PDF ne sont pas encore migrées en totalité.
 
 ## Garde-fous
 
@@ -32,7 +32,7 @@ Date de décision : 31 décembre 2026
 ## Étapes avant une preview front-end
 
 1. Cartographier les appels `createServerFn` et séparer les responsabilités UI, accès aux données et opérations privilégiées.
-2. Poursuivre la migration domaine par domaine. `quota-gate` est la première fonction déployée au Lab ; les prochains domaines prioritaires sont identité/autorisation, inscriptions/résultats publics, Storage/dossiers et bulletins Parent. Tout accès direct Supabase doit être strictement protégé par RLS.
+2. Poursuivre la migration domaine par domaine. `quota-gate` et `saas-catalog` sont actives au Lab ; les prochains domaines prioritaires sont identité/autorisation, inscriptions/résultats publics, Storage/dossiers et bulletins Parent. Tout accès direct Supabase doit être strictement protégé par RLS.
 3. Adapter le navigateur à l'API Supabase publique et à ses réponses ; aucun secret serveur ne doit atteindre le client.
 4. Construire un artefact front-end statique (ou vérifier explicitement qu'aucune Serverless Function n'est créée par le build Vercel).
 5. Réactiver une preview Vercel et vérifier le type de déploiement, l'absence de handlers backend, les routes front-end et la connexion au Lab.
@@ -45,7 +45,7 @@ Le runner Playwright existe dans `scripts/e2e-http-inscriptions.mjs`. Les workfl
 
 ## Première fonction backend migrée — 31 décembre 2026
 
-- `quota-gate` est déployée et active dans Supabase Security Lab (version 1, JWT obligatoire). La source de vérité reste GitHub : `supabase/functions/quota-gate/index.ts`.
+- `quota-gate` (v3) et `saas-catalog` (v3) sont déployées et actives dans Supabase Security Lab (JWT obligatoire). Les sources de vérité restent GitHub : `supabase/functions/quota-gate/index.ts` et `supabase/functions/saas-catalog/index.ts`.
 - La RPC `ks3_consume_quota` existe dans les deux projets Supabase. Son droit EXECUTE est limité à `service_role`; ni `anon` ni `authenticated` n'ont d'exécution directe.
 - La fonction valide le jeton utilisateur via Auth et recontrôle Parent/Direction + établissement avant d'appeler le service de quota.
 - L'origine CORS reste locale par défaut (`localhost:3000`, `localhost:5173`). L'origine exacte du front devra être ajoutée à `KS_ALLOWED_ORIGINS` quand le domaine front-only sera stabilisé.
@@ -59,3 +59,12 @@ Le runner Playwright existe dans `scripts/e2e-http-inscriptions.mjs`. Les workfl
 - Vercel Ignored Build Step : commande `exit 0` configurée pour ignorer les prochains builds Git ; previews désactivées. Le résumé API ne reflète pas le champ Ignored Build Step mais l'update a renvoyé succès.
 - La politique avancée de sources de déploiement n'est pas disponible avec le plan Hobby (403 `pro_plan_required`). Aucun passage à Pro effectué.
 - Le site existant est laissé en place pour ne pas couper le service. Aucun rollback ni pause Production sans validation explicite. La séparation SPA/front statique doit être construite avant toute réactivation de Vercel.
+
+
+## Catalogue SaaS côté interface — 31 décembre 2026
+
+- L'écran `AbonnementPanel` est déjà présent pour les rôles actifs Préfet (`dir`) et Directeur administratif (`admin`).
+- Il lit les neuf plans en appelant `saas-catalog` pour les périodes 3, 6 et 12 mois ; l'effectif est compté côté Edge Function, jamais fourni par le navigateur.
+- Le correctif multi-école passe l'ID de l'établissement actif à `AbonnementPanel`, scinde la clé React Query par école et retire `user_roles.maybeSingle()` du client ; l'Edge Function contrôle le droit réel.
+- Le paiement reste fermé, aucun abonnement ni transaction n'est créé, et aucun tarif Parent n'est exposé.
+- CI #157 était queued lors de la mise à jour ; ne pas considérer ce correctif comme validé tant que le run n'est pas terminé avec succès.
