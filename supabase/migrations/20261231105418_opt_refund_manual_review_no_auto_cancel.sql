@@ -93,9 +93,8 @@ begin
     return jsonb_build_object('accepted',false,'result','review_required');
   end if;
 
-  -- A refund is not a new subscription. Cancel the school entitlement and
-  -- mark the original transaction as refunded. Keep the intent in review_required
-  -- so the merchant can audit the refund event without reusing the request.
+  -- A verified refund is recorded for manual billing review. The school subscription
+  -- and access to school data are deliberately not cancelled automatically.
   if p_event_type='payment.refunded' then
     if v_intent.status<>'succeeded' or v_intent.subscription_id is null then
       update public.ks3_checkout_intents
