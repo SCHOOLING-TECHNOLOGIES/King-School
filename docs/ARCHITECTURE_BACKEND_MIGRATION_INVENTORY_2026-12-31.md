@@ -20,7 +20,7 @@ Référence d'architecture : `docs/ARCHITECTURE_DEPLOIEMENT_FRONT_BACK_2026-12-3
 - La branche Supabase liée `main` du projet Production demeure `MIGRATIONS_FAILED`.
 - Le projet Vercel `king-school-frontend` utilise encore le framework `tanstack-start-lovable` et produit des déploiements `LAMBDAS`. Le dernier déploiement contrôlé est un build Production lié au commit `961b33a6c9a20aa7a1c65d0de5ba80daa8b35c16` ; les previews sont désactivées et la commande Ignored Build Step `exit 0` a été configurée pour ignorer les prochains builds Git. Aucun autre build Vercel ne doit être lancé avant la séparation du front.
 - Dans Vercel, `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` sont ciblées Development seulement ; les variables publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` sont ciblées Preview seulement. Aucune clé `service_role` n'est configurée dans Vercel.
-- Le workflow HTTP Playwright est présent. Les runs #26, #28, #29 et #31 ont échoué avant checkout/serveur/tests, au garde-fou de présence du seul secret GitHub `SUPABASE_SERVICE_ROLE_KEY`. Aucun handler HTTP n'a été appelé par ces runs. Les workflows de vérification générale #106 (PR #8) et #107 (PR #6) sont SUCCESS sur les têtes correspondantes.
+- Le workflow HTTP Playwright est présent. Les runs #54, #59, #60, #61 et #62 ont échoué au précontrôle du seul secret GitHub `SUPABASE_SERVICE_ROLE_KEY`, avant checkout, installation, démarrage serveur ou tests. Aucun handler HTTP n'a été appelé. Le workflow push est maintenant filtré sur les changements inscription/auth/Storage ; les changements SaaS ne le relancent plus.
 
 ## Inventaire des handlers TanStack
 
@@ -80,7 +80,7 @@ Le code est présent dans `supabase/functions/saas-catalog/index.ts` et a été 
 
 La fonction vérifie le JWT avec Supabase Auth, l'état actif du profil, le rôle `dir` ou `admin` rattaché à l'établissement demandé et l'état actif de l'école. Elle compte côté serveur les lignes `students.archive=false`, résout le plan et la périodicité via `ks3_resolve_school_plan`, et renvoie le tarif. Elle ne crée ni souscription, ni checkout, ni transaction de paiement. Le test SQL confirme que `students.archive` existe et que la requête de comptage est compatible avec le schéma Lab actuel.
 
-Le frontend utilise `src/lib/saas-catalog.ts` et `src/components/saas/abonnement-panel.tsx`. Le panneau transmet seulement l'identifiant de l'école active ; l'Edge Function revalide toute autorisation côté serveur. Le cache React Query est scindé par établissement. Le correctif multi-espace (retrait de `maybeSingle()` sur `user_roles`) est dans la branche PR #6 ; CI #157 est en attente lors de la mise à jour du présent document. Aucun test HTTP authentifié complet n'est encore déclaré réussi.
+Le front utilise `src/lib/saas-catalog.ts` et `src/components/saas/abonnement-panel.tsx`. Le panneau transmet seulement l'identifiant de l'école active issu du contexte authentifié ; l'Edge Function revalide JWT, profil actif, école active et rôle Préfet/DA. Le cache React Query est scindé par établissement. La sélection arbitraire via `user_roles.maybeSingle()` a été retirée du client. CI #157 et #160 sont SUCCESS. Aucun test HTTP authentifié complet n'est encore déclaré réussi.
 
 ### `flexmobile-webhook`
 
@@ -127,7 +127,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 ## Exécution E2E et CI après l’inventaire
 
 - CI de vérification #104–#136 : les runs terminés sur les commits correspondants sont SUCCESS, y compris #132, #133, #134, #135 et #136. Le contrôle Deno de quota-gate, les tests, le build et le scan des assets navigateur sont verts.
-- E2E HTTP #54, #59, #60 et #61 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé. Le workflow est désormais filtré sur les fichiers réellement liés à l'inscription, à l'authentification et au Storage, pas sur tout `src/**`.
+- E2E HTTP #54, #59, #60, #61 et #62 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé. Le workflow est désormais filtré sur les fichiers réellement liés à l'inscription, à l'authentification et au Storage, pas sur tout `src/**`.
 - `quota-gate` et `saas-catalog` sont actives dans le Security Lab en version 3, JWT requis ; les sources servies correspondent aux fichiers GitHub. Le test transactionnel de la RPC quota est passé puis annulé ; le parcours HTTP Edge authentifié reste en attente du secret GitHub.
 
 
@@ -161,7 +161,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 - `AbonnementPanel` attend l'hydratation navigateur puis appelle `obtenirCatalogueSaasEcole()`. Il affiche l'effectif actif retourné par Supabase et la formule/période correspondante ; aucun bouton de simulation, aucune souscription ou paiement.
 - Le menu `abonnement` est accordé aux rôles `dir` (Préfet) et `admin` (DA). L'entrée « Contribution numérique » a été retirée du menu Préfet, DA et Parent.
 - Zéro élève actif : l'écran demande d'enregistrer au moins un élève actif ; aucun tarif minimum n'est inventé.
-- CI #155 SUCCESS : Deno des deux Edge Functions, 106 tests, build et scan des assets navigateur.
+- CI #155, #157, #158, #159, #160, #161, #162 et #163 : SUCCESS sur les commits correspondants. CI #160 valide le code catalogue client-only/multi-espace ; #163 valide les mises à jour documentaires finales. Deno, 106 tests, build et scan assets navigateur verts.
 - Aucun test HTTP authentifié de l'Edge Function par navigateur ; les secrets et identités de recette sont encore à configurer côté environnement GitHub.
 
 
@@ -172,7 +172,7 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 - L'ancienne lecture directe de `user_roles.maybeSingle()` et `profiles.maybeSingle()` a été retirée du navigateur : elle était incompatible avec les comptes multi-rôles/multi-écoles. Le backend revalide le JWT, le profil actif, le rôle `dir/admin` et l'école active.
 - Le cache React Query est désormais indexé par l'ID d'établissement pour éviter de réutiliser un tarif entre espaces.
 - Trois appels de catalogue (3, 6 et 12 mois) fournissent les trois périodicités. Aucun bouton ou flux de paiement n'est activé.
-- CI #157 était queued au dernier contrôle après le correctif multi-espace ; résultat à lire avant clôture.
+- Correctif multi-espace validé par CI #157 puis confirmé par #160 ; les mises à jour de documentation suivantes sont également vertes (#161–#163).
 
 
 ## Dernier contrôle multi-espace — 31 décembre 2026
@@ -180,5 +180,5 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 - Le contexte du compte expose un établissement actif et une liste d'espaces attribués ; le composant transmet seulement l'ID de l'établissement actif sélectionné.
 - Le module navigateur `src/lib/saas-catalog.ts` est protégé par `createClientOnlyFn` et utilise `supabase.functions.invoke("saas-catalog")`. Il ne sélectionne plus arbitrairement un seul rôle via `user_roles.maybeSingle()`.
 - L'Edge Function vérifie côté serveur que le JWT, le profil, l'établissement et le rôle Préfet/DA sont actifs et cohérents dans le scope demandé.
-- CI #160 SUCCESS sur le dernier commit d'intégration catalogue ; Deno, 106 tests, build et scan des assets navigateur sont verts.
+- CI #160 et #163 SUCCESS ; Deno des deux Edge Functions, 106 tests, build et scan des assets navigateur sont verts.
 - L'appel Edge Function avec un JWT synthétique réel n'a pas encore été exécuté ; ne pas confondre CI build ou tests SQL avec une recette HTTP authentifiée.
