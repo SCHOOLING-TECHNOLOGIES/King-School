@@ -57,3 +57,17 @@ Dans src/lib/inscriptions.functions.ts :
 - Le projet Supabase de production n'a reçu aucune modification. Cette migration ne doit pas y être appliquée avant revue des migrations préalables, stratégie de sauvegarde et approbation de déploiement.
 
 L'issue GitHub #7 reste ouverte jusqu'à la fin de l'E2E HTTP et de la revue du déploiement.
+
+## Transfert du catalogue, dépôt et suivi vers Edge Function — 31 décembre 2026
+
+- Le frontend `src/routes/inscription.tsx` consomme maintenant `inscriptions-public` pour les trois opérations publiques : liste des écoles (GET), dépôt (POST `action=submit`) et suivi (POST `action=follow`). Les handlers authentifiés de Direction restent provisoirement dans `src/lib/inscriptions.functions.ts`.
+- Le contrat côté navigateur est validé par Zod strict : champs supplémentaires, champs sensibles et listes/niveaux incohérents sont refusés.
+- La validation de soumission côté Edge vérifie le code, l'identifiant école, l'année/classe active, la date réelle et l'âge, les détails requis, les relations autorisées, les téléphones normalisés et le JPEG (type et taille).
+- Le dépôt vérifie l'école active et ouverte, applique deux limites de fréquence, compare les doublons dans l'établissement, hache le code, téléverse la photo sous le préfixe de l'établissement et nettoie le stockage en cas d'échec.
+- Le suivi exige le code secret et la date de naissance, limite les tentatives et ne renvoie qu'une fiche publique, sans champs internes. Le PDF public reste provisoirement `null` ; l'impression HTML demeure disponible dans l'interface.
+- Supabase Lab : `inscriptions-public` ACTIVE v2, `verify_jwt=false` car seules les opérations explicitement définies sont publiques et leurs écritures sont contrôlées côté serveur. Le bundle v2 a été relu : entrypoint et helper partagé correspondent exactement aux fichiers GitHub.
+- CI #312 : échec du smoke test POST car les journaux montrent que les requêtes de ce run ont été servies par le déploiement v1 (HTTP 405). Le run a précédé l'activation effective v2 ; il ne valide donc pas la nouvelle route POST. Il ne s'agit pas d'un échec des tests unitaires Deno (7/7 passés) ni du code source v2.
+- Un nouveau run de vérification après activation v2 est requis. Il doit prouver le GET, la validation POST, les actions inconnues, le CORS et les tests applicatifs.
+- L'E2E HTTP complet demeure bloqué par les secrets manquants de l'environnement GitHub `king-school-lab-e2e`. Aucun dépôt réel, upload photo ou suivi complet par navigateur n'est déclaré réussi pour cette tranche.
+
+Le périmètre reste Lab uniquement. Aucun changement sur Supabase Production, aucun déploiement Vercel, aucune fusion de PR.
