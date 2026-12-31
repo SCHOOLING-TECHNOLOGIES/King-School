@@ -1291,7 +1291,9 @@ async function listerHorairesEdge(
   headers: Record<string, string>,
   actor: Actor,
 ): Promise<Row> {
-  if (!actor.schoolId) return { horaires: [] };
+  if (!actor.schoolId || !["dir", "direction", "disc", "prof", "surv"].includes(actor.role)) {
+    return { horaires: [] };
+  }
   let assignedClassIds: string[] | null = null;
   if (actor.role === "prof") {
     const subjects = await readAll<{ classe_id: string }>(base, headers, "matieres", {
@@ -1312,7 +1314,7 @@ async function listerHorairesEdge(
     parameters.classe_id = inFilter(assignedClassIds);
     parameters.professeur_id = `eq.${actor.userId}`;
   }
-  const entries = await readRows<Row>(base, headers, "horaires_cours", parameters);
+  const entries = await readAll<Row>(base, headers, "horaires_cours", parameters);
   if (!entries.length) return { horaires: [] };
   const classIds = [...new Set(entries.map((row) => row.classe_id).filter(estUuidScolarite))];
   const subjectIds = [...new Set(entries.map((row) => row.matiere_id).filter(estUuidScolarite))];
