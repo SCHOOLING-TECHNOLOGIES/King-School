@@ -210,7 +210,7 @@ Deno.serve(async (request: Request) => {
     // disclose payer IDs, provider references, checkout URLs or raw failure data.
     const nowIso = new Date().toISOString();
     const subscriptionUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscriptions`);
-    subscriptionUrl.searchParams.set("select", "status,current_period_end,plan_id");
+    subscriptionUrl.searchParams.set("select", "status,current_period_end,plan_id,school_subscriber_user_id");
     subscriptionUrl.searchParams.set("school_id", `eq.${schoolId}`);
     subscriptionUrl.searchParams.set("status", "in.(trial,active,past_due)");
     subscriptionUrl.searchParams.set("current_period_end", `gt.${nowIso}`);
@@ -225,7 +225,9 @@ Deno.serve(async (request: Request) => {
       status?: string;
       current_period_end?: string;
       plan_id?: string;
+      school_subscriber_user_id?: string;
     }> | null;
+    const hasCurrentSubscription = Boolean(subscriptions?.length);
 
     let currentSubscription: {
       status: string;
@@ -234,7 +236,9 @@ Deno.serve(async (request: Request) => {
       billing_period_months: number;
     } | null = null;
 
-    if (subscriptions?.length && subscriptions[0].plan_id &&
+    if (subscriptions?.length &&
+        subscriptions[0].school_subscriber_user_id === user.id &&
+        subscriptions[0].plan_id &&
         typeof subscriptions[0].current_period_end === "string") {
       const planUrl = new URL(`${supabaseUrl}/rest/v1/ks3_subscription_plans`);
       planUrl.searchParams.set("select", "name,billing_period_months");
@@ -263,7 +267,7 @@ Deno.serve(async (request: Request) => {
     const checkoutUrl = new URL(`${supabaseUrl}/rest/v1/ks3_checkout_intents`);
     checkoutUrl.searchParams.set(
       "select",
-      "status,billing_period_months,created_at,expires_at",
+      "payer_user_id,status,billing_period_months,created_at,expires_at",
     );
     checkoutUrl.searchParams.set("school_id", `eq.${schoolId}`);
     checkoutUrl.searchParams.set("order", "created_at.desc");
@@ -277,14 +281,22 @@ Deno.serve(async (request: Request) => {
       status?: string;
       billing_period_months?: number;
       created_at?: string;
+      payer_user_id?: string;
       expires_at?: string | null;
     }> | null;
-    const lastCheckout = checkoutRows?.length ? {
-      status: String(checkoutRows[0].status ?? "unknown"),
-      billing_period_months: Number(checkoutRows[0].billing_period_months),
-      created_at: String(checkoutRows[0].created_at ?? ""),
-      expires_at: checkoutRows[0].expires_at ?? null,
+    const latestCheckout = checkoutRows?.[0] ?? null;
+    const lastCheckout = latestCheckout?.payer_user_id === user.id ? {
+      status: String(latestCheckout.status ?? "unknown"),
+      billing_period_months: Number(latestCheckout.billing_period_months),
+      created_at: String(latestCheckout.created_at ?? ""),
+      expires_at: latestCheckout.expires_at ?? null,
     } : null;
+    const latestCheckoutStatus = String(latestCheckout?.status ?? "");
+    const latestCheckoutPending =
+      ["review_required"].includes(latestCheckoutStatus) ||
+      (["created", "checkout_created"].includes(latestCheckoutStatus) &&
+        (!latestCheckout?.expires_at || Date.parse(latestCheckout.expires_at) > Date.now()));
+    const checkoutBlocked = hasCurrentSubscription || latestCheckoutPending;
 
     if (activeStudentCount === 0) {
       return reply({
@@ -293,6 +305,7 @@ Deno.serve(async (request: Request) => {
         pricing_available: false,
         current_subscription: currentSubscription,
         last_checkout: lastCheckout,
+        checkout_blocked: checkoutBlocked,
         billing_period_months: billingPeriodMonths,
         target_payment_provider: "opt_gateway",
         checkout_available: checkoutConfigurationReady(),
@@ -337,6 +350,7 @@ Deno.serve(async (request: Request) => {
       plan: plans[0],
       current_subscription: currentSubscription,
       last_checkout: lastCheckout,
+      checkout_blocked: checkoutBlocked,
       target_payment_provider: "opt_gateway",
       checkout_available: checkoutConfigurationReady(),
       checkout_started: false,
