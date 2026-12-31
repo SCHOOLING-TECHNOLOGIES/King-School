@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { Carte, TitreSection } from "@/components/ks/carte";
 import { Button } from "@/components/ui/button";
-import { obtenirEspaceSaas } from "@/lib/saas.functions";
+import { obtenirCatalogueSaasEcole } from "@/lib/saas-catalog.client";
 import { cn } from "@/lib/utils";
 
 const argent = (minor: number, currency: string) =>
@@ -21,7 +21,7 @@ export function AbonnementPanel() {
   const [periode, setPeriode] = useState<3 | 6 | 12>(3);
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["espace-saas"],
-    queryFn: () => obtenirEspaceSaas(),
+    queryFn: () => obtenirCatalogueSaasEcole(),
   });
 
   if (isPending) {
