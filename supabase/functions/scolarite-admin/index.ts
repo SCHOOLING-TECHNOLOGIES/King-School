@@ -1,4 +1,5 @@
 import { originePermise, originesAutorisees } from "../_shared/inscriptions.ts";
+import { fichePdf, type FichePdfSource } from "../_shared/fiche-pdf.ts";
 import {
   autoriserMutationScolarite,
   estUuidScolarite,
@@ -266,6 +267,239 @@ async function enregistrerPhoto(
   return path;
 }
 
+
+function cheminPhotoScolariteValide(schoolId: string, path: string | null): boolean {
+  if (!path) return true;
+  const parts = path.split("/");
+  return parts.length === 3 && parts[0] === schoolId && parts[1] === "photos" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.jpg$/i.test(parts[2] ?? "");
+}
+
+function cheminDocumentScolariteValide(schoolId: string, path: string): boolean {
+  return path.startsWith(`${schoolId}/`) &&
+    path.length <= 1024 &&
+    !path.startsWith("/") &&
+    !path.includes("//") &&
+    !path.includes("..") &&
+    !path.includes("\\\\") &&
+    /^[A-Za-z0-9_./-]+$/.test(path) &&
+    path.endsWith("/fiche-inscription.pdf");
+}
+
+function nomDossierScolarite(value: string): string {
+  return value.normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "sans-nom";
+}
+
+function urlObjetScolarite(base: string, path: string): URL {
+  return new URL(`${base}/storage/v1/object/dossiers-eleves/${path.split("/").map(encodeURIComponent).join("/")}`);
+}
+
+async function lirePhotoScolarite(
+  base: string,
+  headers: Record<string, string>,
+  schoolId: string,
+  path: string | null,
+): Promise<Uint8Array | null> {
+  if (!path) return null;
+  if (!cheminPhotoScolariteValide(schoolId, path)) throw new ErreurMetier("Chemin de photo invalide.");
+  const response = await fetch(urlObjetScolarite(base, path), {
+    headers,
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) return null;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > 400_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  return bytes;
+}
+
+async function supprimerObjetScolarite(
+  base: string,
+  headers: Record<string, string>,
+  schoolId: string,
+  path: string,
+): Promise<void> {
+  if (!cheminDocumentScolariteValide(schoolId, path) &&
+      !cheminPhotoScolariteValide(schoolId, path)) {
+    throw new ErreurMetier("Chemin Storage invalide.");
+  }
+  const response = await fetch(urlObjetScolarite(base, path), {
+    method: "DELETE",
+    headers,
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok && response.status !== 404) throw new Error(`storage_delete_failed:${response.status}`);
+}
+
+async function rangerFicheScolarite(
+  base: string,
+  headers: Record<string, string>,
+  actor: Actor,
+  studentId: string,
+): Promise<boolean> {
+  let uploadedPath: string | null = null;
+  try {
+    const [students, schools, links] = await Promise.all([
+      readRows<{
+        id: string; matricule: string; nom: string; postnom: string; prenom: string;
+        sexe: "F" | "M" | null; date_naissance: string | null; adresse: string;
+        details: unknown; photo_url: string | null; classe_id: string | null; created_at: string;
+      }>(base, headers, "students", {
+        select: "id,matricule,nom,postnom,prenom,sexe,date_naissance,adresse,details,photo_url,classe_id,created_at",
+        id: `eq.${studentId}`,
+        etablissement_id: `eq.${actor.schoolId}`,
+        limit: "1",
+      }),
+      readRows<{ id: string; nom: string; annee_scolaire: string; actif: boolean }>(
+        base, headers, "etablissements", {
+          select: "id,nom,annee_scolaire,actif",
+          id: `eq.${actor.schoolId}`,
+          limit: "1",
+        },
+      ),
+      readAll<{ parent_user_id: string; lien: string }>(base, headers, "student_parents", {
+        select: "parent_user_id,lien",
+        etablissement_id: `eq.${actor.schoolId}`,
+        student_id: `eq.${studentId}`,
+      }),
+    ]);
+    const student = students[0];
+    const school = schools[0];
+    if (!student || !school?.actif) return false;
+    if (!student.classe_id) return false;
+
+    const classes = await readRows<{
+      id: string; niveau: string; section: string; annee_scolaire: string; archivee: boolean;
+    }>(base, headers, "classes", {
+      select: "id,niveau,section,annee_scolaire,archivee",
+      id: `eq.${student.classe_id}`,
+      etablissement_id: `eq.${actor.schoolId}`,
+      limit: "1",
+    });
+    const classroom = classes[0];
+    if (!classroom) return false;
+
+    const details: Record<string, string> = {};
+    if (student.details && typeof student.details === "object" && !Array.isArray(student.details)) {
+      for (const [key, value] of Object.entries(student.details as Record<string, unknown>)) {
+        if (typeof value === "string") details[key] = value;
+        else if (typeof value === "number" || typeof value === "boolean") details[key] = String(value);
+      }
+    }
+    if (!details.responsableNom && links[0]) {
+      const parents = await readRows<{ id: string; nom: string; telephone: string }>(
+        base, headers, "profiles", {
+          select: "id,nom,telephone",
+          id: `eq.${links[0].parent_user_id}`,
+          limit: "1",
+        },
+      );
+      if (parents[0]) {
+        details.responsableNom = parents[0].nom;
+        details.responsableTelephone = parents[0].telephone;
+        details.responsableLien = links[0].lien;
+      }
+    }
+
+    const fiche: FichePdfSource = {
+      ecole: school.nom,
+      anneeScolaire: classroom.annee_scolaire || school.annee_scolaire,
+      statut: "inscrit",
+      matricule: student.matricule,
+      classe: `${classroom.niveau} ${classroom.section}`,
+      nom: student.nom,
+      postnom: student.postnom ?? "",
+      prenom: student.prenom,
+      sexe: student.sexe,
+      dateNaissance: student.date_naissance,
+      adresse: student.adresse,
+      details,
+      date: student.created_at,
+    };
+    const photo = await lirePhotoScolarite(base, headers, actor.schoolId, student.photo_url);
+    const pdf = await fichePdf(fiche, photo);
+    const safeYear = nomDossierScolarite(fiche.anneeScolaire);
+    const safeClass = nomDossierScolarite(fiche.classe);
+    const safeStudent = `${nomDossierScolarite(student.matricule)}_${nomDossierScolarite(`${student.nom} ${student.postnom} ${student.prenom}`)}`;
+    const path = `${actor.schoolId}/${safeYear}/${safeClass}/${safeStudent}/fiche-inscription.pdf`;
+    if (!cheminDocumentScolariteValide(actor.schoolId, path)) throw new Error("student_fiche_path_invalid");
+
+    const previous = await readAll<{ id: string; chemin: string; classe_id: string }>(
+      base, headers, "documents_eleves", {
+        select: "id,chemin,classe_id",
+        etablissement_id: `eq.${actor.schoolId}`,
+        student_id: `eq.${studentId}`,
+        annee_scolaire: `eq.${fiche.anneeScolaire}`,
+        type: "eq.fiche",
+      },
+    );
+
+    const body = new ArrayBuffer(pdf.byteLength);
+    new Uint8Array(body).set(pdf);
+    const upload = await fetch(urlObjetScolarite(base, path), {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/pdf", "x-upsert": "true" },
+      body,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!upload.ok) throw new Error(`student_fiche_upload_failed:${upload.status}`);
+    uploadedPath = path;
+
+    try {
+      await writeRows(base, headers, "documents_eleves", "POST", {
+        on_conflict: "student_id,classe_id,annee_scolaire,type",
+      }, {
+        etablissement_id: actor.schoolId,
+        student_id: studentId,
+        classe_id: classroom.id,
+        annee_scolaire: fiche.anneeScolaire,
+        type: "fiche",
+        chemin: path,
+        auteur_id: actor.userId,
+        created_at: new Date().toISOString(),
+      }, "resolution=merge-duplicates,return=minimal");
+    } catch (error) {
+      const samePath = previous.some((item) => item.chemin === path);
+      if (!samePath) await supprimerObjetScolarite(base, headers, actor.schoolId, path).catch(() => {});
+      uploadedPath = null;
+      throw error;
+    }
+
+    const oldPaths = [...new Set(previous.map((item) => item.chemin).filter((item) => item !== path))];
+    let allOldObjectsRemoved = true;
+    for (const oldPath of oldPaths) {
+      try {
+        await supprimerObjetScolarite(base, headers, actor.schoolId, oldPath);
+      } catch (error) {
+        allOldObjectsRemoved = false;
+        console.error("SCOLARITE_OLD_FICHE_STORAGE_CLEANUP_PENDING", error instanceof Error ? error.message : "unknown");
+      }
+    }
+    if (allOldObjectsRemoved) {
+      const oldRows = previous.filter((item) => item.chemin !== path);
+      const ids = [...new Set(oldRows.map((item) => item.id))];
+      if (ids.length) {
+        await writeRows(base, headers, "documents_eleves", "DELETE", {
+          etablissement_id: `eq.${actor.schoolId}`,
+          id: inFilter(ids),
+        });
+      }
+    }
+
+    uploadedPath = null;
+    return true;
+  } catch (error) {
+    if (uploadedPath) {
+      // Ne pas supprimer un objet qui peut déjà être la fiche en place après un upsert.
+      console.error("SCOLARITE_FICHE_CLEANUP_REQUIRES_REVIEW", error instanceof Error ? error.message : "unknown");
+    }
+    console.error("SCOLARITE_FICHE_PDF_NOT_STORED", error instanceof Error ? error.message : "unknown");
+    return false;
+  }
+}
+
 async function creerClasse(
   base: string,
   headers: Record<string, string>,
@@ -457,7 +691,8 @@ async function creerEleve(
     await supprimerPhoto(base, headers, actor.schoolId, photo);
     throw error;
   }
-  return { id: studentId, matricule, rangee: false };
+  const rangee = await rangerFicheScolarite(base, headers, actor, studentId);
+  return { id: studentId, matricule, rangee };
 }
 
 async function creerMatiere(
@@ -575,7 +810,8 @@ async function modifierEleve(
   if (!updated.length) throw new ErreurMetier("La fiche élève a changé entre-temps. Actualisez la page.");
   await journaliser(base, headers, actor, "Fiche élève modifiée",
     `${value.nom} ${value.prenom}`, values, previous);
-  return { rangee: false };
+  const rangee = await rangerFicheScolarite(base, headers, actor, value.eleveId);
+  return { rangee };
 }
 
 async function changerClasseEleve(
@@ -640,7 +876,8 @@ async function changerClasseEleve(
     { classeId: nextClass.id, motif: value.motif.trim() },
     { classeId: previousClassId },
   );
-  return { rangee: false };
+  const rangee = await rangerFicheScolarite(base, headers, actor, student.id);
+  return { rangee };
 }
 
 Deno.serve(async (request: Request) => {
