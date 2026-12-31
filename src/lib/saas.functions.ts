@@ -49,6 +49,7 @@ export type ModeAccesProduit = { mode: "gratuit" | "abonne" };
 
 type CatalogueResponse = {
   active_student_count: number;
+  pricing_available?: boolean;
   plan?: {
     plan_id: string;
     plan_code: string;
@@ -99,8 +100,14 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
       }
 
       const resultat = data as CatalogueResponse | null;
-      if (!resultat?.plan || !Number.isSafeInteger(resultat.active_student_count)) {
+      if (!resultat || !Number.isSafeInteger(resultat.active_student_count) || resultat.active_student_count < 0) {
         throw new ErreurMetier("La réponse du catalogue Supabase est invalide.");
+      }
+      if (resultat.pricing_available === false) {
+        return { effectifActif: resultat.active_student_count, offre: null };
+      }
+      if (!resultat.plan) {
+        throw new ErreurMetier("Le catalogue n'a retourné aucun plan tarifaire.");
       }
 
       const plan = resultat.plan;
@@ -136,7 +143,7 @@ export const obtenirEspaceSaas = createServerFn({ method: "GET" })
     }
 
     return {
-      offres: reponses.map((r) => r.offre),
+      offres: reponses.flatMap((r) => r.offre ? [r.offre] : []),
       abonnement: null,
       historique: [],
       quotas: [],
