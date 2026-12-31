@@ -8,7 +8,7 @@ import { Carte } from "@/components/ks/carte";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Alerte } from "@/components/ks/page-publique";
 import { Button } from "@/components/ui/button";
-import { genererFiches, lireDocument, listerDossierClasse } from "@/lib/dossiers.functions";
+import { genererFiches, lireDocument, listerDossierClasse } from "@/lib/dossiers-client";
 import { telechargerPdf } from "@/lib/fichiers";
 import type { ClasseListe } from "@/lib/scolarite-queries";
 
