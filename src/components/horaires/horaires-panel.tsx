@@ -8,7 +8,7 @@ import { Carte, TitreSection } from "@/components/ks/carte";
 import { Champ, ChampListe } from "@/components/ks/champ";
 import { EtatVide } from "@/components/ks/etat-vide";
 import { Button } from "@/components/ui/button";
-import { listerClasses, listerMatieres } from "@/lib/scolarite.functions";
+import { listerClasses, listerMatieres } from "@/lib/scolarite-queries";
 import { definirHoraire, listerHoraires, supprimerHoraire } from "@/lib/horaires.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 
