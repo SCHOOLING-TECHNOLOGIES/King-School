@@ -94,7 +94,15 @@ Deno.serve(async (request: Request) => {
       !methods || !validReturnUrl(returnUrl) || feesPaidBy !== "customer" || !webhookConfigured) {
     return reply({ error: "opt_gateway_test_configuration_incomplete" }, 503, origin);
   }
-  if (cancelUrl && !validReturnUrl(cancelUrl)) return reply({ error: "invalid_return_configuration" }, 503, origin);
+  const returnOrigin = new URL(returnUrl).origin;
+  if (!allowedOrigins().includes(returnOrigin)) {
+    return reply({ error: "return_origin_not_allowlisted" }, 503, origin);
+  }
+  if (cancelUrl) {
+    if (!validReturnUrl(cancelUrl) || new URL(cancelUrl).origin !== returnOrigin) {
+      return reply({ error: "invalid_return_configuration" }, 503, origin);
+    }
+  }
 
   let intentId: string | null = null;
   const quarantineIntent = async (failureCode: string) => {
