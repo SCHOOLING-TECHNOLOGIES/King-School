@@ -61,6 +61,63 @@ type CatalogueResponse = {
   };
 };
 
+const STATUTS_ABONNEMENT = new Set(["trial", "active", "past_due"]);
+const STATUTS_TENTATIVE = new Set([
+  "created",
+  "checkout_created",
+  "succeeded",
+  "failed",
+  "expired",
+  "cancelled",
+  "review_required",
+]);
+
+function lireEtatFacturation(resultat: CatalogueResponse): Pick<CatalogueSaasEcole, "abonnementActif" | "derniereTentative"> {
+  let abonnementActif: AbonnementSaasActif | null = null;
+  if (resultat.current_subscription) {
+    const item = resultat.current_subscription;
+    if (
+      !STATUTS_ABONNEMENT.has(item.status) ||
+      typeof item.current_period_end !== "string" ||
+      Number.isNaN(Date.parse(item.current_period_end)) ||
+      typeof item.plan_name !== "string" ||
+      !item.plan_name.trim() ||
+      ![3, 6, 12].includes(item.billing_period_months)
+    ) {
+      throw new Error("L’état de l’abonnement retourné par Supabase est invalide.");
+    }
+    abonnementActif = {
+      statut: item.status,
+      finPeriode: item.current_period_end,
+      nomFormule: item.plan_name,
+      periodeMois: item.billing_period_months,
+    };
+  }
+
+  let derniereTentative: DerniereTentativeSaas | null = null;
+  if (resultat.last_checkout) {
+    const item = resultat.last_checkout;
+    if (
+      !STATUTS_TENTATIVE.has(item.status) ||
+      ![3, 6, 12].includes(item.billing_period_months) ||
+      typeof item.created_at !== "string" ||
+      Number.isNaN(Date.parse(item.created_at)) ||
+      (item.expires_at !== null &&
+        (typeof item.expires_at !== "string" || Number.isNaN(Date.parse(item.expires_at))))
+    ) {
+      throw new Error("L’état de la dernière tentative de paiement est invalide.");
+    }
+    derniereTentative = {
+      statut: item.status,
+      periodeMois: item.billing_period_months,
+      creeLe: item.created_at,
+      expireLe: item.expires_at,
+    };
+  }
+
+  return { abonnementActif, derniereTentative };
+}
+
 export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: string): Promise<CatalogueSaasEcole> => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) {
     throw new Error("Aucun établissement actif n’est sélectionné.");
@@ -96,18 +153,7 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
       return {
         effectifActif: resultat.active_student_count,
         checkoutAvailable: resultat.checkout_available === true,
-        abonnementActif: resultat.current_subscription ? {
-          statut: resultat.current_subscription.status,
-          finPeriode: resultat.current_subscription.current_period_end,
-          nomFormule: resultat.current_subscription.plan_name,
-          periodeMois: resultat.current_subscription.billing_period_months,
-        } satisfies AbonnementSaasActif : null,
-        derniereTentative: resultat.last_checkout ? {
-          statut: resultat.last_checkout.status,
-          periodeMois: resultat.last_checkout.billing_period_months,
-          creeLe: resultat.last_checkout.created_at,
-          expireLe: resultat.last_checkout.expires_at,
-        } satisfies DerniereTentativeSaas : null,
+        ...lireEtatFacturation(resultat),
         offre: null,
       };
     }
@@ -129,18 +175,7 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
     return {
       effectifActif: resultat.active_student_count,
       checkoutAvailable: resultat.checkout_available === true,
-      abonnementActif: resultat.current_subscription ? {
-        statut: resultat.current_subscription.status,
-        finPeriode: resultat.current_subscription.current_period_end,
-        nomFormule: resultat.current_subscription.plan_name,
-        periodeMois: resultat.current_subscription.billing_period_months,
-      } satisfies AbonnementSaasActif : null,
-      derniereTentative: resultat.last_checkout ? {
-        statut: resultat.last_checkout.status,
-        periodeMois: resultat.last_checkout.billing_period_months,
-        creeLe: resultat.last_checkout.created_at,
-        expireLe: resultat.last_checkout.expires_at,
-      } satisfies DerniereTentativeSaas : null,
+      ...lireEtatFacturation(resultat),
       offre: {
         id: plan.plan_id,
         code: plan.plan_code,
