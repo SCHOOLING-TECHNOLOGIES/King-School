@@ -36,7 +36,7 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231104539 | opt_gateway_checkout_intents_and_webhooks |
 | 20261231104919 | opt_checkout_single_pending_refunds_and_replay |
 | 20261231104933 | fix_opt_gateway_checkout_safety |
-| 20261231105418 | opt_refund_manual_review_no_auto_cancel |
+| 20261231105418 | opt_refund_manual_review_no_auto_cancel |\n| 20261231105631 | opt_checkout_quarantine_uncertain_provider_response |
 | 20261231105631 | opt_checkout_quarantine_uncertain_provider_response |
 
 ## Production — 14 versions enregistrées
@@ -69,7 +69,7 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 | 20261231104539 | opt_gateway_checkout_intents_and_webhooks | Table d'intents/RPC school-only au Lab ; candidat Production, non appliqué |
 | 20261231104919 | opt_checkout_single_pending_refunds_and_replay | Expiration 60 min et index un intent ouvert par école ; fichier source reconstruit à partir des effets vérifiés du journal Lab |
 | 20261231104933 | fix_opt_gateway_checkout_safety | Regex URL, expiration, verrou par école et garde-fous de checkout ; candidat Production, non appliqué |
-| 20261231105418 | opt_refund_manual_review_no_auto_cancel | Refund = transaction refunded et revue manuelle, sans annulation automatique des données/abonnement ; source restaurée depuis la définition live Lab |
+| 20261231105418 | opt_refund_manual_review_no_auto_cancel | Refund = transaction refunded et revue manuelle, sans annulation automatique des données/abonnement ; source restaurée depuis la définition live Lab |\n| 20261231105631 | opt_checkout_quarantine_uncertain_provider_response | RPC service_role pour mettre une réponse fournisseur incertaine en revue et bloquer les doubles demandes ; non appliquée en Production |
 | 20261231105631 | opt_checkout_quarantine_uncertain_provider_response | RPC service_role qui met en revue manuelle une intention après réponse fournisseur incertaine, pour éviter une deuxième session automatique ; candidat Production non appliqué |
 
 ## Écarts et garde-fous
@@ -106,3 +106,12 @@ Cet inventaire est un export des journaux `supabase_migrations.schema_migrations
 - Test transactionnel post-correctif : un succès crée une souscription, le rejeu du même événement est idempotent, le remboursement passe en revue manuelle et conserve l'abonnement actif, un deuxième checkout école est refusé, un échec n'active rien, et un montant divergent est mis en quarantaine.
 - Après ROLLBACK : `ks3_checkout_intents=0`, souscriptions OPT=0, transactions OPT=0, reçus OPT=0.
 - Migrations Production correspondantes dans PR #8 uniquement ; non appliquées en Production.
+
+
+## Quarantaine checkout — migration 20261231105631
+
+- RPC `ks3_mark_checkout_intent_review(uuid,text)` en `SECURITY DEFINER`, EXECUTE uniquement `service_role`.
+- En cas de délai réseau, réponse provider incertaine, réponse invalide, montant divergent ou échec d'enregistrement de session, `saas-checkout` place l'intent en `review_required`.
+- La procédure bloque une deuxième demande au niveau de l'école tant que l'intent incertain n'a pas été revu. Cela évite un double paiement si OPT a créé une session mais que la réponse a été perdue.
+- Test SQL transactionnel : intent créé, marqué `provider_request_uncertain`, deuxième checkout refusé ; rollback exécuté et zéro intent résiduel.
+- Migration appliquée au Lab uniquement, source candidate dans PR #8, Production inchangée.
