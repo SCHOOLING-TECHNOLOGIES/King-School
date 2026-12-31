@@ -44,6 +44,8 @@ jobs:
         run: node --check scripts/check-no-legacy-convocations-horaires-imports.mjs
       - name: Vérifier l'absence de handlers TanStack dans src
         run: node scripts/check-no-tanstack-server-functions.mjs
+      - name: Auditer les derniers imports TanStack Start et modules serveur
+        run: node scripts/audit-start-runtime.mjs
       - name: Vérifier l'absence d'import des handlers non provisionnés
         run: node scripts/check-no-legacy-convocations-horaires-imports.mjs
       - name: Vérifier l'absence des anciens modules TanStack résultats/bulletins
