@@ -90,3 +90,75 @@ Les plans sont un catalogue tarifaire de référence, pas des abonnements souscr
 - L'effectif réel reste compté côté serveur ; zéro élève actif ne produit aucun plan.
 - CI #160 et #163 : SUCCESS — Deno des deux Edge Functions, 106 tests unitaires, build et scan des assets navigateur.
 - La recette HTTP Auth réelle de l'Edge Function n'est pas encore passée : le compte de test et le secret Lab doivent être configurés dans l'environnement GitHub `king-school-lab-e2e`. Aucun paiement/checkout n'a été lancé.
+
+
+# Recette OPT Gateway — Security Lab
+
+Date : 31 décembre 2026  
+Projet : `rwlauafxswyuxwortzeo` (Free)  
+Environnement externe : aucun appel OPT Gateway exécuté ; secrets marchands absents.
+
+## Fonctions déployées
+
+| Fonction | État | Version | JWT Supabase | SHA du bundle |
+|---|---|---:|---|---|
+| `saas-checkout` | ACTIVE | 1 | requis | `b3620fcdda0ed5bb3ef64321e8a0a054be1b813b159b14d5e415fe16788b1638` |
+| `saas-opt-webhook` | ACTIVE | 1 | non, HMAC requis | `8014c887788d594d596396e709a965721a1584ae54f38232dc0266b354991286` |
+
+Les deux sources servies et leurs fichiers `_shared/optgateway.ts` ont été relus depuis Supabase et comparés aux fichiers GitHub : correspondance exacte.
+
+## Sécurité du checkout
+
+- `saas-checkout` accepte une session uniquement si la clé commence par `sk_test_`; une clé `sk_live_` ne satisfait pas le contrôle.
+- Elle attend `OPTGATEWAY_WEBHOOK_SECRET=whsec_...`, `OPTGATEWAY_METHODS`, `KS_SAAS_RETURN_URL` HTTPS et `OPTGATEWAY_FEES_PAID_BY=customer`.
+- Vérifie l'utilisateur JWT via Supabase Auth puis appelle `ks3_create_checkout_intent` avec école, période et request ID. Le montant est recalculé côté serveur depuis l'effectif actif ; le client ne peut pas imposer le tarif.
+- Utilise le checkout hébergé OPT Gateway, avec référence unique, méthodes autorisées, retour HTTPS et expiration 60 minutes. La réponse fournisseur est comparée au montant, à la devise, à la référence et à l'origine/chemin de checkout officiel avant d'attacher la session.
+- Le mode est fail-closed : aucun secret n'est actuellement configuré ; le handler répond 503. Aucune requête externe ne fut envoyée.
+
+## Sécurité du webhook
+
+- `saas-opt-webhook` utilise le corps brut, l'en-tête `OPTGateway-Signature`, HMAC-SHA256, et refuse les signatures dont le timestamp dépasse 300 secondes.
+- Rejette les identifiants d'événement invalides, les références hors préfixe `KS-`, les montants non valides ou une devise différente d'USD.
+- Hash SHA-256 du corps et identifiant d'événement forment la clé de déduplication ; si Supabase ne répond pas, la fonction retourne 503 pour permettre au prestataire de retenter.
+- Une redirection navigateur ne crée jamais d'abonnement. Seul l'événement signé, vérifié et rapproché peut activer le plan.
+- Un remboursement validé n'annule pas automatiquement le compte ou l'abonnement scolaire : transaction marquée `refunded`, intent `review_required`, revue humaine.
+
+## Test SQL transactionnel
+
+1. Préfet actif trouvé dans le Lab.
+2. `ks3_create_checkout_intent` : intent school-only créé sur base de l'effectif SQL.
+3. `ks3_attach_opt_checkout_session` : session synthétique rattachée à une URL OPT officielle.
+4. `checkout.session.completed` : abonnement créé, transaction `succeeded`.
+5. Même événement rejoué : marqué duplicate, aucun second abonnement.
+6. `payment.refunded` : résultat `refund_manual_review`, transaction `refunded`, intent `review_required`, abonnement conservé en `active` en attendant un arbitrage humain.
+7. `ROLLBACK` exécuté.
+
+Relecture après rollback :
+- `ks3_checkout_intents` : 0 ;
+- abonnements : 0 ;
+- transactions OPT Gateway : 0 ;
+- reçus webhook OPT : 0 ;
+- catalogue actif : 9 plans.
+
+Le test ne simule pas de clé fournisseur, n'appelle pas un serveur OPT Gateway et n'essaie pas de créer un paiement externe.
+
+## Tests Deno et CI
+
+- `supabase/functions/_shared/optgateway.test.ts` : parseur montant mineur USD, signature HMAC correcte, corps altéré, timestamp périmé, secret erroné, header dupliqué et mal formé.
+- CI #183 (PR #6) et #184 (PR #8) : SUCCESS. Deno check checkout/webhook, tests helper, tests app, build et scan des secrets navigateur.
+- E2E HTTP authentifié vers Supabase reste indépendant et bloque avant le premier handler en l'absence du secret GitHub `SUPABASE_SERVICE_ROLE_KEY` de l'environnement `king-school-lab-e2e`.
+
+## Secrets requis dans Supabase Dashboard
+
+À ajouter directement dans Supabase > Edge Functions > Secrets, jamais dans GitHub, Vercel, `VITE_*` ou le chat :
+- `OPTGATEWAY_KEY` : clé sandbox `sk_test_...` ;
+- `OPTGATEWAY_WEBHOOK_SECRET` : `whsec_...` ;
+- `OPTGATEWAY_METHODS` : JSON contenant uniquement des méthodes réellement activées sur le compte ;
+- `OPTGATEWAY_FEES_PAID_BY=customer` : seulement après confirmation dans les paramètres du compte marchand ;
+- `KS_SAAS_RETURN_URL` : URL HTTPS du futur front-end stable ;
+- `KS_SAAS_CANCEL_URL` : facultative, HTTPS ;
+- `KS_ALLOWED_ORIGINS` : origine exacte du futur front-end.
+
+La grille OPT Gateway indique des frais différents suivant le moyen de paiement ; ne pas inventer un taux moyen. Les frais doivent rester à la charge du payeur conformément au contrat KING SCHOOL et aux paramètres réels du compte marchand. Aucun test externe ne peut être lancé tant que le compte marchand et les secrets ne sont pas configurés.
+
+Documentation officielle consultée : https://docs.optgateway.com/ et https://docs.optgateway.com/tarifs.
