@@ -328,7 +328,7 @@ async function calculerPeriode(
   const notes = await fetchNotes(base, headers, schoolId, evaluations);
   return calculerBulletinPeriodePublic({
     anneeScolaire: period.annee_scolaire,
-    trimestre: period.trimestre,
+    trimestre: Number(period.trimestre) as 1 | 2 | 3,
     publiee: period.publiee,
     eleves: students,
     matieres: subjects,
@@ -342,7 +342,7 @@ async function listerClasses(
   actor: Actor,
 ): Promise<unknown[]> {
   const subjects = actor.role === "prof"
-    ? await selectAll<Array<{ classe_id: string }> extends (infer T)[] ? T : never>(cfg.base, cfg.headers, "matieres", {
+    ? await selectAll<{ classe_id: string }>(cfg.base, cfg.headers, "matieres", {
       select: "classe_id",
       etablissement_id: `eq.${actor.schoolId}`,
       professeur_id: `eq.${actor.id}`,
@@ -664,6 +664,7 @@ async function enregistrerNotes(
   }
   const entries=data.notes as {eleveId:string;valeur:number|null}[];
   const ids=entries.map(x=>x.eleveId);
+  if (!ids.length) return {ok:true,nombre:0};
   const [students,previous]=await Promise.all([
     selectAll<{id:string}>(cfg.base,cfg.headers,"students",{
       select:"id",etablissement_id:`eq.${actor.schoolId}`,classe_id:`eq.${ev.classe_id}`,
@@ -816,24 +817,16 @@ async function actionAnnual(
     order:"trimestre.asc"
   });
   if(periods.length!==3||[1,2,3].some(q=>!periods.some(p=>Number(p.trimestre)===q)))return null;
-  const bullets:BulletinPeriodePublic[]=[];
+  const bulletins:BulletinPeriodePublic[]=[];
   for(const q of [1,2,3]){
     const p=periods.find(x=>Number(x.trimestre)===q)!;
-    const b=await actionBulletin(cfg,{...actor,role:actor.role==="prof"?"prof":"dir"},classId,p.id);
+    const b=await calculerPeriode(cfg.base,cfg.headers,actor.schoolId,classId,p.id);
     if(!b)return null;
-    bullets.push(b);
+    bulletins.push(b);
   }
+  const annual=calculerBulletinAnnuelPublic(year,bulletins);
+  if(!annual)return null;
   if(actor.role==="prof"){
-    // The annual helper requires the full class to derive ranks. Rebuild as a teacher-specific view with ranks disabled.
-    const fullBullets:BulletinPeriodePublic[]=[];
-    for(const q of [1,2,3]){
-      const p=periods.find(x=>Number(x.trimestre)===q)!;
-      const b=await calculerPeriode(cfg.base,cfg.headers,actor.schoolId,classId,p.id);
-      if(!b)return null;
-      fullBullets.push(b);
-    }
-    const annual=calculerBulletinAnnuelPublic(year,fullBullets);
-    if(!annual)return null;
     const assigned=await selectAll<{id:string}>(cfg.base,cfg.headers,"matieres",{
       select:"id",etablissement_id:`eq.${actor.schoolId}`,classe_id:`eq.${classId}`,professeur_id:`eq.${actor.id}`
     });
@@ -845,9 +838,8 @@ async function actionAnnual(
         complet:matieres.length>0&&matieres.every(m=>m.complet)};
     });
     annual.rangsDisponibles=false;
-    return annual;
   }
-  return calculerBulletinAnnuelPublic(year,bullets);
+  return annual;
 }
 
 async function parentPublished(
