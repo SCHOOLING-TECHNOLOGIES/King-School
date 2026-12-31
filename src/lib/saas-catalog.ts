@@ -29,6 +29,7 @@ export interface CatalogueSaasEcole {
   offres: OffreSaasCatalogue[];
   effectifActif: number;
   checkoutAvailable: boolean;
+  checkoutBlocked: boolean;
   abonnementActif: AbonnementSaasActif | null;
   derniereTentative: DerniereTentativeSaas | null;
 }
@@ -36,6 +37,7 @@ export interface CatalogueSaasEcole {
 type CatalogueResponse = {
   active_student_count: number;
   checkout_available?: boolean;
+  checkout_blocked?: boolean;
   pricing_available?: boolean;
   current_subscription?: {
     status: "trial" | "active" | "past_due";
@@ -153,6 +155,7 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
       return {
         effectifActif: resultat.active_student_count,
         checkoutAvailable: resultat.checkout_available === true,
+        checkoutBlocked: resultat.checkout_blocked === true,
         ...lireEtatFacturation(resultat),
         offre: null,
       };
@@ -175,6 +178,7 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
     return {
       effectifActif: resultat.active_student_count,
       checkoutAvailable: resultat.checkout_available === true,
+      checkoutBlocked: resultat.checkout_blocked === true,
       ...lireEtatFacturation(resultat),
       offre: {
         id: plan.plan_id,
@@ -202,6 +206,7 @@ export const obtenirCatalogueSaasEcole = createClientOnlyFn(async (schoolId: str
     offres: reponses.flatMap((reponse) => reponse.offre ? [reponse.offre] : []),
     effectifActif: reponses[0]?.effectifActif ?? 0,
     checkoutAvailable: reponses[0]?.checkoutAvailable ?? false,
+    checkoutBlocked: reponses[0]?.checkoutBlocked ?? false,
     abonnementActif: reponses[0]?.abonnementActif ?? null,
     derniereTentative: reponses[0]?.derniereTentative ?? null,
   };
