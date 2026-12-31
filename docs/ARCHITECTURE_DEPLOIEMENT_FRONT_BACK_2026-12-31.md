@@ -23,7 +23,7 @@ Date de décision : 31 décembre 2026
 
 ### Supabase
 
-- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 28 migrations ; quatre Edge Functions actives : `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3. Le webhook est public avec vérification HMAC ; les trois autres exigent un JWT Supabase.
+- Security Lab Free : `rwlauafxswyuxwortzeo`, 35 tables, 30 migrations ; quatre Edge Functions actives : `quota-gate` v3, `saas-catalog` v4, `saas-checkout` v2 et `saas-opt-webhook` v3. Le webhook est public avec vérification HMAC ; les trois autres exigent un JWT Supabase.
 - Production : `movysiygwvockkgxamof`, 30 tables, 14 migrations ; une ancienne `quota-gate` v1 y est active (JWT requis), avec l'ancien chemin Parent et rôle Préfet seulement. `saas-catalog`, `saas-checkout` et `saas-opt-webhook` n'y sont pas déployées. Les quatre fonctions mises à jour sont candidates dans PR #8.
 - La branche Supabase liée `main` reste `MIGRATIONS_FAILED`.
 - La table de migrations Production n'a reçu aucune migration candidate PR #8. L'enum `app_role` n'inclut pas encore `admin`/`minedu_admin`, `roles_attribues` est absente et `matieres.domaine` manque ; ces deux migrations préalables sont maintenant dans PR #8. `user_roles` contenait zéro ligne au dernier contrôle.
@@ -98,3 +98,13 @@ Production possède une fonction `quota-gate` v1 active, non créée par ce chan
 - le RPC Production autorise encore les deux audiences ; les six définitions de quota Production sont toutefois toutes `school`, sans plan ni usage.
 
 L'enum Production manque `admin` et `minedu_admin`, la table `roles_attribues` et la colonne `matieres.domaine`. PR #8 contient les deux migrations préalables (61228, 61409), les migrations SaaS/quota/OPT et les quatre Edge Functions sources. Elles sont candidates, non appliquées. Il faut résoudre la Preview `main` avant tout déploiement. Ne pas mettre à niveau `quota-gate` seule : son nouveau contrat dépend de ces migrations.
+
+
+## Mise à jour du checkout OPT et de la visibilité RLS — 31 décembre 2026
+
+- Deux migrations supplémentaires ont été exécutées uniquement au Lab : `20261231110956_opt_school_billing_read_scope` et `20261231111151_add_checkout_intent_fk_indexes`. Le Lab compte désormais 30 migrations ; Production reste à 14.
+- Les abonnements et transactions ne sont plus lisibles par Parent. Le payeur d'école actif (Préfet `dir` ou DA `admin`) peut lire les données de facturation de son établissement ; aucun droit de modification direct n'est accordé à authenticated.
+- Trois index checkout FK ont été ajoutés au Lab. L'Advisor des FK est passé de 8 à 5 alertes ; les cinq restantes correspondent aux index composites inversés conservés sans doublon.
+- Test SQL multi-écoles : création de deux intentions, idempotence, session attachée, confirmation, rejeu, remboursement en revue manuelle et montant divergent mis en quarantaine ; rollback complet et zéro résidu.
+- Les sources des quatre Edge Functions actives et du helper HMAC ont été comparées octet pour octet aux fichiers servis par Supabase ; correspondance confirmée.
+- Les clés OPT test et webhook n'ont pas été ajoutées ; aucune requête externe ni paiement n'a été envoyé.
