@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Carte, TitreSection } from "@/components/ks/carte";
 import { Button } from "@/components/ui/button";
 import { telechargerCsv } from "@/lib/export-csv";
-import { obtenirStatistiquesMinistere, type GroupeAnonyme } from "@/lib/ministere.functions";
+import { obtenirStatistiquesMinistere, type GroupeAnonymeMinistere } from "@/lib/ministere-catalog";
 
 const nombre = (n: number) => new Intl.NumberFormat("fr-FR").format(n);
 const NIVEAUX = ["Maternelle", "Primaire", "EB", "CTEB", "Humanités"];
@@ -23,7 +23,7 @@ function Chiffre({ libelle, valeur }: { libelle: string; valeur: string }) {
   );
 }
 
-function Repartition({ titre, groupes, detail }: { titre: string; groupes: (GroupeAnonyme & { ecoles?: number })[]; detail?: boolean }) {
+function Repartition({ titre, groupes, detail }: { titre: string; groupes: Array<GroupeAnonymeMinistere & { ecoles?: number }>; detail?: boolean }) {
   const max = Math.max(1, ...groupes.map((g) => g.eleves ?? 0));
   return (
     <Carte className="md:p-4">
@@ -61,18 +61,18 @@ export function StatistiquesPanel() {
     queryFn: () => obtenirStatistiquesMinistere(),
   });
   if (isPending) return <p className="text-sm text-muted-foreground">Calcul des statistiques…</p>;
-  if (isError || !data.ok) {
+  if (isError || !data) {
     return (
       <Carte>
-        <p role="alert" className="text-sm text-bad">{data && !data.ok ? data.erreur : "Les statistiques n'ont pas pu être chargées."}</p>
+        <p role="alert" className="text-sm text-bad">Les statistiques Ministère ne sont pas activées ou ne sont pas disponibles. L'accès restera fermé jusqu'à la validation institutionnelle.</p>
         <Button variant="outline" onClick={() => void refetch()}>Réessayer</Button>
       </Carte>
     );
   }
-  const s = data.statistiques;
+  const s = data;
   const parNiveau = [...s.parNiveau].sort((a, b) => rangNiveau(a.nom) - rangNiveau(b.nom));
   function exporter() {
-    const ligne = (groupe: string, g: GroupeAnonyme) => [groupe, g.nom || "Ensemble", g.eleves ?? "Moins de 5", g.filles ?? "Masqué", g.garcons ?? "Masqué"];
+    const ligne = (groupe: string, g: GroupeAnonymeMinistere) => [groupe, g.nom || "Ensemble", g.eleves ?? "Masqué (< 5)", g.filles ?? "Masqué", g.garcons ?? "Masqué"];
     telechargerCsv("statistiques-scolaires", ["Groupe", "Nom", "Élèves", "Filles", "Garçons"], [
       ligne("Total", s.total),
       ...s.parVille.map((g) => ligne("Ville", g)),
@@ -93,10 +93,10 @@ export function StatistiquesPanel() {
       </div>
       <Carte flush>
         <dl className="grid grid-cols-2 tab:grid-cols-5">
-          <Chiffre libelle="Élèves" valeur={s.total.eleves === null ? "< 5" : nombre(s.total.eleves)} />
-          <Chiffre libelle="Écoles" valeur={nombre(s.ecoles)} />
-          <Chiffre libelle="Classes" valeur={nombre(s.classes)} />
-          <Chiffre libelle="Enseignants" valeur={nombre(s.enseignants)} />
+          <Chiffre libelle="Élèves" valeur={s.total.eleves === null ? "Masqué (< 5)" : nombre(s.total.eleves)} />
+          <Chiffre libelle="Écoles" valeur={s.ecoles === null ? "Masqué (< 5)" : nombre(s.ecoles)} />
+          <Chiffre libelle="Classes" valeur={s.classes === null ? "Masqué (< 5)" : nombre(s.classes)} />
+          <Chiffre libelle="Enseignants" valeur={s.enseignants === null ? "Masqué (< 5)" : nombre(s.enseignants)} />
           <Chiffre libelle="Présence sur 30 jours" valeur={s.presence === null ? "—" : `${nombre(s.presence)} %`} />
         </dl>
         <p className="border-t border-border px-3 py-2.5 text-sm md:px-4">
