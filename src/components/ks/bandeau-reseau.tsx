@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { useEnLigne } from "@/hooks/use-en-ligne";
 import { useEspaceTemporaire } from "@/hooks/use-espace-temporaire";
 import { compterSaisiesExpirees, modifierActionTemporaire } from "@/lib/mode-temporaire";
-import { enregistrerNotes } from "@/lib/resultats.functions";
+import { enregistrerNotes } from "@/lib/resultats-admin";
 import type { Role } from "@/lib/roles";
-import { creerEleve } from "@/lib/scolarite.functions";
+import { creerEleve } from "@/lib/scolarite-admin";
 import { decrireSaisie, retirerSaisie, ROLES_SAISIE_HORS_LIGNE, saisiesEnAttente, synchroniserSaisies } from "@/lib/synchronisation";
 import { cn } from "@/lib/utils";
 import { creerSessionAppel, enregistrerPresences, listerSessionsAppel } from "@/lib/vie-scolaire.functions";
@@ -26,8 +26,6 @@ export function BandeauReseau({ userId, role, etablissementId }: { userId: strin
   const [ouvert, setOuvert] = useState(false);
   const enCours = useRef(false);
   const [expirees] = useState(() => compterSaisiesExpirees(userId));
-  const eleve = useServerFn(creerEleve);
-  const notes = useServerFn(enregistrerNotes);
   const appel = useServerFn(creerSessionAppel);
   const appels = useServerFn(listerSessionsAppel);
   const presences = useServerFn(enregistrerPresences);
@@ -41,8 +39,8 @@ export function BandeauReseau({ userId, role, etablissementId }: { userId: strin
     enCours.current = true;
     try {
       const travail = () => synchroniserSaisies(userId, role, {
-        creerEleve: (data) => eleve({ data }),
-        enregistrerNotes: (data) => notes({ data }),
+        creerEleve: (data) => creerEleve({ data }),
+        enregistrerNotes: (data) => enregistrerNotes({ data }),
         creerAppel: (data) => appel({ data }),
         listerAppels: (classeId) => appels({ data: { classeId } }),
         enregistrerPresences: (data) => presences({ data }),
@@ -60,7 +58,7 @@ export function BandeauReseau({ userId, role, etablissementId }: { userId: strin
     } finally {
       enCours.current = false;
     }
-  }, [userId, role, eleve, notes, appel, appels, presences, queryClient]);
+  }, [userId, role, appel, appels, presences, queryClient]);
 
   useEffect(() => {
     if (!enLigne || !aEnvoyer) return;
