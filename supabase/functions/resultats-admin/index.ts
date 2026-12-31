@@ -1,4 +1,12 @@
 import {
+  actionResultatsAutorisee,
+  colonnesResultatsPourNiveau,
+  datesPeriodeValides,
+  moyennePondereeResultats,
+  notesResultatsValides,
+  uuidResultatsValide,
+} from "../_shared/resultats-admin.ts";
+import {
   APPRECIATIONS,
   calculerBulletins,
   colonnesDe,
@@ -9,13 +17,7 @@ import {
   type Decision,
   type MatiereRdc,
   type ResultatRdc,
-  actionResultatsAutorisee,
-  colonnesResultatsPourNiveau,
-  datesPeriodeValides,
-  moyennePondereeResultats,
-  notesResultatsValides,
-  uuidResultatsValide,
-} from "../_shared/resultats-admin.ts";
+} from "../_shared/bulletin-rdc.ts";
 import {
   calculerBulletinAnnuelPublic,
   calculerBulletinPeriodePublic,
@@ -1198,7 +1200,7 @@ async function genererBulletins(
   for (const student of chosen) {
     const bytes = await bulletinsPdf({
       ...common,
-      eleves: [{ ...student, bulletin: loaded.resultat.eleves[student.id]! }],
+      eleves: [student],
     });
     await uploadBulletin(cfg, actor, classId, loaded.classe.nom, loaded.classe.annee, student, bytes);
   }
@@ -1208,7 +1210,7 @@ async function genererBulletins(
   });
   const combined = await bulletinsPdf({
     ...common,
-    eleves: chosen.map((student) => ({ ...student, bulletin: loaded.resultat.eleves[student.id]! })),
+    eleves: chosen,
   });
   return { nombre: chosen.length, pdf: bytesToBase64(combined) };
 }
@@ -1375,7 +1377,7 @@ async function reglerBulletin(
   }
   await journal(cfg.base, cfg.headers, actor, "Réglages du bulletin modifiés", "École",
     before[0] ?? {},
-    { province, commune, code, classeId, domaines: domainInput });
+    { province, commune, code, classeId: classId, domaines: domainInput });
   return { ok: true };
 }
 
