@@ -28,26 +28,23 @@ jobs:
     timeout-minutes: 30
     environment: king-school-lab-e2e
     env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      # Valeurs publiques Supabase : aucune donnée privée ou clé administrative.
+      SUPABASE_URL: https://rwlauafxswyuxwortzeo.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_cAU7_jYHUlWgjW0YJ9dGFw_c-aPafBp
+      # La seule valeur à configurer comme secret dans l'environnement GitHub.
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_URL: https://rwlauafxswyuxwortzeo.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_cAU7_jYHUlWgjW0YJ9dGFw_c-aPafBp
       KS_E2E_BASE_URL: http://127.0.0.1:4173
       KS_E2E_RESULT_PATH: /tmp/king-school-e2e-result.json
       PLAYWRIGHT_REQUIRE_BASE: /tmp/ks-playwright/package.json
     steps:
-      - name: Vérifier les secrets et l'URL du seul Lab autorisé
+      - name: Vérifier le secret serveur et la cible du Lab
         shell: bash
         run: |
           set -euo pipefail
-          missing=()
-          [[ -n "$SUPABASE_URL" ]] || missing+=("SUPABASE_URL")
-          [[ -n "$SUPABASE_PUBLISHABLE_KEY" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY")
-          [[ -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || missing+=("SUPABASE_SERVICE_ROLE_KEY")
-
-          if [[ "${#missing[@]}" -gt 0 ]]; then
-            echo "::error::E2E HTTP impossible : secrets manquants dans l'environnement king-school-lab-e2e : ${missing[*]}."
+          if [[ -z "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
+            echo "::error::Secret manquant dans l'environnement king-school-lab-e2e : SUPABASE_SERVICE_ROLE_KEY. Aucun test HTTP n'a été lancé."
             exit 1
           fi
 
