@@ -290,7 +290,7 @@ async function repondre(
   if (subject === "absences") {
     const p = await perimetre(base, headers, actor);
     const tab = actor.role === "prof" ? "appel" :
-      ["dir", "direction", "surv"].includes(actor.role) ? "presences" : undefined;
+      ["dir", "direction", "disc"].includes(actor.role) ? "presences" : undefined;
     const sessions = await readAll<{ id: string; classe_id: string; periode: number }>(
       base, headers, "sessions_appel", {
         select: "id,classe_id,periode",
