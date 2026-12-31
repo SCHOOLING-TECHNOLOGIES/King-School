@@ -72,3 +72,11 @@ La migration contient également un bloc transactionnel qui contrôle :
 | `ks3_flexmobile_webhook_receipts` | 0 |
 
 Les plans sont un catalogue tarifaire de référence, pas des abonnements souscrits. Aucun paiement et aucun achat ne sont simulés. La table de quotas de plans reste vide parce que la matrice de capacités Pro/Premium et le modèle de fair-use IA ne sont pas encore validés.
+
+
+## Edge Function et écran — vérification du 31 décembre 2026
+
+- Edge Function `saas-catalog` : `ACTIVE`, version 3, `verify_jwt=true`, source déployée identique à `supabase/functions/saas-catalog/index.ts` sur GitHub (SHA bundle `bd4395189dfdccf2b68443e9d54c77daf80ee03c54b906333d5c08d6a20c4553`).
+- Elle vérifie JWT, compte actif, établissement actif et rôle `dir/admin`, compte les élèves non archivés côté serveur, puis appelle le resolver SQL. Elle renvoie le catalogue sans lancer de checkout.
+- L'écran `AbonnementPanel` consomme l'Edge Function via le module `src/lib/saas-catalog.ts`. Correctif multi-espace ajouté : l'écran passe l'école active et le backend revalide l'autorisation. CI #157 queued au moment de rédaction ; relecture après CI encore requise.
+- L'écran affiche le prix net de base et la note OPT Gateway ; aucun barème marchand n'est inventé et aucun paiement n'est initié.
