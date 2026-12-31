@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, FolderOpen, GraduationCap, Download, Plus, Search, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -31,7 +30,7 @@ import {
   definirArchiveClasse,
   definirArchiveEleve,
   modifierEleve,
-} from "@/lib/scolarite.functions";
+} from "@/lib/scolarite-admin";
 import {
   listerClasses,
   listerEleves,
@@ -59,7 +58,6 @@ const niveaux = [
 
 function NouveauClasse({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerClasse);
   const [niveau, setNiveau] = useState<(typeof niveaux)[number]>("1re Primaire");
   const [section, setSection] = useState("A");
   const [frais, setFrais] = useState("0");
@@ -113,7 +111,6 @@ function NouvelEleve({
   role: Contexte["role"];
 }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerEleve);
   const enLigne = useEnLigne();
   const { data: parents = [] } = useQuery({
     queryKey: ["scolarite", "parents"],
@@ -238,7 +235,6 @@ function AffichageErreur({ reessayer }: { reessayer: () => void }) {
 
 function GestionMatieres({ classe, onFermer }: { classe: ClasseListe | null; onFermer: () => void }) {
   const queryClient = useQueryClient();
-  const creer = useServerFn(creerMatiere);
   const queryKey = ["scolarite", "matieres", classe?.id];
   const matieres = useQuery({
     queryKey,
@@ -309,9 +305,6 @@ function GestionEleve({ compte, eleve, classes, onFermer }: {
   onFermer: () => void;
 }) {
   const queryClient = useQueryClient();
-  const changer = useServerFn(changerClasseEleve);
-  const definirArchive = useServerFn(definirArchiveEleve);
-  const modifier = useServerFn(modifierEleve);
   const [nouvelleClasse, setNouvelleClasse] = useState("");
   const [motif, setMotif] = useState("");
   const [nom, setNom] = useState("");
@@ -455,7 +448,6 @@ export function ScolaritePanel({ compte, onglet }: { compte: Contexte; onglet: "
     compte.role !== "parent" && compte.etablissement?.id ? "abonne" : "gratuit";
   const [filtreClasse, setFiltreClasse] = useState("toutes");
   const [inclureArchives, setInclureArchives] = useState(false);
-  const archiverClasse = useServerFn(definirArchiveClasse);
   const classesQuery = useQuery({ queryKey: ["scolarite", "classes"], queryFn: () => listerClasses() });
   const elevesQuery = useQuery({ queryKey: ["scolarite", "eleves"], queryFn: () => listerEleves() });
   const classes = classesQuery.data ?? [];
