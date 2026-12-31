@@ -59,51 +59,65 @@ export function AbonnementPanel() {
         </p>
       </Carte>
 
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg">Périodicité</h2>
-        <div role="group" aria-label="Périodicité de l’abonnement" className="flex rounded-[10px] bg-muted p-1">
-          {([3, 6, 12] as const).map((months) => (
-            <button
-              key={months}
-              type="button"
-              aria-pressed={months === periode}
-              onClick={() => setPeriode(months)}
-              className={cn(
-                "min-h-9 rounded-[8px] px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
-                months === periode ? "bg-card shadow-card" : "text-muted-foreground",
-              )}
-            >
-              {libellePeriode(months)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {offre ? (
-        <Carte className="md:p-4">
-          <p className="text-sm font-semibold text-muted-foreground">
-            {libellePeriode(offre.billingPeriodMonths)}
-          </p>
-          <h2 className="text-lg font-semibold">{offre.name}</h2>
-          <p className="flex flex-wrap items-baseline gap-2">
-            <b className="font-display text-3xl tabular-nums">
-              {argent(offre.priceMinor, offre.currency)}
-            </b>
-            <span className="text-sm text-muted-foreground">prix net de base</span>
-          </p>
+      {effectif === 0 ? (
+        <Carte>
+          <TitreSection className="mt-0">Formule à déterminer</TitreSection>
           <p className="text-sm text-muted-foreground">
-            Tranche : {nombre(offre.minEleves)} à{" "}
-            {offre.maxEleves === null ? "plus de 1 200" : nombre(offre.maxEleves)} élèves actifs.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            La formule affichée dépend de l’effectif constaté côté serveur.
+            Aucun élève actif n’est actuellement enregistré. Ajoutez au moins un élève actif
+            pour déterminer la tranche et afficher le tarif de l’établissement.
           </p>
         </Carte>
       ) : (
-        <Carte>
-          <p className="text-sm text-bad">Aucun tarif disponible pour cette périodicité.</p>
-          <Button variant="outline" onClick={() => void refetch()}>Actualiser</Button>
-        </Carte>
+        <>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg">Périodicité</h2>
+          <div role="group" aria-label="Périodicité de l’abonnement" className="flex rounded-[10px] bg-muted p-1">
+            {([3, 6, 12] as const).map((months) => (
+              <button
+                key={months}
+                type="button"
+                aria-pressed={months === periode}
+                onClick={() => setPeriode(months)}
+                className={cn(
+                  "min-h-9 rounded-[8px] px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+                  months === periode ? "bg-card shadow-card" : "text-muted-foreground",
+                )}
+              >
+                {libellePeriode(months)}
+              </button>
+            ))}
+          </div>
+        </div>
+  
+        {offre ? (
+          <Carte className="md:p-4">
+            <p className="text-sm font-semibold text-muted-foreground">
+              {libellePeriode(offre.billingPeriodMonths)}
+            </p>
+            <h2 className="text-lg font-semibold">{offre.name}</h2>
+            <p className="flex flex-wrap items-baseline gap-2">
+              <b className="font-display text-3xl tabular-nums">
+                {argent(offre.priceMinor, offre.currency)}
+              </b>
+              <span className="text-sm text-muted-foreground">prix net de base</span>
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Tranche : {nombre(offre.minEleves)} à{" "}
+              {offre.maxEleves === null ? "plus de 1 200" : nombre(offre.maxEleves)} élèves actifs.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              La formule affichée dépend de l’effectif constaté côté serveur.
+            </p>
+          </Carte>
+        ) : (
+          <Carte>
+            <p className="text-sm text-bad">Aucun tarif disponible pour cette périodicité.</p>
+            <Button variant="outline" onClick={() => void refetch()}>Actualiser</Button>
+          </Carte>
+        )}
+  
+  
+        </>
       )}
 
       <Carte>
