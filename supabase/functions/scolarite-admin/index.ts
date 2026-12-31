@@ -9,6 +9,8 @@ import {
   validerCreationMatiereScolarite,
   validerModificationEleve,
   validerDetailsScolarite,
+  validerConvocationScolarite,
+  validerHoraireScolarite,
   validerUuidEtBool,
 } from "../_shared/scolarite-admin.ts";
 
@@ -1430,11 +1432,13 @@ async function supprimerHoraireEdge(
   });
   const schedule = entries[0];
   if (!schedule) throw new ErreurMetier("Horaire introuvable.");
+  const classeId = typeof schedule.classe_id === "string" ? schedule.classe_id : "";
+  if (!estUuidScolarite(classeId)) throw new ErreurMetier("Classe de l'horaire invalide.");
   await writeRows(base, headers, "horaires_cours", "DELETE", {
     id: `eq.${schedule.id}`,
     etablissement_id: `eq.${actor.schoolId}`,
   }, undefined, "return=minimal");
-  await journaliser(base, headers, actor, "Horaire supprimé", schedule.classe_id, {
+  await journaliser(base, headers, actor, "Horaire supprimé", classeId, {
     horaireId: schedule.id, jour: schedule.jour, periode: schedule.periode, matiereId: schedule.matiere_id,
   });
   return {};
