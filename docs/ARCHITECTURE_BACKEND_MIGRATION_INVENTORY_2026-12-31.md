@@ -47,9 +47,9 @@ Modules serveur partagés repérés : `comptes.server.ts`, `dossiers.server.ts`,
 
 ### `quota-gate`
 
-Le code est présent dans `supabase/functions/quota-gate/index.ts` et a été déployé dans le Security Lab le 31 décembre 2026 : statut `ACTIVE`, version 1, `verify_jwt=true`, SHA du bundle `5c4f08e0969916277baf3b5f0b6ae6322897072716b37bbb9aa36ad614096bc9`. La version déployée a été relue via Supabase et correspond au fichier GitHub.
+Le code est présent dans `supabase/functions/quota-gate/index.ts` et a été déployé dans le Security Lab le 31 décembre 2026 : statut `ACTIVE`, version 3, `verify_jwt=true`, SHA du bundle `7531bd713777567aeebae26bf26c869fdcf232c5132735bf01631d9bf1b9659`. La version déployée a été relue via Supabase et correspond au fichier GitHub.
 
-La RPC `public.ks3_consume_quota(text,uuid,uuid,text,integer)` existe dans le Lab et en Production. Elle est `SECURITY DEFINER`, propriétaire `postgres`, et `EXECUTE` n'est accordé qu'à `service_role` ; les rôles `anon` et `authenticated` ne peuvent pas l'exécuter directement. Le handler valide le JWT via Auth, extrait l'identifiant utilisateur depuis le token et n'accepte pas un propriétaire arbitraire transmis par le client. Il contrôle ensuite le rôle Parent/Direction, l'établissement et la souscription avant l'appel RPC via la clé serveur. Aucun test d'appel métier authentifié de la fonction n'est toutefois déclaré réussi faute de jeton synthétique disponible dans le runner.
+La RPC `public.ks3_consume_quota(text,uuid,uuid,text,integer)` existe dans le Lab et en Production. Elle est `SECURITY DEFINER`, propriétaire `postgres`, et `EXECUTE` n'est accordé qu'à `service_role` ; les rôles `anon` et `authenticated` ne peuvent pas l'exécuter directement. Le handler valide le JWT via Auth, extrait l'identifiant utilisateur depuis le token et n'accepte pas un propriétaire arbitraire transmis par le client. Il n'accepte plus que `audience=school`, vérifie un compte actif, une école active et un rôle `dir` (Préfet) ou `admin` (DA), puis appelle la RPC par clé serveur. Le Parent est explicitement refusé. La clé administrative ne va jamais au navigateur. Aucun test d'appel métier authentifié de la fonction n'est toutefois déclaré réussi faute de jeton synthétique disponible dans le runner.
 
 La configuration CORS actuelle conserve uniquement les origines locales `http://localhost:3000` et `http://localhost:5173` par défaut. Avant toute connexion depuis un front-end déployé, il faudra définir `KS_ALLOWED_ORIGINS` avec l'origine exacte du front, après stabilisation de son domaine. Le déploiement Lab n'implique aucun déploiement Production.
 
@@ -97,17 +97,30 @@ Le code versionné est un endpoint de retrait (`410 FLEXMOBILE_RETIRED`). Il ne 
 
 ## Exécution E2E et CI après l’inventaire
 
-- CI de vérification #104 (PR #6), #105 (PR #8), #106 (PR #8) et #107 (PR #6) : SUCCESS sur leurs commits correspondants. Les deux derniers valident aussi les migrations FK ajoutées aux PR.
-- E2E HTTP #26, #28, #29 et #31 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé.
-- `quota-gate` est déployée à part dans le Security Lab (Edge Function active v1, JWT requis). Son code a été relu après déploiement ; le parcours métier authentifié n'a pas encore été exécuté.
+- CI de vérification #104–#133 : les runs terminés correspondants ont été SUCCESS sur leurs commits ; #132 était encore en cours lors de la dernière lecture. #133 (PR #8) est SUCCESS ; le run #134 (PR #6) était queued après la dernière mise à jour du workflow.
+- E2E HTTP #26, #28, #29, #31 et #54 : FAILURE au précontrôle de `SUPABASE_SERVICE_ROLE_KEY`. Checkout, installation, démarrage serveur et parcours restent SKIPPED ; aucun handler HTTP d'inscription/Storage n'a été appelé.
+- `quota-gate` est active dans le Security Lab en version 3, JWT requis. La version a été relue après déploiement ; le parcours métier HTTP n'a pas encore été exécuté.
 
 
 ## Premier endpoint Supabase migré — 31 décembre 2026
 
-- Edge Function `quota-gate` déployée au projet Security Lab (`rwlauafxswyuxwortzeo`) : `ACTIVE`, version 1, `verify_jwt=true`.
+- Edge Function `quota-gate` déployée au projet Security Lab (`rwlauafxswyuxwortzeo`) : `ACTIVE`, version 3, `verify_jwt=true`.
 - Source de référence : `supabase/functions/quota-gate/index.ts` sur la branche PR #6.
 - RPC `public.ks3_consume_quota` présente dans le Lab et Production ; exécution limitée à `service_role`, aucune exécution directe par `anon` ou `authenticated`.
 - Les opérations de quota revalident l'identité Auth et les rôles côté fonction avant d'appeler la RPC. La clé administrative reste côté Edge Function et n'est jamais transmise au navigateur.
 - CORS autorise par défaut uniquement localhost:3000/5173 ; renseigner `KS_ALLOWED_ORIGINS` lorsqu'une origine front-end stable existe.
 - Aucun appel métier authentifié de quota n'a encore été exécuté : le test d'intégration doit être ajouté au runner Lab avec des identités et quotas synthétiques.
 - `flexmobile-webhook` demeure un endpoint 410 de retrait, non déployé et non utilisé pour encaisser des paiements.
+
+
+## Catalogue SaaS B2B école — 31 décembre 2026
+
+- Migration Lab appliquée : `20261231100906_saas_school_plans_3_6_12`.
+- 9 plans actifs et vérifiés : Essentielle 30/55/100 USD ; Pro 60/115/220 USD ; Premium 120/235/460 USD (3/6/12 mois).
+- Seuils vérifiés : 600 → Essentielle ; 601 et 1 200 → Pro ; 1 201 → Premium.
+- `ks3_resolve_school_plan(integer,smallint)` est SECURITY DEFINER et EXECUTE réservé à service_role.
+- Tables abonnements, mappings de quota, quotas, usages, transactions et webhooks : zéro ligne après recette.
+- Migration de la RPC `ks3_consume_quota` appliquée au Lab : `20261231101312_quota_rpc_school_admin_roles`. Seuls les rôles actifs `dir` (Préfet) et `admin` (DA) peuvent utiliser le quota de leur établissement ; Parent refusé ; EXECUTE limité à service_role.
+- Test SQL transactionnel : Préfet autorisé (used=1), DA autorisé sur le même établissement (used=2), Parent rejeté ; ROLLBACK vérifié, zéro donnée temporaire et zéro rôle résiduel.
+- Ces vérifications SQL n'équivalent pas à un test HTTP authentifié de la fonction Edge ; le secret GitHub Lab reste nécessaire.
+- Les fichiers Production équivalents sont candidats dans PR #8 et ne sont pas appliqués à Production.
