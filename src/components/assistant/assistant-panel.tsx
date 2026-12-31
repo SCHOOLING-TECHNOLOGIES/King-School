@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { MessageCircleQuestion, Send } from "lucide-react";
@@ -14,7 +14,6 @@ import { cleMemoire, ecrireMemoire, lireMemoire, type Echange } from "@/lib/assi
 import { interrogerAssistant } from "@/lib/assistant.functions";
 import type { Contexte } from "@/lib/comptes.functions";
 import { ongletsDe, type Role } from "@/lib/roles";
-import { obtenirModeAccesProduit } from "@/lib/saas.functions";
 
 export function AssistantPanel({ compte, role }: { compte: Contexte; role: Role }) {
   const cle = cleMemoire(compte.etablissement?.id ?? "", role, compte.userId);
@@ -23,7 +22,6 @@ export function AssistantPanel({ compte, role }: { compte: Contexte; role: Role 
   const [question, setQuestion] = useState("");
   const [echanges, setEchanges] = useState<Echange[]>(() => lireMemoire(cle));
   const fin = useRef<HTMLDivElement>(null);
-  const mode = useQuery({ queryKey: ["mode-acces-produit"], queryFn: () => obtenirModeAccesProduit() });
 
   // Accolades nécessaires : les navigateurs récents renvoient une promesse, que React prendrait pour un nettoyage.
   useEffect(() => {
@@ -47,9 +45,9 @@ export function AssistantPanel({ compte, role }: { compte: Contexte; role: Role 
     envoi.mutate(q.trim());
   }
 
-  if (mode.isPending) return <p className="text-sm text-muted-foreground">Préparation de l'assistant…</p>;
-  if (mode.isError) return <p role="alert" className="text-sm text-bad">L'assistant n'a pas pu être ouvert. Rechargez la page.</p>;
-  if (mode.data.mode !== "abonne") {
+  // Presentation only: the authenticated context already carries the active role and school.
+  // Data access remains protected by the assistant server handler and database RLS.
+  if (role === "parent" || !compte.etablissement?.id) {
     return (
       <EtatVide icone={<MessageCircleQuestion />} titre="Kin Assistant est inclus dans les offres payantes">
         <p>Le mode gratuit ne comprend pas l'assistant.</p>
